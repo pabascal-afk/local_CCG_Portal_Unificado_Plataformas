@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Asistencia Escolar Nativa - Colegio Cerro Grande</title>
+  <link rel="manifest" href="/manifest.json">
+  <script src="/js/offline-sync.js"></script>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -84,6 +86,11 @@
       background-color: #dcfce7;
       color: #166534;
       border-color: #86efac;
+    }
+    .chip-curso.pendiente-sync {
+      background-color: #fef3c7;
+      color: #92400e;
+      border-color: #f59e0b;
     }
     .chip-curso.active {
       background-color: #188038 !important;
@@ -1048,6 +1055,17 @@
       await inicializarEstadoYPermisos();
     });
 
+    async function precargarPaqueteOfflineSiAplica() {
+      if (!window.CCGSync || !permisosActuales.puedeTomarAsistencia) return;
+      try {
+        const res = await fetch('/api/asistencia/paquete-offline');
+        if (res.ok) {
+          const pkg = await res.json();
+          await CCGSync.guardarPaqueteAsistencia(pkg);
+        }
+      } catch (_) {}
+    }
+
     async function inicializarEstadoYPermisos() {
       try {
         const resEstado = await fetch('/api/asistencia/cursos-estado');
@@ -1063,10 +1081,25 @@
           poblarSelectsCursos();
         }
       } catch (e) {
-        console.error('Error cargando permisos/cursos:', e);
+        const pkgCache = window.CCGSync ? await CCGSync.leerPaqueteAsistencia() : null;
+        if (pkgCache) {
+          cursosOficiales = pkgCache.cursos_oficiales || [];
+          estadoCursosDia = pkgCache.cursos || [];
+          permisosActuales = pkgCache.permisos || permisosActuales;
+          if (pkgCache.fecha) {
+            hoyTomaISO = pkgCache.fecha;
+            actualizarBadgeFechaHoyToma(hoyTomaISO);
+          }
+          poblarSelectsCursos();
+        } else {
+          console.error('Error cargando permisos/cursos:', e);
+        }
       }
 
       aplicarPermisosUI();
+      if (permisosActuales.puedeTomarAsistencia) {
+        precargarPaqueteOfflineSiAplica();
+      }
       await cargarResumenDiario();
 
       if (permisosActuales.puedeTomarAsistencia) {
@@ -1077,6 +1110,17 @@
         await cargarFormularioToma(cursoTomaActual);
       }
     }
+
+    window.addEventListener('ccg-sync:synced', async () => {
+      try {
+        await precargarPaqueteOfflineSiAplica();
+        if (permisosActuales.puedeTomarAsistencia) {
+          await cargarTomaCursosEstado();
+          if (!tomaDirty) await cargarFormularioToma(cursoTomaActual);
+        }
+        await cargarResumenDiario();
+      } catch (_) {}
+    });
 
     function aplicarPermisosUI() {
       const puedeTomar = !!permisosActuales.puedeTomarAsistencia;
@@ -1120,26 +1164,53 @@
     }
 
     async function cargarTomaCursosEstado() {
-      const res = await fetch('/api/asistencia/cursos-estado');
-      if (!res.ok) return;
-      const data = await res.json();
-      estadoCursosDia = data.cursos || [];
-      if (data.fecha) {
-        hoyTomaISO = data.fecha;
-        actualizarBadgeFechaHoyToma(hoyTomaISO);
+      try {
+        const res = await fetch('/api/asistencia/cursos-estado');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        estadoCursosDia = data.cursos || [];
+        if (data.fecha) {
+          hoyTomaISO = data.fecha;
+          actualizarBadgeFechaHoyToma(hoyTomaISO);
+        }
+        if (window.CCGSync) {
+          const mapaPend = await CCGSync.obtenerPendientesAsistenciaMap(hoyTomaISO);
+          estadoCursosDia.forEach(c => {
+            const norm = CCGSync.normalizarCursoClave(c.curso_normalizado || c.curso);
+            if (mapaPend[norm]) {
+              c.tomada = true;
+              c.pendiente_sync = true;
+            }
+          });
+        }
+        const totalTomados = estadoCursosDia.filter(c => c.tomada).length;
+        document.getElementById('tomaProgresoBadge').innerText = `${totalTomados} / ${data.total_cursos || 26} tomados`;
+        renderTomaChips();
+      } catch (_) {
+        const pkg = window.CCGSync ? await CCGSync.leerPaqueteAsistencia() : null;
+        if (pkg && Array.isArray(pkg.cursos)) {
+          estadoCursosDia = pkg.cursos;
+          if (pkg.fecha) {
+            hoyTomaISO = pkg.fecha;
+            actualizarBadgeFechaHoyToma(hoyTomaISO);
+          }
+          document.getElementById('tomaProgresoBadge').innerText = `${pkg.cursos_tomados || 0} / ${pkg.total_cursos || 26} tomados`;
+          renderTomaChips();
+        }
       }
-      document.getElementById('tomaProgresoBadge').innerText = `${data.cursos_tomados || 0} / ${data.total_cursos || 26} tomados`;
-      renderTomaChips();
     }
 
     function renderTomaChips() {
       const cont = document.getElementById('tomaChipsCursos');
       cont.innerHTML = estadoCursosDia.map(c => {
         const isActive = (c.curso === cursoTomaActual || c.curso_normalizado === cursoTomaActual);
-        const clsTomada = c.tomada ? 'tomada' : '';
+        const clsPend = c.pendiente_sync ? 'pendiente-sync' : '';
+        const clsTomada = (!c.pendiente_sync && c.tomada) ? 'tomada' : '';
         const clsAct = isActive ? 'active' : '';
-        const icon = c.tomada ? '<i class="bi bi-check-circle-fill"></i>' : '<i class="bi bi-circle" style="font-size: 0.7rem;"></i>';
-        return `<button type="button" class="chip-curso ${clsTomada} ${clsAct}" onclick="seleccionarCursoToma('${escapeHtml(c.curso)}')">${icon} ${escapeHtml(c.curso)}</button>`;
+        const icon = c.pendiente_sync
+          ? '<i class="bi bi-hourglass-split"></i>'
+          : (c.tomada ? '<i class="bi bi-check-circle-fill"></i>' : '<i class="bi bi-circle" style="font-size: 0.7rem;"></i>');
+        return `<button type="button" class="chip-curso ${clsTomada} ${clsPend} ${clsAct}" onclick="seleccionarCursoToma('${escapeHtml(c.curso)}')">${icon} ${escapeHtml(c.curso)}</button>`;
       }).join('');
     }
 
@@ -1166,6 +1237,74 @@
       await cargarFormularioToma(nombreCurso);
     }
 
+    function aplicarDatosFormularioTomaUI(data) {
+      const cont = document.getElementById('listaTomaAlumnos');
+      const btnGuardar = document.getElementById('btnGuardarToma');
+      const btnAnular = document.getElementById('btnAnularTomaDia');
+
+      tomaFormActual = data;
+      cursoTomaActual = data.curso;
+      if (data.fecha) {
+        hoyTomaISO = data.fecha;
+        actualizarBadgeFechaHoyToma(hoyTomaISO);
+      }
+      tomaDirty = false;
+      document.getElementById('tomaUnsavedBadge').classList.add('d-none');
+      document.getElementById('tomaFechaLegible').innerText = `${data.curso} · ${data.dia_info.fechaLegible}`;
+
+      if (btnAnular) {
+        btnAnular.classList.toggle('d-none', !(permisosActuales.esGestorAsistencia && data.tomada && !data.pendiente_sync));
+      }
+
+      if (data.pendiente_sync) {
+        document.getElementById('tomaUltimoRegistroInfo').innerText = 'Guardado en cola local sin Wi-Fi ⏳ (se enviará automáticamente).';
+      } else if (data.tomada && data.registrado_nombre) {
+        document.getElementById('tomaUltimoRegistroInfo').innerText = `Último guardado por ${data.registrado_nombre} (${(data.actualizado_en || '').slice(11, 16)})`;
+      } else if (data.tomada) {
+        document.getElementById('tomaUltimoRegistroInfo').innerText = 'Asistencia ya registrada para esta fecha.';
+      } else {
+        document.getElementById('tomaUltimoRegistroInfo').innerText = 'Pendiente de registro para esta fecha.';
+      }
+
+      tomaAusentesSet = new Set((data.alumnos || []).filter(a => a.ausente).map(a => a.id));
+      actualizarContadoresToma();
+
+      if (!data.habil) {
+        btnGuardar.classList.add('d-none');
+        cont.innerHTML = `<div class="text-center py-5 px-3 text-secondary">
+          <i class="bi bi-calendar-x fs-1 text-danger d-block mb-2"></i>
+          <h5 class="fw-bold">${escapeHtml(data.motivoBloqueo || 'Día no laborable')}</h5>
+          <p class="mb-0 small">No se habilita toma de asistencia para esta fecha.</p>
+        </div>`;
+        return;
+      }
+
+      if (!data.alumnos || data.alumnos.length === 0) {
+        btnGuardar.classList.add('d-none');
+        cont.innerHTML = `<div class="text-center py-5 px-3 text-secondary">
+          <i class="bi bi-people fs-1 text-muted d-block mb-2"></i>
+          <h5 class="fw-bold">Sin estudiantes registrados en ${escapeHtml(data.curso)}</h5>
+          <p class="mb-2 small">Agrega estudiantes o importa tu Excel desde la pestaña <strong>Matrícula</strong>.</p>
+        </div>`;
+        return;
+      }
+
+      btnGuardar.classList.remove('d-none');
+      cont.innerHTML = data.alumnos.map(est => {
+        const aus = est.ausente ? 'ausente' : '';
+        return `
+          <div class="student-row ${aus}" data-id="${est.id}" onclick="toggleAlumnoToma(this, ${est.id})">
+            <span class="badge bg-light text-secondary border">${est.orden || '-'}</span>
+            <div class="student-row-main">
+              <span class="icon-ausente">🚫</span>
+              <label>${escapeHtml(est.nombre)}</label>
+            </div>
+            <span class="small fw-semibold ${est.ausente ? 'text-danger' : 'text-success'} estado-pill">${est.ausente ? 'Ausente' : 'Presente'}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
     async function cargarFormularioToma(nombreCurso) {
       const cont = document.getElementById('listaTomaAlumnos');
       const btnGuardar = document.getElementById('btnGuardarToma');
@@ -1173,73 +1312,28 @@
       if (btnAnular) btnAnular.classList.add('d-none');
       cont.innerHTML = '<div class="text-center py-5 text-muted"><div class="spinner-border text-primary spinner-border-sm me-2"></div>Cargando estudiantes...</div>';
 
-      try {
-        const res = await fetch(`/api/asistencia/curso/${encodeURIComponent(nombreCurso)}/lista`);
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Error cargando curso');
+      const norm = window.CCGSync ? CCGSync.normalizarCursoClave(nombreCurso) : nombreCurso.toUpperCase();
+      const usarCacheOffline = window.CCGSync && (!CCGSync.isOnline() || Boolean((await CCGSync.obtenerPendientesAsistenciaMap(hoyTomaISO))[norm]));
 
-        tomaFormActual = data;
-        cursoTomaActual = data.curso;
-        if (data.fecha) {
-          hoyTomaISO = data.fecha;
-          actualizarBadgeFechaHoyToma(hoyTomaISO);
-        }
-        tomaDirty = false;
-        document.getElementById('tomaUnsavedBadge').classList.add('d-none');
-        document.getElementById('tomaFechaLegible').innerText = `${data.curso} · ${data.dia_info.fechaLegible}`;
-
-        if (btnAnular) {
-          btnAnular.classList.toggle('d-none', !(permisosActuales.esGestorAsistencia && data.tomada));
-        }
-
-        if (data.tomada && data.registrado_nombre) {
-          document.getElementById('tomaUltimoRegistroInfo').innerText = `Último guardado por ${data.registrado_nombre} (${(data.actualizado_en || '').slice(11, 16)})`;
-        } else if (data.tomada) {
-          document.getElementById('tomaUltimoRegistroInfo').innerText = 'Asistencia ya registrada para esta fecha.';
-        } else {
-          document.getElementById('tomaUltimoRegistroInfo').innerText = 'Pendiente de registro para esta fecha.';
-        }
-
-        tomaAusentesSet = new Set(data.alumnos.filter(a => a.ausente).map(a => a.id));
-        actualizarContadoresToma();
-
-        if (!data.habil) {
-          btnGuardar.classList.add('d-none');
-          cont.innerHTML = `<div class="text-center py-5 px-3 text-secondary">
-            <i class="bi bi-calendar-x fs-1 text-danger d-block mb-2"></i>
-            <h5 class="fw-bold">${escapeHtml(data.motivoBloqueo || 'Día no laborable')}</h5>
-            <p class="mb-0 small">No se habilita toma de asistencia para esta fecha.</p>
-          </div>`;
+      if (!usarCacheOffline) {
+        try {
+          const res = await fetch(`/api/asistencia/curso/${encodeURIComponent(nombreCurso)}/lista`);
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Error cargando curso');
+          aplicarDatosFormularioTomaUI(data);
           return;
+        } catch (_) {
+          // Fallback al paquete local si cayó la red
         }
+      }
 
-        if (!data.alumnos || data.alumnos.length === 0) {
-          btnGuardar.classList.add('d-none');
-          cont.innerHTML = `<div class="text-center py-5 px-3 text-secondary">
-            <i class="bi bi-people fs-1 text-muted d-block mb-2"></i>
-            <h5 class="fw-bold">Sin estudiantes registrados en ${escapeHtml(data.curso)}</h5>
-            <p class="mb-2 small">Agrega estudiantes o importa tu Excel desde la pestaña <strong>Matrícula</strong>.</p>
-          </div>`;
-          return;
-        }
-
-        btnGuardar.classList.remove('d-none');
-        cont.innerHTML = data.alumnos.map(est => {
-          const aus = est.ausente ? 'ausente' : '';
-          return `
-            <div class="student-row ${aus}" data-id="${est.id}" onclick="toggleAlumnoToma(this, ${est.id})">
-              <span class="badge bg-light text-secondary border">${est.orden || '-'}</span>
-              <div class="student-row-main">
-                <span class="icon-ausente">🚫</span>
-                <label>${escapeHtml(est.nombre)}</label>
-              </div>
-              <span class="small fw-semibold ${est.ausente ? 'text-danger' : 'text-success'} estado-pill">${est.ausente ? 'Ausente' : 'Presente'}</span>
-            </div>
-          `;
-        }).join('');
-      } catch (e) {
+      const pkgLocal = window.CCGSync ? await CCGSync.leerPaqueteAsistencia() : null;
+      const listaLocal = pkgLocal && pkgLocal.listas_por_curso ? pkgLocal.listas_por_curso[norm] : null;
+      if (listaLocal) {
+        aplicarDatosFormularioTomaUI(listaLocal);
+      } else {
         btnGuardar.classList.add('d-none');
-        cont.innerHTML = `<div class="text-center py-4 text-danger">${escapeHtml(e.message)}</div>`;
+        cont.innerHTML = `<div class="text-center py-4 text-danger">Sin conexión Wi-Fi y sin lista descargada localmente para ${escapeHtml(nombreCurso)}.</div>`;
       }
     }
 
@@ -1277,18 +1371,31 @@
       txt.innerText = '...';
 
       const fecha = (tomaFormActual && tomaFormActual.fecha) || hoyTomaISO || fechaHoyISO();
+      const ausIds = Array.from(tomaAusentesSet);
       try {
+        if (window.CCGSync && navigator.onLine === false) {
+          throw new TypeError('Sin señal Wi-Fi');
+        }
         const res = await fetch(`/api/asistencia/curso/${encodeURIComponent(tomaFormActual.curso)}/guardar`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ fecha, ausentesIds: Array.from(tomaAusentesSet) })
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CCG-No-Queue': '1'
+          },
+          body: JSON.stringify({ fecha, ausentesIds })
         });
+        if (res.status === 502 || res.status === 503 || res.status === 504) {
+          throw new TypeError('Servidor no disponible');
+        }
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Error guardando asistencia');
 
         tomaDirty = false;
         document.getElementById('tomaUnsavedBadge').classList.add('d-none');
-        if (tomaFormActual) tomaFormActual.tomada = true;
+        if (tomaFormActual) {
+          tomaFormActual.tomada = true;
+          tomaFormActual.pendiente_sync = false;
+        }
         const btnAnular = document.getElementById('btnAnularTomaDia');
         if (btnAnular && permisosActuales.esGestorAsistencia) btnAnular.classList.remove('d-none');
 
@@ -1306,6 +1413,31 @@
         }
         return true;
       } catch (e) {
+        const esFallaRed = !navigator.onLine || e instanceof TypeError || /network|failed to fetch|servidor|wi-fi|conexi/i.test(String(e.message || ''));
+        if (esFallaRed && window.CCGSync) {
+          const norm = CCGSync.normalizarCursoClave(tomaFormActual.curso);
+          await CCGSync.encolarOperacion({
+            tipo: 'asistencia_guardar',
+            modulo: 'Asistencia',
+            claveDedup: `asistencia_guardar::${norm}::${fecha}`,
+            etiqueta: `Asistencia ${tomaFormActual.curso} (${fecha})`,
+            payload: { curso: tomaFormActual.curso, fecha, ausentesIds }
+          });
+
+          tomaDirty = false;
+          document.getElementById('tomaUnsavedBadge').classList.add('d-none');
+          document.getElementById('tomaUltimoRegistroInfo').innerText = 'Guardado en cola local sin Wi-Fi ⏳ (se enviará automáticamente).';
+          btn.style.backgroundColor = '#d97706';
+          txt.innerText = 'EN COLA ⏳';
+          setTimeout(() => {
+            btn.style.backgroundColor = '#188038';
+            txt.innerText = 'Guardar';
+            btn.disabled = false;
+          }, 1800);
+          await cargarTomaCursosEstado();
+          return true;
+        }
+
         btn.style.backgroundColor = '#EA4335';
         txt.innerText = 'ERROR';
         if (!silencioso) Swal.fire('No se pudo guardar', e.message, 'error');
@@ -1330,22 +1462,45 @@
       e.preventDefault();
       const btn = document.getElementById('btnEnviarNovedad');
       btn.disabled = true;
+      const fechaNov = (tomaFormActual && tomaFormActual.fecha) || hoyTomaISO || fechaHoyISO();
+      const mensajeNov = document.getElementById('novMensaje').value.trim();
       try {
+        if (window.CCGSync && navigator.onLine === false) {
+          throw new TypeError('Sin señal Wi-Fi');
+        }
         const res = await fetch('/api/asistencia/novedad', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CCG-No-Queue': '1'
+          },
           body: JSON.stringify({
             curso: cursoTomaActual,
-            fecha: (tomaFormActual && tomaFormActual.fecha) || hoyTomaISO || fechaHoyISO(),
-            mensaje: document.getElementById('novMensaje').value.trim()
+            fecha: fechaNov,
+            mensaje: mensajeNov
           })
         });
+        if (res.status === 502 || res.status === 503 || res.status === 504) {
+          throw new TypeError('Servidor no disponible');
+        }
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Error enviando reporte');
         modalNovedadObj.hide();
         Swal.fire('Reporte Enviado', `Novedad registrada y notificada a ${data.novedad.correos_encolados} destinatarios de Inspectoría y Dirección.`, 'success');
         cargarResumenDiario();
       } catch (err) {
+        const esFallaRed = !navigator.onLine || err instanceof TypeError || /network|failed to fetch|servidor|wi-fi|conexi/i.test(String(err.message || ''));
+        if (esFallaRed && window.CCGSync) {
+          await CCGSync.encolarOperacion({
+            tipo: 'asistencia_novedad',
+            modulo: 'Asistencia',
+            etiqueta: `Novedad ${cursoTomaActual} (${fechaNov})`,
+            payload: { curso: cursoTomaActual, fecha: fechaNov, mensaje: mensajeNov }
+          });
+          modalNovedadObj.hide();
+          Swal.fire('Guardado en cola ⏳', 'Sin señal Wi-Fi: tu reporte se enviará automáticamente al recuperar conexión.', 'info');
+          return;
+        }
         Swal.fire('Error', err.message, 'error');
       } finally {
         btn.disabled = false;

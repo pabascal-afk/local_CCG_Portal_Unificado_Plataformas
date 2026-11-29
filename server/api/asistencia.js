@@ -178,6 +178,15 @@ router.get('/cursos-estado', async (req, res) => {
     }
 });
 
+router.get('/paquete-offline', requireTomarAsistencia, async (req, res) => {
+    try {
+        const paquete = await asistenciaService.obtenerPaqueteOfflineDia(req.query.fecha || null, req.user);
+        res.json(paquete);
+    } catch (e) {
+        res.status(500).json({ error: e.message });
+    }
+});
+
 router.get('/curso/:curso/lista', requireTomarAsistencia, async (req, res) => {
     try {
         let cursoNombre = req.params.curso;

@@ -1063,6 +1063,120 @@ async function obtenerFormularioCurso(curso, fechaStr = null, annoCustom = null)
     };
 }
 
+async function obtenerPaqueteOfflineDia(fechaStr = null, user = null) {
+    const fechaFinal = fechaStr || obtenerFechaHoraChile().fecha;
+    const hoyChile = obtenerFechaHoraChile().fecha;
+    const esFuturo = fechaFinal > hoyChile;
+    const parsed = parsearFechaLocal(fechaFinal);
+    const anno = parseInt(parsed ? parsed.anio : await obtenerAnnoActivoSistema(), 10);
+    const diaInfo = await verificarDiaAsistencia(fechaFinal);
+    const permisos = user ? await evaluarPermisosAsistencia(user) : { puedeTomarAsistencia: false };
+
+    const habilFinal = diaInfo.habil && !esFuturo;
+    const motivoBloqueoFinal = esFuturo
+        ? 'No se puede registrar asistencia en fechas futuras.'
+        : (diaInfo.habil ? '' : diaInfo.motivo);
+
+    const activosTodos = await queryAll(
+        `SELECT id, nombre, curso_normalizado, orden
+         FROM asistencia_estudiantes
+         WHERE anno = ? AND (retirado = 0 OR (retirado = 1 AND fecha_retiro IS NOT NULL AND fecha_retiro > ?))
+         ORDER BY orden ASC, id ASC`,
+        [anno, fechaFinal]
+    );
+
+    const regsTodos = await queryAll(
+        `SELECT estudiante_id, curso_normalizado, ausente, observacion
+         FROM asistencia_registros
+         WHERE fecha = ?`,
+        [fechaFinal]
+    );
+
+    const diariosTodos = await queryAll(
+        `SELECT * FROM asistencia_diaria WHERE fecha = ?`,
+        [fechaFinal]
+    );
+
+    const mapaEstPorCurso = new Map();
+    activosTodos.forEach(a => {
+        if (!mapaEstPorCurso.has(a.curso_normalizado)) mapaEstPorCurso.set(a.curso_normalizado, []);
+        mapaEstPorCurso.get(a.curso_normalizado).push(a);
+    });
+
+    const mapaRegEst = new Map();
+    regsTodos.forEach(r => mapaRegEst.set(r.estudiante_id, r));
+
+    const mapaDiario = new Map();
+    diariosTodos.forEach(d => mapaDiario.set(d.curso_normalizado, d));
+
+    const listas_por_curso = {};
+    const cursos = CURSOS_OFICIALES.map(c => {
+        const ests = mapaEstPorCurso.get(c.normalizado) || [];
+        const d = mapaDiario.get(c.normalizado);
+        const tomada = Boolean(d && d.tomada !== 0);
+
+        const alumnos = ests.map(a => {
+            const reg = mapaRegEst.get(a.id);
+            return {
+                id: a.id,
+                orden: a.orden,
+                nombre: a.nombre,
+                ausente: Boolean(reg && reg.ausente === 1),
+                observacion: reg ? (reg.observacion || '') : ''
+            };
+        });
+
+        const ausentesCount = alumnos.filter(a => a.ausente).length;
+        const presentesCount = Math.max(0, alumnos.length - ausentesCount);
+        const pct = alumnos.length > 0 ? Math.round((presentesCount / alumnos.length) * 1000) / 10 : 0;
+
+        listas_por_curso[c.normalizado] = {
+            curso: c.legible,
+            curso_normalizado: c.normalizado,
+            fecha: fechaFinal,
+            dia_info: diaInfo,
+            esFuturo,
+            esFeriado: diaInfo.esFeriado,
+            esFinDeSemana: diaInfo.esFinDeSemana && !diaInfo.esExtra,
+            habil: habilFinal,
+            motivoBloqueo: motivoBloqueoFinal,
+            tomada,
+            matricula_total: alumnos.length,
+            presentes: presentesCount,
+            ausentes: ausentesCount,
+            porcentaje: pct,
+            registrado_nombre: d ? d.registrado_nombre : null,
+            actualizado_en: d ? d.actualizado_en : null,
+            alumnos
+        };
+
+        return {
+            curso: c.legible,
+            curso_normalizado: c.normalizado,
+            nivel: c.nivel,
+            matricula_total: d ? d.matricula_total : alumnos.length,
+            presentes: d ? d.presentes : 0,
+            ausentes: d ? d.ausentes : 0,
+            porcentaje: d ? d.porcentaje : 0,
+            tomada,
+            registrado_nombre: d ? d.registrado_nombre : null,
+            actualizado_en: d ? d.actualizado_en : null
+        };
+    });
+
+    return {
+        fecha: fechaFinal,
+        dia_info: diaInfo,
+        permisos,
+        total_cursos: cursos.length,
+        cursos_tomados: cursos.filter(c => c.tomada).length,
+        cursos_oficiales: CURSOS_OFICIALES,
+        cursos,
+        listas_por_curso,
+        generado_en: new Date().toISOString()
+    };
+}
+
 async function guardarAsistenciaCurso({ curso, fecha = null, ausentesIds = [], observacionesMap = {}, usuario = null }) {
     const cursoNorm = normalizarCurso(curso);
     if (!esCursoValido(cursoNorm)) {
@@ -3279,6 +3393,7 @@ module.exports = {
     actualizarEstudiante,
     obtenerEstadoCursosDia,
     obtenerFormularioCurso,
+    obtenerPaqueteOfflineDia,
     guardarAsistenciaCurso,
     toggleCeldaAsistencia,
     eliminarAsistenciaCursoFecha,

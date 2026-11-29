@@ -122,10 +122,13 @@ db.serialize(() => {
   db.run(`INSERT OR IGNORE INTO roles_config (nombre, permisos) VALUES ('Inspectoría', ?)`, [
     JSON.stringify({ esAdminGeneral: false, puedeAgendarSinRestricciones: false, tomarAsistencia: true, gestionarAsistencia: true })
   ], () => {});
+  const syncWorker = require('./services/sync_worker');
   mailer.inicializarTablasCorreo();
   auditoria.inicializarTablaAuditoria();
   asistenciaService.inicializarTablasAsistencia();
   asistenciaService.iniciarCronAsistencia();
+  syncWorker.inicializarTablasSync();
+  syncWorker.iniciarWorkerBackground();
   try {
     const curriculoSeed = require('./services/curriculo_seed');
     curriculoSeed.inicializarCurriculo(db, () => {});
@@ -1371,6 +1374,9 @@ app.use('/api/anos', annosRouter);
 
 const asistenciaRouter = require('./api/asistencia');
 app.use('/api/asistencia', asistenciaRouter);
+
+const syncRouter = require('./api/sync');
+app.use('/api/sync', syncRouter);
 
 
 // --- Roles Config ---

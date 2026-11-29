@@ -1,0 +1,16 @@
+{
+  "name": "Plataforma Unificada CCG",
+  "short_name": "Asistencia CCG",
+  "start_url": "/tomar-asistencia.html",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f0f2f5",
+  "theme_color": "#1e293b",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

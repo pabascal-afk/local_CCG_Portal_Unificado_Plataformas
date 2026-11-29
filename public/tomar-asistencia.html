@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>SGE - Toma Rápida de Asistencia</title>
+  <link rel="manifest" href="/manifest.json">
+  <script src="/js/offline-sync.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
   <style>
     * { box-sizing: border-box; }
@@ -106,6 +108,11 @@
       background-color: #dcfce7;
       color: #166534;
       border-color: #86efac;
+    }
+    .chip.pendiente-sync {
+      background-color: #fef3c7 !important;
+      color: #92400e !important;
+      border-color: #f59e0b !important;
     }
     .chip.active {
       background-color: #188038 !important;
@@ -283,9 +290,35 @@
     let alumnosActuales = [];
     let ausentesSet = new Set();
     let cambiosSinGuardar = false;
+    let paqueteOfflineActual = null;
 
     function escapeHtml(str) {
       return String(str || '').replace(/[&<>"']/g, s => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[s]));
+    }
+
+    function mostrarMensaje(titulo, texto, icono = 'info') {
+      if (typeof Swal !== 'undefined') {
+        return Swal.fire(titulo, texto, icono);
+      }
+      alert(`${titulo}${texto ? '\n\n' + texto : ''}`);
+      return Promise.resolve({ isConfirmed: true });
+    }
+
+    async function confirmarCambioCurso(curso) {
+      if (typeof Swal !== 'undefined') {
+        return await Swal.fire({
+          title: 'Cambios sin guardar',
+          text: `¿Guardar asistencia de ${curso} antes de cambiar?`,
+          icon: 'warning',
+          showDenyButton: true,
+          showCancelButton: true,
+          confirmButtonText: 'Guardar y seguir',
+          denyButtonText: 'Descartar',
+          cancelButtonText: 'Cancelar'
+        });
+      }
+      const ok = confirm(`Tienes cambios sin guardar en ${curso}. ¿Deseas guardarlos antes de cambiar?`);
+      return { isConfirmed: ok, isDenied: !ok, isDismissed: false };
     }
 
     function setFontSize(size) {
@@ -303,57 +336,92 @@
       setFontSize(savedSize);
     }
 
+    async function hidratarDesdePaquete(pkg) {
+      paqueteOfflineActual = pkg;
+      fechaActual = pkg.fecha;
+      estadosCursos = pkg.cursos || [];
+
+      if (!pkg.permisos || !pkg.permisos.puedeTomarAsistencia) {
+        document.getElementById('loader').classList.add('hidden');
+        document.getElementById('sin-permiso').classList.remove('hidden');
+        return false;
+      }
+
+      if (estadosCursos.length > 0 && !estadosCursos.some(c => c.curso === cursoActual)) {
+        cursoActual = estadosCursos[0].curso;
+      }
+      renderChips();
+      await cargarCurso(cursoActual);
+      return true;
+    }
+
     window.onload = async function() {
       loadFontSize();
       try {
-        const res = await fetch('/api/asistencia/cursos-estado');
+        const res = await fetch('/api/asistencia/paquete-offline');
         if (res.status === 401) {
           window.location.href = '/login.html';
           return;
         }
-        const data = await res.json();
-        fechaActual = data.fecha;
-        estadosCursos = data.cursos || [];
-
-        if (!data.permisos || !data.permisos.puedeTomarAsistencia) {
+        if (res.status === 403) {
           document.getElementById('loader').classList.add('hidden');
           document.getElementById('sin-permiso').classList.remove('hidden');
           return;
         }
-
-        if (estadosCursos.length > 0) {
-          cursoActual = estadosCursos[0].curso;
+        if (!res.ok) throw new Error('Error consultando servidor');
+        const pkgServer = await res.json();
+        if (window.CCGSync) {
+          await CCGSync.guardarPaqueteAsistencia(pkgServer);
+          const pkgConCola = await CCGSync.leerPaqueteAsistencia();
+          await hidratarDesdePaquete(pkgConCola || pkgServer);
+        } else {
+          await hidratarDesdePaquete(pkgServer);
         }
-        renderChips();
-        await cargarCurso(cursoActual);
       } catch (e) {
-        document.getElementById('loader').innerHTML = `<div style="color:#c5221f;">Error de conexión: ${escapeHtml(e.message)}</div>`;
+        const pkgCache = window.CCGSync ? await CCGSync.leerPaqueteAsistencia() : null;
+        if (pkgCache) {
+          await hidratarDesdePaquete(pkgCache);
+        } else {
+          document.getElementById('loader').innerHTML = `<div style="color:#c5221f;">Sin señal Wi-Fi y sin copia local descargada aún. Conéctate una vez al iniciar la jornada.</div>`;
+        }
       }
     };
+
+    window.addEventListener('ccg-sync:synced', async () => {
+      try {
+        const res = await fetch('/api/asistencia/paquete-offline');
+        if (res.ok) {
+          const pkg = await res.json();
+          if (window.CCGSync) {
+            await CCGSync.guardarPaqueteAsistencia(pkg);
+            paqueteOfflineActual = await CCGSync.leerPaqueteAsistencia() || pkg;
+          } else {
+            paqueteOfflineActual = pkg;
+          }
+          estadosCursos = paqueteOfflineActual.cursos || [];
+          renderChips();
+          if (!cambiosSinGuardar) {
+            await cargarCurso(cursoActual);
+          }
+        }
+      } catch (_) {}
+    });
 
     function renderChips() {
       const cont = document.getElementById('chips-cursos');
       cont.innerHTML = estadosCursos.map(c => {
         const activeClass = c.curso === cursoActual ? 'active' : '';
-        const tomadaClass = c.tomada ? 'tomada' : '';
-        const checkTxt = c.tomada ? '✓ ' : '';
-        return `<button type="button" class="chip ${tomadaClass} ${activeClass}" onclick="cambiarCurso('${escapeHtml(c.curso)}')">${checkTxt}${escapeHtml(c.curso)}</button>`;
+        const pendClass = c.pendiente_sync ? 'pendiente-sync' : '';
+        const tomadaClass = (!c.pendiente_sync && c.tomada) ? 'tomada' : '';
+        const checkTxt = c.pendiente_sync ? '⏳ ' : (c.tomada ? '✓ ' : '');
+        return `<button type="button" class="chip ${tomadaClass} ${pendClass} ${activeClass}" onclick="cambiarCurso('${escapeHtml(c.curso)}')">${checkTxt}${escapeHtml(c.curso)}</button>`;
       }).join('');
     }
 
     async function cambiarCurso(nuevoCurso) {
       if (nuevoCurso === cursoActual) return;
       if (cambiosSinGuardar) {
-        const r = await Swal.fire({
-          title: 'Cambios sin guardar',
-          text: `¿Guardar asistencia de ${cursoActual} antes de cambiar?`,
-          icon: 'warning',
-          showDenyButton: true,
-          showCancelButton: true,
-          confirmButtonText: 'Guardar y seguir',
-          denyButtonText: 'Descartar',
-          cancelButtonText: 'Cancelar'
-        });
+        const r = await confirmarCambioCurso(cursoActual);
         if (r.isDismissed) return;
         if (r.isConfirmed) {
           const ok = await guardarAusentes(true);
@@ -365,55 +433,72 @@
       await cargarCurso(nuevoCurso);
     }
 
+    function aplicarDatosCursoUI(datos) {
+      document.getElementById('loader').classList.add('hidden');
+      document.getElementById('main-content').classList.remove('hidden');
+
+      cursoActual = datos.curso;
+      document.getElementById('aviso-curso-actual').innerText = datos.curso;
+      document.getElementById('fecha-hoy').textContent = (datos.dia_info ? datos.dia_info.fechaLegible : datos.fecha) + (datos.pendiente_sync ? ' · ⏳ En cola' : '');
+
+      alumnosActuales = datos.alumnos || [];
+      ausentesSet = new Set(alumnosActuales.filter(a => a.ausente).map(a => a.id));
+      cambiosSinGuardar = false;
+      actualizarContadores();
+
+      const lista = document.getElementById('lista-estudiantes');
+      const btn = document.getElementById('btn-guardar');
+
+      if (!datos.habil) {
+        lista.innerHTML = `<div style="padding:40px 20px;color:#64748b;"><h3>Hoy es ${escapeHtml(datos.motivoBloqueo || 'Feriado')}</h3><p>No se puede tomar asistencia.</p></div>`;
+        btn.style.display = 'none';
+        return;
+      }
+
+      if (alumnosActuales.length === 0) {
+        lista.innerHTML = `<div style="padding:40px 20px;color:#64748b;"><h3>Sin matrícula cargada</h3><p>No hay estudiantes activos en ${escapeHtml(datos.curso)}.</p></div>`;
+        btn.style.display = 'none';
+        return;
+      }
+
+      btn.style.display = 'flex';
+      lista.innerHTML = alumnosActuales.map(a => {
+        const cls = a.ausente ? 'ausente' : '';
+        return `
+          <div class="student-row ${cls}" data-id="${a.id}" onclick="toggleAusente(this, ${a.id})">
+            <span class="icon-ausente">🚫</span>
+            <label>${escapeHtml(a.nombre)}</label>
+          </div>
+        `;
+      }).join('');
+    }
+
     async function cargarCurso(nombre) {
       document.getElementById('loader').classList.remove('hidden');
       document.getElementById('main-content').classList.add('hidden');
 
-      try {
-        const res = await fetch(`/api/asistencia/curso/${encodeURIComponent(nombre)}/lista?fecha=${encodeURIComponent(fechaActual)}`);
-        const datos = await res.json();
-        if (!res.ok) throw new Error(datos.error || 'No se pudo cargar el curso');
+      const norm = window.CCGSync ? CCGSync.normalizarCursoClave(nombre) : nombre.toUpperCase();
+      const usarSoloCache = window.CCGSync && (!CCGSync.isOnline() || Boolean((await CCGSync.obtenerPendientesAsistenciaMap(fechaActual))[norm]));
 
-        document.getElementById('loader').classList.add('hidden');
-        document.getElementById('main-content').classList.remove('hidden');
-
-        cursoActual = datos.curso;
-        document.getElementById('aviso-curso-actual').innerText = datos.curso;
-        document.getElementById('fecha-hoy').textContent = datos.dia_info ? datos.dia_info.fechaLegible : datos.fecha;
-
-        alumnosActuales = datos.alumnos || [];
-        ausentesSet = new Set(alumnosActuales.filter(a => a.ausente).map(a => a.id));
-        cambiosSinGuardar = false;
-        actualizarContadores();
-
-        const lista = document.getElementById('lista-estudiantes');
-        const btn = document.getElementById('btn-guardar');
-
-        if (!datos.habil) {
-          lista.innerHTML = `<div style="padding:40px 20px;color:#64748b;"><h3>Hoy es ${escapeHtml(datos.motivoBloqueo || 'Feriado')}</h3><p>No se puede tomar asistencia.</p></div>`;
-          btn.style.display = 'none';
+      if (!usarSoloCache) {
+        try {
+          const res = await fetch(`/api/asistencia/curso/${encodeURIComponent(nombre)}/lista?fecha=${encodeURIComponent(fechaActual)}`);
+          const datos = await res.json();
+          if (!res.ok) throw new Error(datos.error || 'No se pudo cargar el curso');
+          aplicarDatosCursoUI(datos);
           return;
+        } catch (_) {
+          // Caer al paquete offline local si falló la señal Wi-Fi
         }
+      }
 
-        if (alumnosActuales.length === 0) {
-          lista.innerHTML = `<div style="padding:40px 20px;color:#64748b;"><h3>Sin matrícula cargada</h3><p>No hay estudiantes activos en ${escapeHtml(datos.curso)}.</p></div>`;
-          btn.style.display = 'none';
-          return;
-        }
-
-        btn.style.display = 'flex';
-        lista.innerHTML = alumnosActuales.map(a => {
-          const cls = a.ausente ? 'ausente' : '';
-          return `
-            <div class="student-row ${cls}" data-id="${a.id}" onclick="toggleAusente(this, ${a.id})">
-              <span class="icon-ausente">🚫</span>
-              <label>${escapeHtml(a.nombre)}</label>
-            </div>
-          `;
-        }).join('');
-      } catch (e) {
+      const pkgLocal = window.CCGSync ? await CCGSync.leerPaqueteAsistencia() : paqueteOfflineActual;
+      const listaLocal = pkgLocal && pkgLocal.listas_por_curso ? pkgLocal.listas_por_curso[norm] : null;
+      if (listaLocal) {
+        aplicarDatosCursoUI(listaLocal);
+      } else {
         document.getElementById('loader').classList.add('hidden');
-        Swal.fire('Error', e.message, 'error');
+        mostrarMensaje('Sin conexión', `No hay lista local guardada para ${nombre}.`, 'warning');
       }
     }
 
@@ -438,27 +523,65 @@
       document.getElementById('cnt-aus').textContent = aus;
     }
 
+    async function guardarEnColaLocal() {
+      const norm = window.CCGSync ? CCGSync.normalizarCursoClave(cursoActual) : cursoActual.toUpperCase();
+      await CCGSync.encolarOperacion({
+        tipo: 'asistencia_guardar',
+        modulo: 'Asistencia',
+        claveDedup: `asistencia_guardar::${norm}::${fechaActual}`,
+        etiqueta: `Asistencia ${cursoActual} (${fechaActual})`,
+        payload: {
+          curso: cursoActual,
+          fecha: fechaActual,
+          ausentesIds: Array.from(ausentesSet)
+        }
+      });
+
+      cambiosSinGuardar = false;
+      const cObj = estadosCursos.find(c => c.curso === cursoActual || (c.curso_normalizado && c.curso_normalizado === norm));
+      if (cObj) {
+        cObj.tomada = true;
+        cObj.pendiente_sync = true;
+      }
+      renderChips();
+      document.getElementById('fecha-hoy').textContent = (document.getElementById('fecha-hoy').textContent || '').replace(' · ⏳ En cola', '') + ' · ⏳ En cola';
+    }
+
     async function guardarAusentes(silencioso = false) {
       const btn = document.getElementById('btn-guardar');
       const txt = document.getElementById('btn-guardar-txt');
       btn.disabled = true;
       txt.textContent = '...';
 
+      const payloadBody = {
+        fecha: fechaActual,
+        ausentesIds: Array.from(ausentesSet)
+      };
+
       try {
+        if (window.CCGSync && navigator.onLine === false) {
+          throw new TypeError('Sin conexión Wi-Fi');
+        }
         const res = await fetch(`/api/asistencia/curso/${encodeURIComponent(cursoActual)}/guardar`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            fecha: fechaActual,
-            ausentesIds: Array.from(ausentesSet)
-          })
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CCG-No-Queue': '1'
+          },
+          body: JSON.stringify(payloadBody)
         });
+        if (res.status === 502 || res.status === 503 || res.status === 504) {
+          throw new TypeError('Servidor no disponible');
+        }
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Error guardando');
 
         cambiosSinGuardar = false;
         const cObj = estadosCursos.find(c => c.curso === cursoActual);
-        if (cObj) cObj.tomada = true;
+        if (cObj) {
+          cObj.tomada = true;
+          cObj.pendiente_sync = false;
+        }
         renderChips();
 
         txt.textContent = '¡LISTO! ✅';
@@ -472,9 +595,24 @@
         }, 1600);
         return true;
       } catch (e) {
+        const esFallaRed = !navigator.onLine || e instanceof TypeError || /network|failed to fetch|load failed|servidor|conexi/i.test(String(e.message || ''));
+        if (esFallaRed && window.CCGSync) {
+          await guardarEnColaLocal();
+          txt.textContent = 'EN COLA ⏳';
+          btn.style.backgroundColor = '#d97706';
+          btn.style.transform = 'scale(1.1)';
+          setTimeout(() => {
+            txt.textContent = 'Guardar';
+            btn.style.backgroundColor = '#188038';
+            btn.style.transform = 'scale(1)';
+            btn.disabled = false;
+          }, 1800);
+          return true;
+        }
+
         txt.textContent = 'ERROR ❌';
         btn.style.backgroundColor = '#EA4335';
-        if (!silencioso) Swal.fire('Hubo un problema', e.message, 'error');
+        if (!silencioso) mostrarMensaje('Hubo un problema', e.message, 'error');
         setTimeout(() => {
           txt.textContent = 'Guardar';
           btn.style.backgroundColor = '#188038';
@@ -485,36 +623,66 @@
     }
 
     async function abrirModalReporte() {
-      const { value: mensaje } = await Swal.fire({
-        title: `Reportar Novedad · ${cursoActual}`,
-        input: 'textarea',
-        inputPlaceholder: 'Escribe aquí tu observación o reporte para Inspectoría y Dirección...',
-        showCancelButton: true,
-        confirmButtonText: 'Enviar Reporte',
-        cancelButtonText: 'Cancelar',
-        confirmButtonColor: '#EA4335',
-        inputValidator: (v) => {
-          if (!v || !v.trim()) return 'Debes escribir un mensaje antes de enviar.';
-        }
-      });
+      let mensaje = '';
+      if (typeof Swal !== 'undefined') {
+        const r = await Swal.fire({
+          title: `Reportar Novedad · ${cursoActual}`,
+          input: 'textarea',
+          inputPlaceholder: 'Escribe aquí tu observación o reporte para Inspectoría y Dirección...',
+          showCancelButton: true,
+          confirmButtonText: 'Enviar Reporte',
+          cancelButtonText: 'Cancelar',
+          confirmButtonColor: '#EA4335',
+          inputValidator: (v) => {
+            if (!v || !v.trim()) return 'Debes escribir un mensaje antes de enviar.';
+          }
+        });
+        mensaje = r.value || '';
+      } else {
+        mensaje = prompt(`Reportar Novedad · ${cursoActual}:`) || '';
+      }
 
-      if (!mensaje) return;
+      if (!mensaje || !mensaje.trim()) return;
 
       try {
+        if (window.CCGSync && navigator.onLine === false) {
+          throw new TypeError('Sin conexión');
+        }
         const res = await fetch('/api/asistencia/novedad', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CCG-No-Queue': '1'
+          },
           body: JSON.stringify({
             curso: cursoActual,
             fecha: fechaActual,
             mensaje: mensaje.trim()
           })
         });
+        if (res.status === 502 || res.status === 503 || res.status === 504) {
+          throw new TypeError('Servidor no disponible');
+        }
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Error enviando reporte');
-        Swal.fire('✅ Enviado', 'Reporte enviado con éxito a Inspectoría y Dirección.', 'success');
+        mostrarMensaje('✅ Enviado', 'Reporte enviado con éxito a Inspectoría y Dirección.', 'success');
       } catch (e) {
-        Swal.fire('Error', e.message, 'error');
+        const esFallaRed = !navigator.onLine || e instanceof TypeError || /network|failed to fetch|servidor|conexi/i.test(String(e.message || ''));
+        if (esFallaRed && window.CCGSync) {
+          await CCGSync.encolarOperacion({
+            tipo: 'asistencia_novedad',
+            modulo: 'Asistencia',
+            etiqueta: `Novedad ${cursoActual} (${fechaActual})`,
+            payload: {
+              curso: cursoActual,
+              fecha: fechaActual,
+              mensaje: mensaje.trim()
+            }
+          });
+          mostrarMensaje('⏳ Guardado en cola', 'Sin señal Wi-Fi: tu reporte se enviará automáticamente apenas vuelva la conexión.', 'info');
+          return;
+        }
+        mostrarMensaje('Error', e.message, 'error');
       }
     }
   </script>
