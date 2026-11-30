@@ -1,6 +1,6 @@
 /**
  * Router API: Control de Pendientes y Habilitación Estudiantil
- * Conectado directamente a la nómina de `asistencia_estudiantes`.
+ * Privacidad estricta por área + fuente única `asistencia_estudiantes`.
  */
 
 const express = require('express');
@@ -11,20 +11,18 @@ const auditoria = require('../services/auditoria');
 
 function authMiddleware(req, res, next) {
     if (req.isAuthenticated && req.isAuthenticated()) {
-        const rolNorm = (req.user.rol || '').toLowerCase();
-        req.esAdmin = rolNorm.includes('admin') || rolNorm.includes('directiv');
-        req.esCoordinador = req.esAdmin || rolNorm.includes('coordinaci') || rolNorm.includes('convivencia') || rolNorm.includes('inspector') || rolNorm.includes('finanza') || rolNorm.includes('secretar');
+        req.esAdmin = pendientesService.esAdminODirectivo(req.user);
         return next();
     }
     if (!process.env.GOOGLE_CLIENT_ID) {
+        const rolActivo = (req.session && req.session.rolActivo) ? req.session.rolActivo : 'Administrador';
         req.user = {
             id: 1,
             email: 'admin@colegiocerrogrande.cl',
             nombre: 'Administrador Local',
-            rol: 'Administrador'
+            rol: rolActivo
         };
-        req.esAdmin = true;
-        req.esCoordinador = true;
+        req.esAdmin = pendientesService.esAdminODirectivo(req.user);
         return next();
     }
     return res.status(401).json({ error: 'No autenticado. Por favor inicie sesión.' });
@@ -32,7 +30,40 @@ function authMiddleware(req, res, next) {
 
 router.use(authMiddleware);
 
-// 1. Metadata inicial
+// 0. Endpoint de verificación de visibilidad en menú lateral (no lanza 403)
+router.get('/acceso', async (req, res) => {
+    try {
+        const areas = await pendientesService.obtenerAreasPermitidas(req.user);
+        const tieneAcceso = req.esAdmin || areas.length > 0;
+        res.json({
+            tieneAcceso,
+            esAdmin: req.esAdmin,
+            areasCount: areas.length,
+            areasNombres: areas.map(a => a.nombre)
+        });
+    } catch (e) {
+        res.status(500).json({ tieneAcceso: false, error: e.message });
+    }
+});
+
+// Middleware estricto: bloquea con 403 a usuarios sin áreas asignadas (ej. Profesor)
+async function requireAccesoModulo(req, res, next) {
+    try {
+        const permitido = await pendientesService.usuarioTieneAccesoModulo(req.user);
+        if (!permitido) {
+            return res.status(403).json({
+                error: 'Acceso denegado: no tienes áreas asignadas en el módulo de Control de Pendientes.'
+            });
+        }
+        next();
+    } catch (e) {
+        res.status(500).json({ error: e.message });
+    }
+}
+
+router.use(requireAccesoModulo);
+
+// 1. Metadata inicial (estrictamente filtrada a las áreas del usuario)
 router.get('/bootstrap', async (req, res) => {
     try {
         const anno = parseInt(req.query.anno, 10) || await pendientesService.obtenerAnnoActivo();
@@ -47,15 +78,15 @@ router.get('/bootstrap', async (req, res) => {
                 nombre: req.user.nombre,
                 rol: req.user.rol,
                 esAdmin: req.esAdmin,
-                esCoordinador: req.esCoordinador
+                areasAsignadas: config.areas.map(a => a.nombre)
             }
         });
     } catch (e) {
-        res.status(500).json({ error: e.message });
+        res.status(e.statusCode || 500).json({ error: e.message });
     }
 });
 
-// 2. Matriz principal de control (lee estudiantes desde asistencia_estudiantes)
+// 2. Matriz principal de control (solo áreas/checks autorizados del usuario)
 router.get('/matriz', async (req, res) => {
     try {
         const data = await pendientesService.obtenerMatriz({
@@ -70,7 +101,7 @@ router.get('/matriz', async (req, res) => {
         });
         res.json(data);
     } catch (e) {
-        res.status(500).json({ error: e.message });
+        res.status(e.statusCode || 500).json({ error: e.message });
     }
 });
 
@@ -101,22 +132,21 @@ router.post('/registro', async (req, res) => {
 
         res.json(resultado);
     } catch (e) {
-        const status = e.message.includes('permisos') ? 403 : 400;
-        res.status(status).json({ error: e.message });
+        res.status(e.statusCode || 400).json({ error: e.message });
     }
 });
 
-// 4. Detalle completo + historial de un estudiante
+// 4. Detalle completo + historial de un estudiante (solo áreas/checks autorizados)
 router.get('/estudiantes/:id/detalle', async (req, res) => {
     try {
         const data = await pendientesService.obtenerDetalleEstudiante(req.params.id, req.query.anno, req.user);
         res.json(data);
     } catch (e) {
-        res.status(404).json({ error: e.message });
+        res.status(e.statusCode || 404).json({ error: e.message });
     }
 });
 
-// 5. Exportar matriz actual a Excel
+// 5. Exportar matriz actual a Excel (solo áreas/checks autorizados)
 router.get('/exportar-excel', async (req, res) => {
     try {
         const data = await pendientesService.obtenerMatriz({
@@ -165,13 +195,13 @@ router.get('/exportar-excel', async (req, res) => {
         res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         res.send(buf);
     } catch (e) {
-        res.status(500).json({ error: e.message });
+        res.status(e.statusCode || 500).json({ error: e.message });
     }
 });
 
-// 6. CRUD Áreas
+// 6. CRUD Áreas (solo Admin/Directivo)
 router.post('/areas', async (req, res) => {
-    if (!req.esAdmin) return res.status(403).json({ error: 'Solo administradores pueden configurar áreas.' });
+    if (!req.esAdmin) return res.status(403).json({ error: 'Solo administradores o directivos pueden configurar áreas.' });
     try {
         const r = await pendientesService.guardarArea(req.body);
         res.json(r);
@@ -181,7 +211,7 @@ router.post('/areas', async (req, res) => {
 });
 
 router.delete('/areas/:id', async (req, res) => {
-    if (!req.esAdmin) return res.status(403).json({ error: 'Solo administradores pueden eliminar áreas.' });
+    if (!req.esAdmin) return res.status(403).json({ error: 'Solo administradores o directivos pueden eliminar áreas.' });
     try {
         await pendientesService.eliminarArea(req.params.id);
         res.json({ ok: true });
@@ -190,9 +220,9 @@ router.delete('/areas/:id', async (req, res) => {
     }
 });
 
-// 7. CRUD Campos y Checks Personalizados
+// 7. CRUD Campos y Checks Personalizados (solo Admin/Directivo)
 router.post('/campos', async (req, res) => {
-    if (!req.esAdmin) return res.status(403).json({ error: 'Solo administradores pueden crear o modificar campos personalizados.' });
+    if (!req.esAdmin) return res.status(403).json({ error: 'Solo administradores o directivos pueden crear o modificar campos personalizados.' });
     try {
         const r = await pendientesService.guardarCampo(req.body);
         auditoria.registrarAuditoria({
@@ -211,7 +241,7 @@ router.post('/campos', async (req, res) => {
 });
 
 router.delete('/campos/:id', async (req, res) => {
-    if (!req.esAdmin) return res.status(403).json({ error: 'Solo administradores pueden eliminar campos.' });
+    if (!req.esAdmin) return res.status(403).json({ error: 'Solo administradores o directivos pueden eliminar campos.' });
     try {
         await pendientesService.eliminarCampo(req.params.id);
         res.json({ ok: true });
@@ -220,9 +250,9 @@ router.delete('/campos/:id', async (req, res) => {
     }
 });
 
-// 8. CRUD Agrupaciones de Checks
+// 8. CRUD Agrupaciones de Checks (solo Admin/Directivo)
 router.post('/agrupaciones', async (req, res) => {
-    if (!req.esAdmin) return res.status(403).json({ error: 'Solo administradores pueden configurar agrupaciones.' });
+    if (!req.esAdmin) return res.status(403).json({ error: 'Solo administradores o directivos pueden configurar agrupaciones.' });
     try {
         const r = await pendientesService.guardarAgrupacion(req.body);
         auditoria.registrarAuditoria({
@@ -241,7 +271,7 @@ router.post('/agrupaciones', async (req, res) => {
 });
 
 router.delete('/agrupaciones/:id', async (req, res) => {
-    if (!req.esAdmin) return res.status(403).json({ error: 'Solo administradores pueden eliminar agrupaciones.' });
+    if (!req.esAdmin) return res.status(403).json({ error: 'Solo administradores o directivos pueden eliminar agrupaciones.' });
     try {
         await pendientesService.eliminarAgrupacion(req.params.id);
         res.json({ ok: true });
@@ -250,9 +280,9 @@ router.delete('/agrupaciones/:id', async (req, res) => {
     }
 });
 
-// 9. Completar / Restaurar configuración estándar
+// 9. Completar / Restaurar configuración estándar (solo Admin/Directivo)
 router.post('/config/restaurar-estandar', async (req, res) => {
-    if (!req.esAdmin) return res.status(403).json({ error: 'Solo administradores pueden restaurar la configuración estándar.' });
+    if (!req.esAdmin) return res.status(403).json({ error: 'Solo administradores o directivos pueden restaurar la configuración estándar.' });
     try {
         const reset = !!req.body.reset_completo;
         const r = await pendientesService.aplicarConfiguracionEstandar(reset);

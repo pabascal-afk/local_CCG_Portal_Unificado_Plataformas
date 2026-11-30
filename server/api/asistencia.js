@@ -6,6 +6,7 @@ const express = require('express');
 const router = express.Router();
 const multer = require('multer');
 const asistenciaService = require('../services/asistencia');
+const asistenciaInformes = require('../services/asistencia_informes');
 
 const upload = multer({
     storage: multer.memoryStorage(),
@@ -576,6 +577,77 @@ router.put('/config', requireAdminAsistencia, async (req, res) => {
         res.json({ success: true, config });
     } catch (e) {
         res.status(500).json({ error: e.message });
+    }
+});
+
+// =============================================================
+// 6. INFORMES PERSONALIZADOS DE ASISTENCIA (PDF / EXCEL / VISTA PREVIA)
+// =============================================================
+
+function parseParamsInforme(query) {
+    return {
+        alcance: query.alcance || 'colegio',
+        todoElRegistro: query.todo_el_registro === '1' || query.todo_el_registro === 'true',
+        fechaInicio: query.fecha_inicio || null,
+        fechaFin: query.fecha_fin || null,
+        curso: query.curso || null,
+        estudianteId: query.estudiante_id ? parseInt(query.estudiante_id, 10) : null,
+        anno: query.anno ? parseInt(query.anno, 10) : null,
+        incluirRetirados: query.incluir_retirados === '1' || query.incluir_retirados === 'true',
+        umbralAlerta: query.umbral_alerta ? parseFloat(query.umbral_alerta) : 85,
+        soloAusenciasDetalle: query.solo_ausencias !== '0'
+    };
+}
+
+router.get('/informe-personalizado/opciones', requireGestorAsistencia, async (req, res) => {
+    try {
+        const data = await asistenciaInformes.obtenerOpcionesInforme({
+            anno: req.query.anno,
+            curso: req.query.curso,
+            incluirRetirados: req.query.incluir_retirados !== '0'
+        });
+        res.json(data);
+    } catch (e) {
+        res.status(500).json({ error: e.message });
+    }
+});
+
+router.get('/informe-personalizado/datos', requireGestorAsistencia, async (req, res) => {
+    try {
+        const datos = await asistenciaInformes.generarDatosInforme(parseParamsInforme(req.query));
+        res.json(datos);
+    } catch (e) {
+        res.status(400).json({ error: e.message });
+    }
+});
+
+router.get('/informe-personalizado/xlsx', requireGestorAsistencia, async (req, res) => {
+    try {
+        const datos = await asistenciaInformes.generarDatosInforme(parseParamsInforme(req.query));
+        const buffer = asistenciaInformes.generarExcelInforme(datos);
+        const sufijo = datos.meta.alcance === 'estudiante'
+            ? `estudiante_${datos.meta.estudiante.id}`
+            : (datos.meta.alcance === 'curso' ? datos.meta.curso_normalizado.replace(/[^A-Z0-9]+/g, '_') : 'colegio');
+        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        res.setHeader('Content-Disposition', `attachment; filename="Informe_Asistencia_${sufijo}_${datos.meta.fecha_inicio}_a_${datos.meta.fecha_fin}.xlsx"`);
+        res.send(buffer);
+    } catch (e) {
+        res.status(400).json({ error: e.message });
+    }
+});
+
+router.get('/informe-personalizado/pdf', requireGestorAsistencia, async (req, res) => {
+    try {
+        const datos = await asistenciaInformes.generarDatosInforme(parseParamsInforme(req.query));
+        const buffer = await asistenciaInformes.generarPdfInforme(datos);
+        const sufijo = datos.meta.alcance === 'estudiante'
+            ? `estudiante_${datos.meta.estudiante.id}`
+            : (datos.meta.alcance === 'curso' ? datos.meta.curso_normalizado.replace(/[^A-Z0-9]+/g, '_') : 'colegio');
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `attachment; filename="Informe_Asistencia_${sufijo}_${datos.meta.fecha_inicio}_a_${datos.meta.fecha_fin}.pdf"`);
+        res.send(buffer);
+    } catch (e) {
+        res.status(400).json({ error: e.message });
     }
 });
 

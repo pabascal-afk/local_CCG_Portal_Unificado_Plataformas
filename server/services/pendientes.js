@@ -2,8 +2,11 @@
  * Servicio: Control de Pendientes y Habilitación Estudiantil
  * Plataforma Unificada - Colegio Cerro Grande
  *
- * Usa directamente la tabla `asistencia_estudiantes` del módulo de Asistencia
- * como fuente única de estudiantes (sin duplicar nóminas).
+ * - Fuente única de estudiantes: `asistencia_estudiantes` (módulo de Asistencia).
+ * - Privacidad estricta por área:
+ *   * Administradores y Directivos ven y gestionan todas las áreas.
+ *   * Cada rol/coordinador solo ve, edita, consulta historial y exporta sus áreas asignadas.
+ *   * Usuarios sin áreas asignadas (ej. Profesor) no tienen acceso al módulo (HTTP 403).
  */
 
 const sqlite3 = require('sqlite3').verbose();
@@ -63,6 +66,15 @@ function crearClave(str) {
         .slice(0, 60) || ('campo_' + Date.now());
 }
 
+function safeJsonParse(str, fallback) {
+    if (Array.isArray(str) || (str && typeof str === 'object')) return str;
+    try {
+        return JSON.parse(str || '');
+    } catch (e) {
+        return fallback;
+    }
+}
+
 // ============================================================================
 // CONFIGURACIÓN ESTÁNDAR PRECONFIGURADA (SEED)
 // ============================================================================
@@ -91,7 +103,7 @@ const AREAS_ESTANDAR = [
         descripcion: 'Devolución de libros, textos escolares y equipamiento tecnológico.',
         color: '#7c3aed',
         icono: 'bi-book-half',
-        roles_permitidos: ['Administrador', 'Directivo General', 'Biblioteca', 'Coordinación Pedagógica'],
+        roles_permitidos: ['Administrador', 'Directivo General', 'Biblioteca'],
         orden: 3
     },
     {
@@ -287,7 +299,7 @@ const AGRUPACIONES_ESTANDAR = [
     {
         clave: 'bloque_convivencia',
         nombre: 'Convivencia e Inspectoría',
-        descripcion: 'Agrupación consolidada de todos los checks de Convivencia Escolar e Inspectoría.',
+        descripcion: 'Agrupación consolidada de checks de Convivencia Escolar e Inspectoría.',
         color: '#dc2626',
         icono: 'bi-shield-check',
         es_habilitacion: 0,
@@ -328,10 +340,61 @@ const AGRUPACIONES_ESTANDAR = [
 ];
 
 // ============================================================================
+// CONTROL DE ACCESO ESTRICTO POR PRIVACIDAD
+// ============================================================================
+function esAdminODirectivo(user) {
+    if (!user || user.esVisitanteInstitucional) return false;
+    const rolNorm = normalizarTexto(user.rol);
+    return rolNorm.includes('admin') || rolNorm.includes('directiv');
+}
+
+function usuarioTieneAccesoArea(user, area) {
+    if (!user || user.esVisitanteInstitucional || !area) return false;
+    if (esAdminODirectivo(user)) return true;
+
+    // 1. Coincidencia exacta por correo de coordinador asignado al área
+    const emailUser = String(user.email || '').toLowerCase().trim();
+    const emailsArea = safeJsonParse(area.emails_coordinadores, [])
+        .map(e => String(e).toLowerCase().trim())
+        .filter(Boolean);
+    if (emailUser && emailsArea.includes(emailUser)) {
+        return true;
+    }
+
+    // 2. Coincidencia exacta (normalizada sin tildes) por rol asignado al área
+    const rolUser = normalizarTexto(user.rol);
+    if (!rolUser) return false;
+
+    const rolesArea = safeJsonParse(area.roles_permitidos, [])
+        .map(r => normalizarTexto(r))
+        .filter(Boolean);
+
+    return rolesArea.includes(rolUser);
+}
+
+async function obtenerAreasPermitidas(user) {
+    if (!user || user.esVisitanteInstitucional) return [];
+    const areasRaw = await dbAll("SELECT * FROM pendientes_areas WHERE activo = 1 ORDER BY orden ASC, id ASC");
+    return areasRaw
+        .map(a => ({
+            ...a,
+            roles_permitidos: safeJsonParse(a.roles_permitidos, []),
+            emails_coordinadores: safeJsonParse(a.emails_coordinadores, [])
+        }))
+        .filter(a => usuarioTieneAccesoArea(user, a));
+}
+
+async function usuarioTieneAccesoModulo(user) {
+    if (!user || user.esVisitanteInstitucional) return false;
+    if (esAdminODirectivo(user)) return true;
+    const permitidas = await obtenerAreasPermitidas(user);
+    return permitidas.length > 0;
+}
+
+// ============================================================================
 // INICIALIZACIÓN Y AUTO-HEALING DE TABLAS
 // ============================================================================
 async function inicializarTablasPendientes() {
-    // Asegurar que exista asistencia_estudiantes (esquema oficial del módulo de Asistencia)
     await dbRun(`CREATE TABLE IF NOT EXISTS asistencia_estudiantes (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         nombre TEXT NOT NULL,
@@ -399,7 +462,6 @@ async function inicializarTablasPendientes() {
         FOREIGN KEY (campo_id) REFERENCES pendientes_campos(id) ON DELETE CASCADE
     )`);
 
-    // Los registros apuntan directamente a asistencia_estudiantes(id)
     await dbRun(`CREATE TABLE IF NOT EXISTS pendientes_registros (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         estudiante_id INTEGER NOT NULL,
@@ -432,7 +494,6 @@ async function inicializarTablasPendientes() {
 
     await dbRun("CREATE INDEX IF NOT EXISTS idx_pend_reg_est_anno ON pendientes_registros(estudiante_id, anno)");
 
-    // Sembrar configuración estándar solo si aún no hay áreas creadas
     const countAreas = await dbGet("SELECT COUNT(*) as total FROM pendientes_areas");
     if (!countAreas || countAreas.total === 0) {
         await aplicarConfiguracionEstandar(false);
@@ -496,66 +557,24 @@ async function aplicarConfiguracionEstandar(resetExistente = false) {
 }
 
 // ============================================================================
-// UTILIDADES DE PERMISOS POR ÁREA
-// ============================================================================
-function safeJsonParse(str, fallback) {
-    if (Array.isArray(str) || (str && typeof str === 'object')) return str;
-    try {
-        return JSON.parse(str || '');
-    } catch (e) {
-        return fallback;
-    }
-}
-
-function usuarioPuedeEditarArea(user, area) {
-    if (!user) return false;
-    const rolNorm = String(user.rol || '').toLowerCase();
-    if (rolNorm.includes('admin') || rolNorm.includes('directiv')) return true;
-
-    const emailUser = String(user.email || '').toLowerCase().trim();
-    const emailsArea = safeJsonParse(area.emails_coordinadores, []).map(e => String(e).toLowerCase().trim());
-    if (emailsArea.includes(emailUser)) return true;
-
-    const rolesArea = safeJsonParse(area.roles_permitidos, []).map(r => String(r).toLowerCase().trim());
-    if (rolesArea.some(r => r && (rolNorm === r || rolNorm.includes(r) || r.includes(rolNorm)))) {
-        return true;
-    }
-
-    if (rolNorm.includes('coordinaci') && emailsArea.length === 0) return true;
-    return false;
-}
-
-// ============================================================================
-// CONSULTAS DE CONFIGURACIÓN Y ESTUDIANTES DESDE ASISTENCIA
+// CONSULTAS DE CONFIGURACIÓN (ESTRICTAMENTE FILTRADAS POR PERMISOS DEL USUARIO)
 // ============================================================================
 async function obtenerAnnoActivo() {
     const row = await dbGet("SELECT valor FROM config_global WHERE clave = 'anno_activo_predeterminado'");
     return row && row.valor ? parseInt(row.valor, 10) : new Date().getFullYear();
 }
 
-function normalizarCursoClave(str) {
-    return normalizarTexto(str).replace(/º/g, '°');
-}
-
 async function listarCursosDisponibles(anno) {
-    const porClave = new Map();
-    const agregar = (cursoRaw) => {
-        const limpio = String(cursoRaw || '').trim();
-        if (!limpio) return;
-        const clave = normalizarCursoClave(limpio);
-        if (!porClave.has(clave)) {
-            porClave.set(clave, limpio);
-        }
-    };
+    const set = new Set();
     try {
         const asis = await dbAll("SELECT DISTINCT curso FROM asistencia_estudiantes WHERE anno = ? ORDER BY curso", [anno]);
-        asis.forEach(r => agregar(r.curso));
+        asis.forEach(r => { if (r.curso) set.add(r.curso.trim()); });
     } catch (e) {}
     try {
         const topes = await dbAll("SELECT curso FROM config_topes ORDER BY curso");
-        topes.forEach(r => agregar(r.curso));
+        topes.forEach(r => { if (r.curso) set.add(r.curso.trim()); });
     } catch (e) {}
-    return Array.from(porClave.values()).sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
 }
 
 async function listarEstudiantesAsistencia(anno, curso = '') {
@@ -564,59 +583,66 @@ async function listarEstudiantesAsistencia(anno, curso = '') {
         [anno]
     );
     if (curso && curso !== 'TODOS') {
-        const target = normalizarCursoClave(curso);
-        return rows.filter(e =>
-            normalizarCursoClave(e.curso_normalizado || e.curso) === target ||
-            e.curso === curso ||
-            e.curso_normalizado === curso
-        );
+        const normCursoCmp = (s) => normalizarTexto(s).replace(/[º°]/g, '°');
+        const target = normCursoCmp(curso);
+        return rows.filter(r => normCursoCmp(r.curso_normalizado || r.curso) === target);
     }
     return rows;
 }
 
 async function obtenerConfiguracionCompleta(user) {
-    const areasRaw = await dbAll("SELECT * FROM pendientes_areas WHERE activo = 1 ORDER BY orden ASC, id ASC");
-    const areas = areasRaw.map(a => ({
-        ...a,
-        roles_permitidos: safeJsonParse(a.roles_permitidos, []),
-        emails_coordinadores: safeJsonParse(a.emails_coordinadores, []),
-        puede_editar: usuarioPuedeEditarArea(user, a)
-    }));
+    const esAdmin = esAdminODirectivo(user);
+    const areasPermitidas = await obtenerAreasPermitidas(user);
+    const areas = areasPermitidas.map(a => ({ ...a, puede_editar: true }));
+
+    if (areas.length === 0) {
+        return { areas: [], campos: [], agrupaciones: [] };
+    }
+
+    const areaIds = areas.map(a => a.id);
+    const areaPlaceholders = areaIds.map(() => '?').join(',');
 
     const camposRaw = await dbAll(`
         SELECT c.*, a.nombre as area_nombre, a.color as area_color, a.icono as area_icono, a.clave as area_clave
         FROM pendientes_campos c
         JOIN pendientes_areas a ON a.id = c.area_id
-        WHERE c.activo = 1 AND a.activo = 1
+        WHERE c.activo = 1 AND a.activo = 1 AND c.area_id IN (${areaPlaceholders})
         ORDER BY c.orden ASC, c.id ASC
-    `);
-    const areaMap = new Map(areas.map(a => [a.id, a]));
+    `, areaIds);
+
     const campos = camposRaw.map(c => ({
         ...c,
         opciones: safeJsonParse(c.opciones, []),
         aplica_cursos: safeJsonParse(c.aplica_cursos, []),
-        puede_editar: areaMap.has(c.area_id) ? areaMap.get(c.area_id).puede_editar : false
+        puede_editar: true
     }));
+
+    const allowedCampoIds = new Set(campos.map(c => c.id));
 
     const agrupacionesRaw = await dbAll("SELECT * FROM pendientes_agrupaciones WHERE activo = 1 ORDER BY orden ASC, id ASC");
     const rels = await dbAll("SELECT * FROM pendientes_agrupacion_campos ORDER BY orden ASC");
 
     const camposPorAgrup = {};
     rels.forEach(r => {
+        // Privacidad estricta: solo incluir IDs de campos de áreas autorizadas para este usuario
+        if (!allowedCampoIds.has(r.campo_id)) return;
         if (!camposPorAgrup[r.agrupacion_id]) camposPorAgrup[r.agrupacion_id] = [];
         camposPorAgrup[r.agrupacion_id].push(r.campo_id);
     });
 
-    const agrupaciones = agrupacionesRaw.map(g => ({
-        ...g,
-        campo_ids: camposPorAgrup[g.id] || []
-    }));
+    const agrupaciones = agrupacionesRaw
+        .map(g => ({
+            ...g,
+            campo_ids: camposPorAgrup[g.id] || []
+        }))
+        // Administradores ven incluso agrupaciones vacías para editarlas; coordinadores solo ven agrupaciones que tengan checks de su(s) área(s)
+        .filter(g => esAdmin || g.campo_ids.length > 0);
 
     return { areas, campos, agrupaciones };
 }
 
 // ============================================================================
-// CRUD ÁREAS, CAMPOS Y AGRUPACIONES
+// CRUD ÁREAS, CAMPOS Y AGRUPACIONES (SOLO ADMIN / DIRECTIVO)
 // ============================================================================
 async function guardarArea(data) {
     const { id, nombre, descripcion, color, icono, roles_permitidos, emails_coordinadores, orden } = data;
@@ -746,7 +772,7 @@ async function eliminarAgrupacion(id) {
 }
 
 // ============================================================================
-// MATRIZ DE CONTROL Y ACTUALIZACIÓN DE CHECKS
+// MATRIZ DE CONTROL Y ACTUALIZACIÓN DE CHECKS (ESTRICTAMENTE AISLADA POR ÁREA)
 // ============================================================================
 function evaluarSiPendiente(campo, registro) {
     if (!registro) {
@@ -764,12 +790,24 @@ async function obtenerMatriz({ anno, curso, agrupacion_id, area_id, solo_pendien
     const annoNum = parseInt(anno, 10) || await obtenerAnnoActivo();
     const config = await obtenerConfiguracionCompleta(user);
 
+    // Si el usuario solicitó explícitamente un area_id al que no tiene acceso, bloquear
+    if (area_id && area_id !== 'TODAS') {
+        const permitida = config.areas.some(a => String(a.id) === String(area_id));
+        if (!permitida) {
+            const err = new Error('No tienes permisos para consultar el área solicitada.');
+            err.statusCode = 403;
+            throw err;
+        }
+    }
+
     let camposFiltrados = config.campos;
     if (agrupacion_id && agrupacion_id !== 'TODAS') {
         const agrup = config.agrupaciones.find(g => String(g.id) === String(agrupacion_id));
         if (agrup) {
             const setIds = new Set(agrup.campo_ids);
             camposFiltrados = camposFiltrados.filter(c => setIds.has(c.id));
+        } else {
+            camposFiltrados = [];
         }
     }
     if (area_id && area_id !== 'TODAS') {
@@ -789,12 +827,17 @@ async function obtenerMatriz({ anno, curso, agrupacion_id, area_id, solo_pendien
     }
 
     const estIds = estudiantes.map(e => e.id);
+    const allowedCampoIds = config.campos.map(c => c.id);
+
+    // Consultar SOLO registros de campos pertenecientes a áreas permitidas
     let registros = [];
-    if (estIds.length > 0) {
-        const placeholders = estIds.map(() => '?').join(',');
+    if (estIds.length > 0 && allowedCampoIds.length > 0) {
+        const estPh = estIds.map(() => '?').join(',');
+        const cmpPh = allowedCampoIds.map(() => '?').join(',');
         registros = await dbAll(
-            `SELECT * FROM pendientes_registros WHERE anno = ? AND estudiante_id IN (${placeholders})`,
-            [annoNum, ...estIds]
+            `SELECT * FROM pendientes_registros
+             WHERE anno = ? AND estudiante_id IN (${estPh}) AND campo_id IN (${cmpPh})`,
+            [annoNum, ...estIds, ...allowedCampoIds]
         );
     }
 
@@ -832,6 +875,7 @@ async function obtenerMatriz({ anno, curso, agrupacion_id, area_id, solo_pendien
             };
         }
 
+        // Semáforo calculado únicamente sobre los checks visibles/autorizados de cada agrupación
         const resumenAgrupaciones = {};
         for (const ag of config.agrupaciones) {
             let pendAg = 0;
@@ -890,13 +934,15 @@ async function actualizarRegistroCheck({ estudiante_id, campo_id, anno, estado, 
     const campo = await dbGet(
         `SELECT c.*, a.roles_permitidos, a.emails_coordinadores, a.nombre as area_nombre
          FROM pendientes_campos c JOIN pendientes_areas a ON a.id = c.area_id
-         WHERE c.id = ? AND c.activo = 1`,
+         WHERE c.id = ? AND c.activo = 1 AND a.activo = 1`,
         [campo_id]
     );
     if (!campo) throw new Error('Campo o check no encontrado.');
 
-    if (!usuarioPuedeEditarArea(user, campo)) {
-        throw new Error(`No tienes permisos para modificar checks del área "${campo.area_nombre}".`);
+    if (!usuarioTieneAccesoArea(user, campo)) {
+        const err = new Error(`Acceso denegado: no tienes permisos para el área "${campo.area_nombre}".`);
+        err.statusCode = 403;
+        throw err;
     }
 
     const prev = await dbGet(
@@ -961,19 +1007,27 @@ async function obtenerDetalleEstudiante(estudiante_id, anno, user) {
     if (!est) throw new Error('Estudiante no encontrado en el módulo de Asistencia.');
 
     const config = await obtenerConfiguracionCompleta(user);
-    const registros = await dbAll(
-        "SELECT * FROM pendientes_registros WHERE estudiante_id = ? AND anno = ?",
-        [estudiante_id, annoNum]
-    );
-    const historial = await dbAll(
-        `SELECT h.*, c.nombre as campo_nombre, a.nombre as area_nombre
-         FROM pendientes_historial h
-         LEFT JOIN pendientes_campos c ON c.id = h.campo_id
-         LEFT JOIN pendientes_areas a ON a.id = c.area_id
-         WHERE h.estudiante_id = ? AND h.anno = ?
-         ORDER BY h.fecha_hora DESC LIMIT 30`,
-        [estudiante_id, annoNum]
-    );
+    const allowedCampoIds = config.campos.map(c => c.id);
+
+    let registros = [];
+    let historial = [];
+    if (allowedCampoIds.length > 0) {
+        const cmpPh = allowedCampoIds.map(() => '?').join(',');
+        registros = await dbAll(
+            `SELECT * FROM pendientes_registros WHERE estudiante_id = ? AND anno = ? AND campo_id IN (${cmpPh})`,
+            [estudiante_id, annoNum, ...allowedCampoIds]
+        );
+        // Privacidad estricta: el historial también se filtra únicamente a los campos permitidos del usuario
+        historial = await dbAll(
+            `SELECT h.*, c.nombre as campo_nombre, a.nombre as area_nombre
+             FROM pendientes_historial h
+             JOIN pendientes_campos c ON c.id = h.campo_id
+             JOIN pendientes_areas a ON a.id = c.area_id
+             WHERE h.estudiante_id = ? AND h.anno = ? AND h.campo_id IN (${cmpPh})
+             ORDER BY h.fecha_hora DESC LIMIT 30`,
+            [estudiante_id, annoNum, ...allowedCampoIds]
+        );
+    }
 
     const regMap = new Map(registros.map(r => [r.campo_id, r]));
     const detalleCampos = config.campos.map(c => {
@@ -993,6 +1047,10 @@ async function obtenerDetalleEstudiante(estudiante_id, anno, user) {
 }
 
 module.exports = {
+    esAdminODirectivo,
+    usuarioTieneAccesoArea,
+    obtenerAreasPermitidas,
+    usuarioTieneAccesoModulo,
     inicializarTablasPendientes,
     aplicarConfiguracionEstandar,
     obtenerAnnoActivo,

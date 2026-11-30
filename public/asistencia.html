@@ -402,6 +402,11 @@
           📅 Planilla Mensual (Libro)
         </button>
       </li>
+      <li class="nav-item d-none" id="liTabInformes" role="presentation">
+        <button class="nav-link" id="tab-informes-btn" data-bs-toggle="tab" data-bs-target="#pane-informes" type="button" role="tab" onclick="asegurarInformesCargado()">
+          📄 Informes
+        </button>
+      </li>
       <li class="nav-item d-none" id="liTabMatricula" role="presentation">
         <button class="nav-link" id="tab-matricula-btn" data-bs-toggle="tab" data-bs-target="#pane-matricula" type="button" role="tab" onclick="asegurarMatriculaCargada()">
           👥 Matrícula
@@ -856,6 +861,133 @@
         </div>
       </div>
 
+      <!-- ======================================================= -->
+      <!-- TAB 6: INFORMES PERSONALIZADOS DE ASISTENCIA            -->
+      <!-- ======================================================= -->
+      <div class="tab-pane fade" id="pane-informes" role="tabpanel">
+        <div class="card-custom p-4 mb-3">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+              <h5 class="fw-bold mb-1"><i class="bi bi-file-earmark-bar-graph text-primary me-2"></i>Generador de Informes de Asistencia</h5>
+              <p class="text-muted small mb-0">Configura el período, alcance (establecimiento, curso o estudiante) y exporta en PDF institucional o Excel.</p>
+            </div>
+            <div class="d-flex gap-2">
+              <button class="btn btn-outline-danger btn-sm fw-semibold" onclick="descargarInformePersonalizado('pdf')">
+                <i class="bi bi-file-earmark-pdf-fill me-1"></i> Descargar PDF
+              </button>
+              <button class="btn btn-outline-success btn-sm fw-semibold" onclick="descargarInformePersonalizado('xlsx')">
+                <i class="bi bi-file-earmark-excel-fill me-1"></i> Descargar Excel
+              </button>
+            </div>
+          </div>
+
+          <div class="row g-3">
+            <!-- Alcance -->
+            <div class="col-md-3">
+              <label class="form-label small fw-bold mb-1">Alcance del Informe</label>
+              <select id="infAlcance" class="form-select form-select-sm" onchange="onCambiarAlcanceInforme()">
+                <option value="colegio">🏫 Todo el establecimiento</option>
+                <option value="curso">📚 Un curso específico</option>
+                <option value="estudiante">👤 Un estudiante específico</option>
+              </select>
+            </div>
+
+            <!-- Año Escolar -->
+            <div class="col-md-2">
+              <label class="form-label small fw-bold mb-1">Año Escolar</label>
+              <select id="infAnno" class="form-select form-select-sm" onchange="cargarOpcionesInforme(true)"></select>
+            </div>
+
+            <!-- Selector de Curso -->
+            <div class="col-md-3 d-none" id="infCursoWrap">
+              <label class="form-label small fw-bold mb-1">Curso</label>
+              <select id="infCurso" class="form-select form-select-sm" onchange="filtrarEstudiantesInforme()"></select>
+            </div>
+
+            <!-- Selector de Estudiante -->
+            <div class="col-md-4 d-none" id="infEstudianteWrap">
+              <label class="form-label small fw-bold mb-1">Estudiante</label>
+              <input type="text" id="infBuscarEst" class="form-control form-control-sm mb-1" placeholder="Buscar por nombre..." oninput="filtrarEstudiantesInforme()">
+              <select id="infEstudiante" class="form-select form-select-sm"></select>
+            </div>
+          </div>
+
+          <hr class="my-3">
+
+          <div class="row g-3 align-items-end">
+            <!-- Tipo de Período -->
+            <div class="col-md-3">
+              <label class="form-label small fw-bold mb-1">Período de Fechas</label>
+              <select id="infModoFecha" class="form-select form-select-sm" onchange="onCambiarModoFechaInforme()">
+                <option value="todo">📆 Todo el registro disponible</option>
+                <option value="rango">🗓️ Rango de fechas personalizado</option>
+              </select>
+              <div class="form-text" id="infRangoDisponibleHint" style="font-size:0.74rem;">Cargando fechas disponibles...</div>
+            </div>
+
+            <!-- Fechas Desde / Hasta -->
+            <div class="col-md-2 d-none" id="infFechaIniWrap">
+              <label class="form-label small fw-bold mb-1">Desde</label>
+              <input type="date" id="infFechaIni" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-2 d-none" id="infFechaFinWrap">
+              <label class="form-label small fw-bold mb-1">Hasta</label>
+              <input type="date" id="infFechaFin" class="form-control form-control-sm">
+            </div>
+
+            <!-- Atajos rápidos de fechas -->
+            <div class="col-md-5 d-none" id="infAtajosFechaWrap">
+              <label class="form-label small fw-bold mb-1 d-block">Atajos rápidos</label>
+              <div class="btn-group btn-group-sm flex-wrap" role="group">
+                <button type="button" class="btn btn-outline-secondary" onclick="aplicarAtajoFechaInforme('7d')">Últ. 7 días</button>
+                <button type="button" class="btn btn-outline-secondary" onclick="aplicarAtajoFechaInforme('mes')">Este mes</button>
+                <button type="button" class="btn btn-outline-secondary" onclick="aplicarAtajoFechaInforme('mes_ant')">Mes anterior</button>
+                <button type="button" class="btn btn-outline-secondary" onclick="aplicarAtajoFechaInforme('sem1')">1° Sem.</button>
+                <button type="button" class="btn btn-outline-secondary" onclick="aplicarAtajoFechaInforme('sem2')">2° Sem.</button>
+              </div>
+            </div>
+
+            <!-- Umbral alerta + Opciones -->
+            <div class="col-md-2">
+              <label class="form-label small fw-bold mb-1">Alerta &lt; (%)</label>
+              <input type="number" id="infUmbral" class="form-control form-control-sm" value="85" min="1" max="100">
+            </div>
+            <div class="col-md-4">
+              <div class="form-check form-check-inline">
+                <input class="form-check-input" type="checkbox" id="infIncluirRetirados" onchange="cargarOpcionesInforme(false)">
+                <label class="form-check-label small" for="infIncluirRetirados">Incluir retirados</label>
+              </div>
+              <div class="form-check form-check-inline d-none" id="infSoloAusenciasWrap">
+                <input class="form-check-input" type="checkbox" id="infSoloAusencias" checked>
+                <label class="form-check-label small" for="infSoloAusencias">Solo ausencias/obs.</label>
+              </div>
+            </div>
+            <div class="col-md-3 ms-auto text-end">
+              <button class="btn btn-primary btn-sm fw-bold w-100" onclick="generarVistaPreviaInforme()">
+                <i class="bi bi-search me-1"></i> Generar Vista Previa
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Resultado / Vista Previa -->
+        <div id="infResultadoContainer" class="d-none">
+          <div class="row g-3 mb-3" id="infKpisRow"></div>
+          <div class="card-custom p-3 mb-3">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+              <h6 class="fw-bold mb-0" id="infTablaTitulo">Detalle del Informe</h6>
+              <span class="badge bg-light text-dark border" id="infMetaBadge"></span>
+            </div>
+            <div class="table-responsive" style="max-height: 460px; overflow-y: auto;">
+              <table class="table table-sm table-hover align-middle mb-0" style="font-size: 0.85rem;">
+                <thead class="table-light sticky-top" id="infTablaHead"></thead>
+                <tbody id="infTablaBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
     </div>
   </div>
 
@@ -1130,6 +1262,7 @@
       document.getElementById('liTabToma').classList.toggle('d-none', !puedeTomar);
       document.getElementById('btnModoMovil').classList.toggle('d-none', !puedeTomar);
 
+      document.getElementById('liTabInformes').classList.toggle('d-none', !esGestor);
       document.getElementById('liTabMatricula').classList.toggle('d-none', !esAdmin);
       document.getElementById('liTabConfig').classList.toggle('d-none', !esAdmin);
       document.getElementById('dropdownAccionesRapidas').classList.toggle('d-none', !esAdmin);
@@ -2306,6 +2439,256 @@
           <td class="font-monospace small text-muted">${escapeHtml(l.enviado_en || '')}</td>
         </tr>
       `).join('');
+    }
+
+    // -------------------------------------------------------------
+    // TAB 6: INFORMES PERSONALIZADOS DE ASISTENCIA
+    // -------------------------------------------------------------
+    let informesInicializado = false;
+    let infOpcionesCache = { estudiantes: [], cursos: [], fechaMinima: '', fechaMaxima: '' };
+
+    function asegurarInformesCargado() {
+      if (!informesInicializado) {
+        informesInicializado = true;
+        cargarOpcionesInforme(true);
+      }
+    }
+
+    async function cargarOpcionesInforme(resetFechas = false) {
+      try {
+        const annoSel = document.getElementById('infAnno').value || '';
+        const incluirRet = document.getElementById('infIncluirRetirados').checked ? '1' : '0';
+        const res = await fetch(`/api/asistencia/informe-personalizado/opciones?anno=${encodeURIComponent(annoSel)}&incluir_retirados=${incluirRet}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Error cargando opciones');
+        infOpcionesCache = data;
+
+        const selAnno = document.getElementById('infAnno');
+        if (!selAnno.options.length) {
+          selAnno.innerHTML = (data.annosDisponibles || [data.annoActivo]).map(a =>
+            `<option value="${a}" ${a === data.annoActivo ? 'selected' : ''}>${a}</option>`
+          ).join('');
+        }
+
+        const selCurso = document.getElementById('infCurso');
+        const prevCurso = selCurso.value;
+        selCurso.innerHTML = (data.cursos || []).map(c =>
+          `<option value="${escapeHtml(c.legible)}">${escapeHtml(c.legible)}</option>`
+        ).join('');
+        if (prevCurso) selCurso.value = prevCurso;
+
+        document.getElementById('infRangoDisponibleHint').textContent =
+          `Registro disponible: ${data.fechaMinima} al ${data.fechaMaxima} (${data.totalDiasRegistrados} días)`;
+
+        if (resetFechas || !document.getElementById('infFechaIni').value) {
+          document.getElementById('infFechaIni').value = data.fechaMinima || '';
+          document.getElementById('infFechaFin').value = data.fechaMaxima || '';
+        }
+
+        filtrarEstudiantesInforme();
+      } catch (e) {
+        Swal.fire('Error', e.message, 'error');
+      }
+    }
+
+    function onCambiarAlcanceInforme() {
+      const alcance = document.getElementById('infAlcance').value;
+      document.getElementById('infCursoWrap').classList.toggle('d-none', alcance === 'colegio');
+      document.getElementById('infEstudianteWrap').classList.toggle('d-none', alcance !== 'estudiante');
+      document.getElementById('infSoloAusenciasWrap').classList.toggle('d-none', alcance !== 'estudiante');
+      if (alcance === 'estudiante') filtrarEstudiantesInforme();
+    }
+
+    function onCambiarModoFechaInforme() {
+      const esRango = document.getElementById('infModoFecha').value === 'rango';
+      document.getElementById('infFechaIniWrap').classList.toggle('d-none', !esRango);
+      document.getElementById('infFechaFinWrap').classList.toggle('d-none', !esRango);
+      document.getElementById('infAtajosFechaWrap').classList.toggle('d-none', !esRango);
+    }
+
+    function aplicarAtajoFechaInforme(tipo) {
+      const hoy = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      const anno = parseInt(document.getElementById('infAnno').value, 10) || hoy.getFullYear();
+
+      let ini = infOpcionesCache.fechaMinima;
+      let fin = infOpcionesCache.fechaMaxima || iso(hoy);
+
+      if (tipo === '7d') {
+        const d = new Date(hoy);
+        d.setDate(d.getDate() - 7);
+        ini = iso(d);
+        fin = iso(hoy);
+      } else if (tipo === 'mes') {
+        ini = `${hoy.getFullYear()}-${pad(hoy.getMonth() + 1)}-01`;
+        fin = iso(hoy);
+      } else if (tipo === 'mes_ant') {
+        const firstPrev = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1);
+        const lastPrev = new Date(hoy.getFullYear(), hoy.getMonth(), 0);
+        ini = iso(firstPrev);
+        fin = iso(lastPrev);
+      } else if (tipo === 'sem1') {
+        ini = `${anno}-03-01`;
+        fin = `${anno}-07-15`;
+      } else if (tipo === 'sem2') {
+        ini = `${anno}-07-16`;
+        fin = `${anno}-12-31`;
+      }
+
+      document.getElementById('infFechaIni').value = ini;
+      document.getElementById('infFechaFin').value = fin;
+    }
+
+    function filtrarEstudiantesInforme() {
+      const selEst = document.getElementById('infEstudiante');
+      if (!selEst) return;
+      const cursoSel = (document.getElementById('infCurso').value || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/º/g, '°');
+      const q = (document.getElementById('infBuscarEst').value || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+
+      const lista = (infOpcionesCache.estudiantes || []).filter(e => {
+        const cNorm = (e.curso_normalizado || '').toUpperCase().replace(/º/g, '°');
+        const nNorm = (e.nombre || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        if (q) return nNorm.includes(q);
+        return !cursoSel || cNorm === cursoSel || (e.curso || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/º/g, '°') === cursoSel;
+      });
+
+      if (!lista.length) {
+        selEst.innerHTML = '<option value="">Sin estudiantes en este filtro</option>';
+        return;
+      }
+      selEst.innerHTML = lista.map(e =>
+        `<option value="${e.id}">${escapeHtml(e.nombre)} (${escapeHtml(e.curso)})${e.retirado ? ' [Retirado]' : ''}</option>`
+      ).join('');
+    }
+
+    function construirQueryInforme() {
+      const alcance = document.getElementById('infAlcance').value;
+      const todo = document.getElementById('infModoFecha').value === 'todo';
+      const params = new URLSearchParams({
+        alcance,
+        todo_el_registro: todo ? '1' : '0',
+        anno: document.getElementById('infAnno').value || '',
+        umbral_alerta: document.getElementById('infUmbral').value || '85',
+        incluir_retirados: document.getElementById('infIncluirRetirados').checked ? '1' : '0',
+        solo_ausencias: document.getElementById('infSoloAusencias').checked ? '1' : '0'
+      });
+      if (!todo) {
+        params.set('fecha_inicio', document.getElementById('infFechaIni').value || '');
+        params.set('fecha_fin', document.getElementById('infFechaFin').value || '');
+      }
+      if (alcance === 'curso') {
+        params.set('curso', document.getElementById('infCurso').value || '');
+      }
+      if (alcance === 'estudiante') {
+        const estId = document.getElementById('infEstudiante').value;
+        if (!estId) throw new Error('Selecciona un estudiante para generar el informe.');
+        params.set('estudiante_id', estId);
+      }
+      return params.toString();
+    }
+
+    async function generarVistaPreviaInforme() {
+      try {
+        const qs = construirQueryInforme();
+        const res = await fetch('/api/asistencia/informe-personalizado/datos?' + qs);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Error generando informe');
+        renderVistaPreviaInforme(data);
+      } catch (e) {
+        Swal.fire('Atención', e.message, 'warning');
+      }
+    }
+
+    function descargarInformePersonalizado(formato) {
+      try {
+        const qs = construirQueryInforme();
+        window.location.href = `/api/asistencia/informe-personalizado/${formato}?` + qs;
+      } catch (e) {
+        Swal.fire('Atención', e.message, 'warning');
+      }
+    }
+
+    function renderVistaPreviaInforme(data) {
+      const cont = document.getElementById('infResultadoContainer');
+      cont.classList.remove('d-none');
+
+      const { meta, kpis } = data;
+      const colorPct = kpis.porcentaje_asistencia < meta.umbral_alerta ? 'text-danger' : 'text-success';
+
+      document.getElementById('infKpisRow').innerHTML = `
+        <div class="col-6 col-md-3">
+          <div class="card-custom p-3">
+            <div class="text-muted small">Asistencia Promedio</div>
+            <div class="fs-4 fw-bold ${colorPct}">${kpis.porcentaje_asistencia}%</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="card-custom p-3">
+            <div class="text-muted small">Días Registrados</div>
+            <div class="fs-4 fw-bold text-primary">${kpis.dias_con_registro}</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="card-custom p-3">
+            <div class="text-muted small">Presentes / Ausentes</div>
+            <div class="fs-4 fw-bold">${kpis.total_presentes} <span class="text-muted fs-6">/ ${kpis.total_ausentes}</span></div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="card-custom p-3">
+            <div class="text-muted small">${meta.alcance === 'estudiante' ? 'Estado Mineduc' : 'Bajo ' + meta.umbral_alerta + '%'}</div>
+            <div class="fs-4 fw-bold ${kpis.estudiantes_en_riesgo > 0 ? 'text-danger' : 'text-success'}">
+              ${meta.alcance === 'estudiante' ? (kpis.estudiantes_en_riesgo > 0 ? 'EN RIESGO' : 'NORMAL') : kpis.estudiantes_en_riesgo}
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('infMetaBadge').textContent = `${meta.fecha_inicio_cl} al ${meta.fecha_fin_cl}`;
+      const thead = document.getElementById('infTablaHead');
+      const tbody = document.getElementById('infTablaBody');
+
+      if (meta.alcance === 'colegio') {
+        document.getElementById('infTablaTitulo').textContent = 'Resumen Consolidado por Curso';
+        thead.innerHTML = `<tr><th>Curso</th><th class="text-center">Días Reg.</th><th class="text-center">Estudiantes</th><th class="text-center">Presentes</th><th class="text-center">Ausentes</th><th class="text-center">% Asistencia</th><th class="text-center">Bajo ${meta.umbral_alerta}%</th></tr>`;
+        tbody.innerHTML = (data.resumen_cursos || []).map(c => `
+          <tr class="${c.porcentaje_promedio < meta.umbral_alerta ? 'table-danger' : ''}">
+            <td class="fw-semibold">${escapeHtml(c.curso)}</td>
+            <td class="text-center">${c.dias_registrados}</td>
+            <td class="text-center">${c.total_estudiantes}</td>
+            <td class="text-center">${c.total_presentes}</td>
+            <td class="text-center">${c.total_ausentes}</td>
+            <td class="text-center fw-bold">${c.porcentaje_promedio}%</td>
+            <td class="text-center">${c.estudiantes_en_riesgo > 0 ? `<span class="badge bg-danger">${c.estudiantes_en_riesgo}</span>` : '<span class="badge bg-success-subtle text-success">0</span>'}</td>
+          </tr>
+        `).join('') || '<tr><td colspan="7" class="text-center py-4 text-muted">Sin registros de asistencia en el período seleccionado.</td></tr>';
+      } else if (meta.alcance === 'curso') {
+        document.getElementById('infTablaTitulo').textContent = `Detalle por Estudiante — ${meta.curso}`;
+        thead.innerHTML = `<tr><th class="text-center">N°</th><th>Estudiante</th><th class="text-center">Días</th><th class="text-center">Presentes</th><th class="text-center">Ausentes</th><th class="text-center">% Asistencia</th><th class="text-center">Situación</th></tr>`;
+        tbody.innerHTML = (data.estudiantes || []).map((e, i) => `
+          <tr class="${e.en_riesgo ? 'table-danger' : ''}">
+            <td class="text-center text-muted">${e.orden || (i + 1)}</td>
+            <td class="fw-semibold">${escapeHtml(e.nombre)} ${e.retirado ? '<span class="badge bg-secondary ms-1">Retirado</span>' : ''}</td>
+            <td class="text-center">${e.dias_registrados}</td>
+            <td class="text-center">${e.presentes}</td>
+            <td class="text-center">${e.ausentes}</td>
+            <td class="text-center fw-bold">${e.porcentaje}%</td>
+            <td class="text-center">${e.en_riesgo ? '<span class="badge bg-danger">Alerta</span>' : '<span class="badge bg-success-subtle text-success">Normal</span>'}</td>
+          </tr>
+        `).join('') || '<tr><td colspan="7" class="text-center py-4 text-muted">Sin estudiantes registrados en este curso.</td></tr>';
+      } else {
+        document.getElementById('infTablaTitulo').textContent = `Historial Individual — ${meta.estudiante.nombre} (${meta.curso})`;
+        thead.innerHTML = `<tr><th>Fecha</th><th>Día</th><th class="text-center">Estado</th><th>Observación / Justificación</th></tr>`;
+        tbody.innerHTML = (data.historial_estudiante || []).map(h => `
+          <tr class="${h.ausente ? 'table-danger' : ''}">
+            <td class="fw-semibold">${escapeHtml(h.fecha_cl)}</td>
+            <td>${escapeHtml(h.dia_semana)}</td>
+            <td class="text-center">${h.ausente ? '<span class="badge bg-danger">Ausente</span>' : '<span class="badge bg-success-subtle text-success">Presente</span>'}</td>
+            <td>${escapeHtml(h.observacion || '-')}</td>
+          </tr>
+        `).join('') || '<tr><td colspan="4" class="text-center py-4 text-muted">Sin inasistencias ni observaciones registradas en el período seleccionado.</td></tr>';
+      }
     }
   </script>
 </body>

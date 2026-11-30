@@ -358,7 +358,7 @@
                 <i class="bi bi-journal-bookmark"></i> <span>Planificación Curricular</span>
               </a>
             </li>
-            <li class="nav-item" id="nav-pendientes-container">
+            <li class="nav-item d-none" id="nav-pendientes-container">
               <a href="#" class="nav-link" onclick="loadApp('pendientes', this)" id="nav-pendientes" data-nav-title="Control de Pendientes">
                 <i class="bi bi-ui-checks-grid text-info"></i> <span>Control de Pendientes</span>
               </a>
@@ -614,6 +614,33 @@
         }
       }
       
+      // Verificar acceso estricto al módulo Control de Pendientes según áreas asignadas
+      fetch('/api/pendientes/acceso')
+        .then(r => r.ok ? r.json() : { tieneAcceso: false })
+        .then(acc => {
+          const navPend = document.getElementById('nav-pendientes-container');
+          const optPend = document.getElementById('opt-pref-pendientes');
+          const tiene = !!(acc && acc.tieneAcceso);
+          if (navPend) navPend.classList.toggle('d-none', !tiene);
+          if (optPend) optPend.classList.toggle('d-none', !tiene);
+          if (!tiene) {
+            const selPref = document.getElementById('selectPrefTab');
+            if (selPref && selPref.value === 'pendientes') {
+              selPref.value = 'dashboard';
+            }
+            const fr = document.getElementById('appFrame');
+            if (fr && fr.src && fr.src.includes('pendientes.html')) {
+              loadApp('dashboard', document.getElementById('nav-dashboard'));
+            }
+          }
+        })
+        .catch(() => {
+          const navPend = document.getElementById('nav-pendientes-container');
+          const optPend = document.getElementById('opt-pref-pendientes');
+          if (navPend) navPend.classList.add('d-none');
+          if (optPend) optPend.classList.add('d-none');
+        });
+
       // Mostrar selector de rol SOLO si tiene permiso dual
       const container = document.getElementById('role-switcher-container');
       if (ctx.puedeCambiarRol) {
@@ -786,7 +813,7 @@
                  <option value="recursos">Reserva de Recursos</option>
                  <option value="planificacion">Planificación Curricular</option>
                  <option value="asistencia">Asistencia Diaria</option>
-                 <option value="pendientes">Control de Pendientes</option>
+                 <option value="pendientes" id="opt-pref-pendientes" class="d-none">Control de Pendientes</option>
                  <option value="auditoria" id="opt-pref-auditoria" class="d-none">Auditoría y Logs</option>
                  <option value="annos" id="opt-pref-annos" class="d-none">Años Escolares</option>
               </select>

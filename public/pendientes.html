@@ -188,7 +188,13 @@
 </head>
 <body class="p-3 p-md-4">
 
-<div class="container-fluid">
+<div class="container-fluid" id="appMainContainer">
+  <div id="privacidadBanner" class="alert alert-info py-2 px-3 small d-none align-items-center justify-content-between mb-3" style="border-radius:10px;">
+    <div>
+      <i class="bi bi-lock-fill me-1"></i>
+      <strong>Vista privada por área:</strong> Solo visualizas y gestionas los pendientes de <span id="lblAreasPrivadas" class="fw-semibold"></span>.
+    </div>
+  </div>
   <!-- Header -->
   <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
     <div>
@@ -673,6 +679,17 @@
   </div>
 </div>
 
+
+<div id="accesoDenegadoScreen" class="container py-5 d-none">
+  <div class="card-custom p-5 text-center mx-auto" style="max-width: 520px;">
+    <div class="text-danger mb-3" style="font-size: 3rem;"><i class="bi bi-shield-lock-fill"></i></div>
+    <h4 class="fw-bold mb-2">403 — Acceso Restringido</h4>
+    <p class="text-muted mb-0" id="lblError403">
+      No tienes áreas asignadas en el módulo de Control de Pendientes. Si necesitas acceso, solicita a Administración que asigne tu rol o correo a un área.
+    </p>
+  </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script>
   let state = {
@@ -701,7 +718,11 @@
   async function api(url, opts = {}) {
     const res = await fetch(url, opts);
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || `Error HTTP ${res.status}`);
+    if (!res.ok) {
+      const err = new Error(data.error || `Error HTTP ${res.status}`);
+      err.status = res.status;
+      throw err;
+    }
     return data;
   }
 
@@ -735,16 +756,26 @@
 
       if (state.usuario.esAdmin) {
         document.querySelectorAll('.admin-only').forEach(el => el.classList.remove('d-none'));
-      }
-      if (!state.usuario.esCoordinador) {
-        document.querySelectorAll('.coord-only').forEach(el => el.classList.add('d-none'));
+      } else {
+        const banner = document.getElementById('privacidadBanner');
+        if (banner) {
+          banner.classList.remove('d-none');
+          banner.classList.add('d-flex');
+          document.getElementById('lblAreasPrivadas').textContent = (state.usuario.areasAsignadas || []).join(', ');
+        }
       }
 
       poblarFiltros();
       renderAgrupacionesPills();
       await cargarMatriz();
     } catch (e) {
-      showToast('Error al iniciar módulo: ' + e.message, 'danger');
+      if (e.status === 403) {
+        document.getElementById('appMainContainer').classList.add('d-none');
+        document.getElementById('accesoDenegadoScreen').classList.remove('d-none');
+        document.getElementById('lblError403').textContent = e.message;
+      } else {
+        showToast('Error al iniciar módulo: ' + e.message, 'danger');
+      }
     }
   }
 
@@ -766,8 +797,13 @@
     
     
 
-    document.getElementById('filtroArea').innerHTML = `<option value="TODAS">Todas las áreas</option>` +
-      state.config.areas.map(a => `<option value="${a.id}">${esc(a.nombre)}</option>`).join('');
+    const selAreaEl = document.getElementById('filtroArea');
+    if (state.config.areas.length === 1) {
+      selAreaEl.innerHTML = state.config.areas.map(a => `<option value="${a.id}" selected>${esc(a.nombre)}</option>`).join('');
+    } else {
+      selAreaEl.innerHTML = `<option value="TODAS">Todas mis áreas (${state.config.areas.length})</option>` +
+        state.config.areas.map(a => `<option value="${a.id}">${esc(a.nombre)}</option>`).join('');
+    }
   }
 
   function renderAgrupacionesPills() {

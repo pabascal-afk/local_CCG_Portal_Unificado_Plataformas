@@ -191,6 +191,31 @@ app.get('/tomar-asistencia.html', (req, res, next) => {
   next();
 });
 
+// Control de acceso estricto a /pendientes.html (solo Admin/Directivo o roles/emails con áreas asignadas)
+app.get('/pendientes.html', async (req, res, next) => {
+  if (!req.isAuthenticated() && (process.env.GOOGLE_CLIENT_ID || process.env.GAS_WEB_APP_URL)) {
+    if (req.session) req.session.returnTo = '/pendientes.html';
+    return res.redirect('/login.html');
+  }
+  const userCheck = (req.isAuthenticated && req.isAuthenticated())
+    ? req.user
+    : (!process.env.GOOGLE_CLIENT_ID ? {
+        id: 1,
+        email: 'admin@colegiocerrogrande.cl',
+        nombre: 'Administrador Local',
+        rol: (req.session && req.session.rolActivo) ? req.session.rolActivo : 'Administrador'
+      } : null);
+  try {
+    const permitido = await pendientesService.usuarioTieneAccesoModulo(userCheck);
+    if (!permitido) {
+      return res.status(403).send('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Acceso restringido</title><link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet"></head><body class="bg-light d-flex align-items-center justify-content-center" style="min-height:100vh;"><div class="card shadow-sm p-4 text-center" style="max-width:460px;"><h5 class="text-danger fw-bold mb-2">Acceso restringido</h5><p class="text-muted small mb-0">No tienes áreas asignadas en el módulo de Control de Pendientes. Si necesitas acceso, solicítalo a Dirección o Administración.</p></div></body></html>');
+    }
+    return next();
+  } catch (e) {
+    return res.status(500).send('Error verificando permisos de acceso.');
+  }
+});
+
 // Archivos estáticos del frontend
 app.use(express.static(path.join(__dirname, '../public')));
 
