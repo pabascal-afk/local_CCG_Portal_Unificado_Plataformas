@@ -18,6 +18,7 @@ const nodemailer = require('nodemailer');
 const mailer = require('./services/mailer');
 const auditoria = require('./services/auditoria');
 const asistenciaService = require('./services/asistencia');
+const pendientesService = require('./services/pendientes');
 const transporter = mailer.crearTransporter();
 
 async function enviarCorreoConfirmacion(reserva, profesorEmail) {
@@ -126,6 +127,7 @@ db.serialize(() => {
   mailer.inicializarTablasCorreo();
   auditoria.inicializarTablaAuditoria();
   asistenciaService.inicializarTablasAsistencia();
+  pendientesService.inicializarTablasPendientes().catch(e => console.error('Error inicializando pendientes:', e));
   asistenciaService.iniciarCronAsistencia();
   syncWorker.inicializarTablasSync();
   syncWorker.iniciarWorkerBackground();
@@ -1374,6 +1376,9 @@ app.use('/api/anos', annosRouter);
 
 const asistenciaRouter = require('./api/asistencia');
 app.use('/api/asistencia', asistenciaRouter);
+
+const pendientesRouter = require('./api/pendientes');
+app.use('/api/pendientes', pendientesRouter);
 
 const syncRouter = require('./api/sync');
 app.use('/api/sync', syncRouter);

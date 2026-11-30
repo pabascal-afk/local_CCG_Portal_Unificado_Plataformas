@@ -1,0 +1,1494 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Control de Pendientes y Habilitación - Colegio Cerro Grande</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <script src="/js/offline-sync.js"></script>
+  <style>
+    body {
+      background-color: #f1f5f9;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      color: #1e293b;
+    }
+    .card-custom {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    .kpi-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .kpi-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.3rem;
+      flex-shrink: 0;
+    }
+    .group-pill {
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #334155;
+      border-radius: 20px;
+      padding: 5px 14px;
+      font-size: 0.84rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .group-pill:hover {
+      background: #f8fafc;
+      border-color: #94a3b8;
+    }
+    .group-pill.active {
+      background: #1e293b;
+      color: #ffffff;
+      border-color: #1e293b;
+    }
+    .matrix-wrapper {
+      overflow-x: auto;
+      max-height: 62vh;
+      border-radius: 10px;
+      border: 1px solid #e2e8f0;
+      background: #fff;
+    }
+    .matrix-table {
+      margin-bottom: 0;
+      font-size: 0.85rem;
+    }
+    .matrix-table thead th {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      background: #f8fafc;
+      border-bottom: 2px solid #cbd5e1;
+      vertical-align: middle;
+      white-space: nowrap;
+      padding: 10px 10px;
+    }
+    .matrix-table th.sticky-col,
+    .matrix-table td.sticky-col {
+      position: sticky;
+      left: 0;
+      z-index: 4;
+      background: #ffffff;
+      border-right: 2px solid #e2e8f0;
+      min-width: 230px;
+      max-width: 260px;
+    }
+    .matrix-table thead th.sticky-col {
+      z-index: 6;
+      background: #f8fafc;
+    }
+    .check-btn {
+      border-radius: 8px;
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+    .check-btn:hover:not(:disabled) {
+      filter: brightness(0.95);
+      transform: translateY(-1px);
+    }
+    .check-btn:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+    .status-al-dia {
+      background: #dcfce7;
+      color: #166534;
+      border-color: #86efac;
+    }
+    .status-pendiente {
+      background: #fee2e2;
+      color: #991b1b;
+      border-color: #fca5a5;
+    }
+    .status-no-aplica {
+      background: #f1f5f9;
+      color: #64748b;
+      border-color: #cbd5e1;
+    }
+    .area-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .note-btn {
+      background: transparent;
+      border: none;
+      color: #94a3b8;
+      padding: 2px 4px;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    .note-btn.has-note {
+      color: #d97706;
+    }
+    .note-btn:hover {
+      color: #1e293b;
+    }
+    .col-header-area {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-bottom: 2px;
+    }
+    .col-header-title {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #0f172a;
+      white-space: normal;
+      max-width: 155px;
+      line-height: 1.2;
+    }
+    .inline-input {
+      font-size: 0.78rem;
+      padding: 3px 6px;
+      min-width: 120px;
+    }
+    .semaforo-pill {
+      font-size: 0.7rem;
+      padding: 2px 7px;
+      border-radius: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+  </style>
+</head>
+<body class="p-3 p-md-4">
+
+<div class="container-fluid">
+  <!-- Header -->
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+      <h4 class="fw-bold mb-1 d-flex align-items-center gap-2">
+        <i class="bi bi-ui-checks-grid text-primary"></i>
+        Control de Pendientes y Habilitación Estudiantil
+      </h4>
+      <p class="text-muted small mb-0">
+        Nómina conectada en tiempo real con el módulo de <strong>Asistencia Diaria</strong>. Seguimiento por área, campos personalizados y agrupaciones configurables.
+      </p>
+    </div>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+      <div class="input-group input-group-sm" style="width: 150px;">
+        <span class="input-group-text bg-white"><i class="bi bi-calendar3"></i></span>
+        <select id="selectAnno" class="form-select" onchange="cambiarAnno()"></select>
+      </div>
+      <span id="badgeRolUsuario" class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2">
+        Cargando perfil...
+      </span>
+      <button class="btn btn-sm btn-outline-success" onclick="exportarExcel()">
+        <i class="bi bi-file-earmark-excel"></i> Exportar Excel
+      </button>
+    </div>
+  </div>
+
+  <!-- Navegación por Pestañas -->
+  <ul class="nav nav-pills mb-3 border-bottom pb-2 gap-1" id="mainTabs" role="tablist">
+    <li class="nav-item">
+      <button class="nav-link active btn-sm" data-bs-toggle="pill" data-bs-target="#tab-matriz" type="button" onclick="cargarMatriz()">
+        <i class="bi bi-table me-1"></i> Matriz de Control
+      </button>
+    </li>
+
+    <li class="nav-item admin-only d-none">
+      <button class="nav-link btn-sm" data-bs-toggle="pill" data-bs-target="#tab-campos" type="button" onclick="renderCamposYareas()">
+        <i class="bi bi-sliders me-1"></i> Áreas y Campos Personalizados
+      </button>
+    </li>
+    <li class="nav-item admin-only d-none">
+      <button class="nav-link btn-sm" data-bs-toggle="pill" data-bs-target="#tab-agrupaciones" type="button" onclick="renderAgrupacionesTab()">
+        <i class="bi bi-collection me-1"></i> Agrupaciones de Checks
+      </button>
+    </li>
+  </ul>
+
+  <div class="tab-content">
+    <!-- ================================================================ -->
+    <!-- TAB 1: MATRIZ DE CONTROL -->
+    <!-- ================================================================ -->
+    <div class="tab-pane fade show active" id="tab-matriz">
+      <!-- KPIs -->
+      <div class="row g-3 mb-3">
+        <div class="col-6 col-md-3">
+          <div class="kpi-card">
+            <div class="kpi-icon bg-primary-subtle text-primary"><i class="bi bi-people"></i></div>
+            <div>
+              <div class="text-muted small">Estudiantes</div>
+              <div class="fs-5 fw-bold" id="kpiTotal">0</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="kpi-card">
+            <div class="kpi-icon bg-success-subtle text-success"><i class="bi bi-check-circle-fill"></i></div>
+            <div>
+              <div class="text-muted small">Al Día / Habilitados</div>
+              <div class="fs-5 fw-bold text-success"><span id="kpiAlDia">0</span> <small class="fs-6 text-muted" id="kpiPct">(0%)</small></div>
+            </div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="kpi-card">
+            <div class="kpi-icon bg-warning-subtle text-warning"><i class="bi bi-exclamation-triangle-fill"></i></div>
+            <div>
+              <div class="text-muted small">Con Pendientes</div>
+              <div class="fs-5 fw-bold text-warning" id="kpiPendientes">0</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="kpi-card">
+            <div class="kpi-icon bg-danger-subtle text-danger"><i class="bi bi-slash-circle-fill"></i></div>
+            <div>
+              <div class="text-muted small">Con Bloqueantes</div>
+              <div class="fs-5 fw-bold text-danger" id="kpiBloqueados">0</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Barra de Agrupaciones (Pills) -->
+      <div class="card-custom p-3 mb-3">
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+          <span class="small fw-semibold text-muted text-uppercase"><i class="bi bi-funnel me-1"></i> Vista por Agrupación de Checks:</span>
+          <span class="small text-muted" id="lblAgrupacionDesc">Mostrando todos los checks activos</span>
+        </div>
+        <div id="agrupacionesPills" class="d-flex flex-wrap gap-2 mb-3"></div>
+
+        <!-- Filtros secundarios -->
+        <div class="row g-2 align-items-end">
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold mb-1">Curso</label>
+            <select id="filtroCurso" class="form-select form-select-sm" onchange="cargarMatriz()">
+              <option value="TODOS">Todos los cursos</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold mb-1">Área Responsable</label>
+            <select id="filtroArea" class="form-select form-select-sm" onchange="cargarMatriz()">
+              <option value="TODAS">Todas las áreas</option>
+            </select>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label small fw-semibold mb-1">Estado</label>
+            <select id="filtroEstado" class="form-select form-select-sm" onchange="cargarMatriz()">
+              <option value="todos">Todos</option>
+              <option value="pendientes">Solo con pendientes</option>
+              <option value="al_dia">Solo al día</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">Buscar Estudiante</label>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+              <input type="text" id="filtroBusqueda" class="form-control" placeholder="Nombre o apellido del estudiante..." oninput="debounceMatriz()">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tabla Matriz -->
+      <div class="matrix-wrapper">
+        <table class="table table-hover matrix-table align-middle" id="tablaMatriz">
+          <thead id="matrizHead"></thead>
+          <tbody id="matrizBody">
+            <tr><td class="text-center py-5 text-muted">Cargando matriz de pendientes...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ================================================================ -->
+    <!-- TAB 3: ÁREAS Y CAMPOS PERSONALIZADOS -->
+    <!-- ================================================================ -->
+    <div class="tab-pane fade" id="tab-campos">
+      <div class="row g-3">
+        <!-- Columna Áreas -->
+        <div class="col-lg-4">
+          <div class="card-custom p-3 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <h6 class="fw-bold mb-0"><i class="bi bi-diagram-3 me-1 text-primary"></i> Áreas Responsables</h6>
+              <button class="btn btn-sm btn-primary" onclick="abrirModalArea()">
+                <i class="bi bi-plus-lg"></i> Área
+              </button>
+            </div>
+            <p class="small text-muted">Define qué roles o correos de coordinadores pueden editar los checks de cada área.</p>
+            <div id="listaAreas" class="d-flex flex-column gap-2"></div>
+          </div>
+        </div>
+
+        <!-- Columna Campos / Checks -->
+        <div class="col-lg-8">
+          <div class="card-custom p-3 h-100">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+              <div>
+                <h6 class="fw-bold mb-0"><i class="bi bi-ui-checks me-1 text-primary"></i> Checks y Campos Personalizados</h6>
+                <small class="text-muted">Agrega casillas de verificación (ej. Documentos de nacionalidad), estados, fechas o campos de texto.</small>
+              </div>
+              <div class="d-flex gap-2">
+                <button class="btn btn-sm btn-outline-secondary" onclick="restaurarEstandar(false)" title="Agrega los checks estándar faltantes sin borrar tus campos personalizados">
+                  <i class="bi bi-magic"></i> Completar Estándar
+                </button>
+                <button class="btn btn-sm btn-primary" onclick="abrirModalCampo()">
+                  <i class="bi bi-plus-lg"></i> Nuevo Campo / Check
+                </button>
+              </div>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-sm table-hover align-middle mb-0">
+                <thead class="table-light">
+                  <tr>
+                    <th>Área</th>
+                    <th>Nombre del Check / Campo</th>
+                    <th>Tipo</th>
+                    <th>Bloqueante</th>
+                    <th class="text-end">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="tbodyCampos"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================================================================ -->
+    <!-- TAB 4: AGRUPACIONES DE CHECKS -->
+    <!-- ================================================================ -->
+    <div class="tab-pane fade" id="tab-agrupaciones">
+      <div class="card-custom p-3 mb-3">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <div>
+            <h6 class="fw-bold mb-0"><i class="bi bi-collection-fill text-primary me-1"></i> Agrupaciones Configurables de Checks</h6>
+            <small class="text-muted">Agrupa checks por área (Convivencia, Finanzas) o por etapa (Pre-Matrícula, Post-Matrícula). Un mismo check puede estar en varias agrupaciones.</small>
+          </div>
+          <button class="btn btn-sm btn-primary" onclick="abrirModalAgrupacion()">
+            <i class="bi bi-plus-lg"></i> Nueva Agrupación
+          </button>
+        </div>
+      </div>
+
+      <div id="gridAgrupaciones" class="row g-3"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================================================================== -->
+<!-- MODALES -->
+<!-- ==================================================================== -->
+
+<!-- Modal Observación Rápida -->
+<div class="modal fade" id="modalObs" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title fw-bold"><i class="bi bi-chat-left-text me-1"></i> Detalle y Observación</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-2 small text-muted" id="obsSubtitulo"></div>
+        <input type="hidden" id="obsEstId">
+        <input type="hidden" id="obsCampoId">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Estado</label>
+          <select id="obsEstado" class="form-select form-select-sm">
+            <option value="al_dia">Al día / Cumplido</option>
+            <option value="pendiente">Pendiente</option>
+            <option value="no_aplica">No aplica</option>
+          </select>
+        </div>
+        <div class="mb-2">
+          <label class="form-label small fw-semibold">Observación para el estudiante / apoderado</label>
+          <textarea id="obsTexto" class="form-control form-control-sm" rows="3" placeholder="Ej: Debe devolver libro 'El Principito' o falta firma de apoderado titular..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button class="btn btn-sm btn-primary" onclick="guardarObservacionModal()">Guardar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Detalle Estudiante -->
+<div class="modal fade" id="modalDetalleEst" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold" id="detEstTitulo">Ficha de Pendientes</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="detEstBody">Cargando...</div>
+      <div class="modal-footer">
+        <button class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Estudiante -->
+<div class="modal fade" id="modalEstudiante" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title fw-bold" id="modEstTitle">Estudiante</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="estId">
+        <div class="row g-2">
+          <div class="col-md-5">
+            <label class="form-label small fw-semibold">RUT (Opcional)</label>
+            <input type="text" id="estRut" class="form-control form-control-sm" placeholder="21.123.456-7">
+          </div>
+          <div class="col-md-7">
+            <label class="form-label small fw-semibold">Curso *</label>
+            <input type="text" id="estCurso" class="form-control form-control-sm" list="datalistCursos" placeholder="Ej: 2° Medio B" required>
+            <datalist id="datalistCursos"></datalist>
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Nombre Completo *</label>
+            <input type="text" id="estNombre" class="form-control form-control-sm" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Apoderado</label>
+            <input type="text" id="estApoderado" class="form-control form-control-sm">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Email Apoderado</label>
+            <input type="email" id="estEmailApoderado" class="form-control form-control-sm">
+          </div>
+          <div class="col-12 mt-2">
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="estRetirado">
+              <label class="form-check-label small" for="estRetirado">Estudiante retirado (ocultar de matriz activa)</label>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button class="btn btn-sm btn-primary" onclick="guardarEstudianteModal()">Guardar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Importar Excel -->
+<div class="modal fade" id="modalImportarExcel" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title fw-bold"><i class="bi bi-file-earmark-excel text-success me-1"></i> Importar Nómina desde Excel</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p class="small text-muted">Sube un archivo <code>.xlsx</code> o <code>.csv</code> con las columnas <strong>Nombre</strong> y <strong>Curso</strong> (opcionales: <em>RUT, Apoderado, Email</em>).</p>
+        <input type="file" id="inputExcelEstudiantes" class="form-control form-control-sm" accept=".xlsx,.xls,.csv">
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button class="btn btn-sm btn-success" onclick="subirExcelEstudiantes()">Importar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Área -->
+<div class="modal fade" id="modalArea" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title fw-bold" id="modAreaTitle">Área Responsable</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="areaId">
+        <div class="row g-2">
+          <div class="col-md-8">
+            <label class="form-label small fw-semibold">Nombre del Área *</label>
+            <input type="text" id="areaNombre" class="form-control form-control-sm" placeholder="Ej: Enfermería / PIE">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Color</label>
+            <input type="color" id="areaColor" class="form-control form-control-sm form-control-color w-100" value="#2563eb">
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Descripción</label>
+            <input type="text" id="areaDesc" class="form-control form-control-sm">
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Correos de Coordinadores Autorizados (separados por coma)</label>
+            <textarea id="areaEmails" class="form-control form-control-sm" rows="2" placeholder="coordinador@colegiocerrogrande.cl, encargado@colegiocerrogrande.cl"></textarea>
+            <div class="form-text">Los administradores y directivos siempre pueden editar todas las áreas.</div>
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Roles Autorizados (separados por coma)</label>
+            <input type="text" id="areaRoles" class="form-control form-control-sm" placeholder="Administrador, Directivo General, Convivencia Escolar">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button class="btn btn-sm btn-primary" onclick="guardarAreaModal()">Guardar Área</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Campo / Check Personalizado -->
+<div class="modal fade" id="modalCampo" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title fw-bold" id="modCampoTitle">Campo / Check Personalizado</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="campoId">
+        <div class="row g-2">
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Área Responsable *</label>
+            <select id="campoAreaId" class="form-select form-select-sm"></select>
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Nombre del Check o Campo *</label>
+            <input type="text" id="campoNombre" class="form-control form-control-sm" placeholder="Ej: Documentos de Nacionalidad Actualizados">
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Descripción / Instrucción</label>
+            <input type="text" id="campoDesc" class="form-control form-control-sm" placeholder="Qué debe verificar el coordinador">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Tipo de Campo *</label>
+            <select id="campoTipo" class="form-select form-select-sm" onchange="toggleOpcionesCampo()">
+              <option value="estado">Estado (Al día / Pendiente / N/A)</option>
+              <option value="checkbox">Casilla de Verificación (Sí / No)</option>
+              <option value="seleccion">Lista Desplegable (Opciones)</option>
+              <option value="fecha">Fecha</option>
+              <option value="texto">Texto Libre</option>
+            </select>
+          </div>
+          <div class="col-md-6 d-flex align-items-end">
+            <div class="form-check mb-1">
+              <input class="form-check-input" type="checkbox" id="campoBloqueante" checked>
+              <label class="form-check-label small fw-semibold" for="campoBloqueante">Es bloqueante para habilitación</label>
+            </div>
+          </div>
+          <div class="col-12 d-none" id="wrapCampoOpciones">
+            <label class="form-label small fw-semibold">Opciones de la Lista (separadas por coma)</label>
+            <input type="text" id="campoOpciones" class="form-control form-control-sm" placeholder="Ej: Entregado, En trámite, Falta apostillar">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button class="btn btn-sm btn-primary" onclick="guardarCampoModal()">Guardar Campo</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Agrupación -->
+<div class="modal fade" id="modalAgrupacion" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title fw-bold" id="modAgrupTitle">Agrupación de Checks</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="agrupId">
+        <div class="row g-2 mb-3">
+          <div class="col-md-7">
+            <label class="form-label small fw-semibold">Nombre de la Agrupación *</label>
+            <input type="text" id="agrupNombre" class="form-control form-control-sm" placeholder="Ej: Pre-Matrícula 2027">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold">Color</label>
+            <input type="color" id="agrupColor" class="form-control form-control-sm form-control-color w-100" value="#2563eb">
+          </div>
+          <div class="col-md-2 d-flex align-items-end">
+            <div class="form-check mb-1">
+              <input class="form-check-input" type="checkbox" id="agrupHabilitacion" checked>
+              <label class="form-check-label small" for="agrupHabilitacion">Semáforo</label>
+            </div>
+          </div>
+          <div class="col-12">
+            <label class="form-label small fw-semibold">Descripción</label>
+            <input type="text" id="agrupDesc" class="form-control form-control-sm">
+          </div>
+        </div>
+        <label class="form-label small fw-bold">Selecciona los checks incluidos en esta agrupación:</label>
+        <div id="selectorCamposAgrup" class="border rounded p-2 bg-light" style="max-height: 290px; overflow-y: auto;"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button class="btn btn-sm btn-primary" onclick="guardarAgrupacionModal()">Guardar Agrupación</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast Container -->
+<div class="position-fixed bottom-0 end-0 p-3" style="z-index: 1090">
+  <div id="liveToast" class="toast align-items-center text-bg-dark border-0" role="alert">
+    <div class="d-flex">
+      <div class="toast-body small" id="toastMsg">Listo</div>
+      <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  let state = {
+    anno: new Date().getFullYear(),
+    usuario: { esAdmin: false, esCoordinador: false },
+    cursos: [],
+    config: { areas: [], campos: [], agrupaciones: [] },
+    agrupacionActiva: 'TODAS',
+    matriz: null,
+    estudiantesLista: []
+  };
+
+  let debounceTimer = null;
+
+  function showToast(msg, type = 'dark') {
+    const el = document.getElementById('liveToast');
+    el.className = `toast align-items-center text-bg-${type} border-0`;
+    document.getElementById('toastMsg').textContent = msg;
+    bootstrap.Toast.getOrCreateInstance(el, { delay: 2600 }).show();
+  }
+
+  function esc(str) {
+    return String(str || '').replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+  }
+
+  async function api(url, opts = {}) {
+    const res = await fetch(url, opts);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Error HTTP ${res.status}`);
+    return data;
+  }
+
+  async function init() {
+    try {
+      // Cargar años escolares si existe endpoint /api/annos
+      let annos = [];
+      try {
+        const resAnnos = await fetch('/api/annos');
+        if (resAnnos.ok) annos = await resAnnos.json();
+      } catch (e) {}
+
+      const boot = await api('/api/pendientes/bootstrap');
+      state.anno = boot.anno;
+      state.usuario = boot.usuario;
+      state.cursos = boot.cursos || [];
+      state.config = boot.config;
+
+      // Select años
+      const selAnno = document.getElementById('selectAnno');
+      const listaAnnos = annos.length ? annos.map(a => a.anno) : [state.anno - 1, state.anno, state.anno + 1];
+      if (!listaAnnos.includes(state.anno)) listaAnnos.push(state.anno);
+      selAnno.innerHTML = [...new Set(listaAnnos)].sort((a,b) => b - a).map(y =>
+        `<option value="${y}" ${y === state.anno ? 'selected' : ''}>Año ${y}</option>`
+      ).join('');
+      
+
+      // Perfil y permisos
+      document.getElementById('badgeRolUsuario').innerHTML =
+        `<i class="bi bi-person-badge me-1"></i> ${esc(state.usuario.nombre || state.usuario.email)} (${esc(state.usuario.rol)})`;
+
+      if (state.usuario.esAdmin) {
+        document.querySelectorAll('.admin-only').forEach(el => el.classList.remove('d-none'));
+      }
+      if (!state.usuario.esCoordinador) {
+        document.querySelectorAll('.coord-only').forEach(el => el.classList.add('d-none'));
+      }
+
+      poblarFiltros();
+      renderAgrupacionesPills();
+      await cargarMatriz();
+    } catch (e) {
+      showToast('Error al iniciar módulo: ' + e.message, 'danger');
+    }
+  }
+
+  async function cambiarAnno() {
+    state.anno = parseInt(document.getElementById('selectAnno').value, 10);
+    
+    const boot = await api(`/api/pendientes/bootstrap?anno=${state.anno}`);
+    state.cursos = boot.cursos || [];
+    state.config = boot.config;
+    poblarFiltros();
+    renderAgrupacionesPills();
+    await cargarMatriz();
+  }
+
+  function poblarFiltros() {
+    const optsCursos = `<option value="TODOS">Todos los cursos</option>` +
+      state.cursos.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+    document.getElementById('filtroCurso').innerHTML = optsCursos;
+    
+    
+
+    document.getElementById('filtroArea').innerHTML = `<option value="TODAS">Todas las áreas</option>` +
+      state.config.areas.map(a => `<option value="${a.id}">${esc(a.nombre)}</option>`).join('');
+  }
+
+  function renderAgrupacionesPills() {
+    const cont = document.getElementById('agrupacionesPills');
+    let html = `<button class="group-pill ${state.agrupacionActiva === 'TODAS' ? 'active' : ''}" onclick="seleccionarAgrupacion('TODAS')">
+      <i class="bi bi-grid-3x3-gap"></i> Todos los Checks (${state.config.campos.length})
+    </button>`;
+
+    state.config.agrupaciones.forEach(g => {
+      const act = String(state.agrupacionActiva) === String(g.id) ? 'active' : '';
+      html += `<button class="group-pill ${act}" onclick="seleccionarAgrupacion(${g.id})">
+        <span class="area-dot" style="background:${esc(g.color)}"></span>
+        ${esc(g.nombre)} <span class="badge bg-secondary-subtle text-dark ms-1">${g.campo_ids.length}</span>
+      </button>`;
+    });
+    cont.innerHTML = html;
+
+    const actual = state.config.agrupaciones.find(g => String(g.id) === String(state.agrupacionActiva));
+    document.getElementById('lblAgrupacionDesc').textContent = actual
+      ? (actual.descripcion || `Mostrando checks de ${actual.nombre}`)
+      : 'Mostrando todos los checks activos';
+  }
+
+  function seleccionarAgrupacion(id) {
+    state.agrupacionActiva = id;
+    renderAgrupacionesPills();
+    cargarMatriz();
+  }
+
+  function debounceMatriz() {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(cargarMatriz, 250);
+  }
+
+  async function cargarMatriz() {
+    const params = new URLSearchParams({
+      anno: state.anno,
+      curso: document.getElementById('filtroCurso').value,
+      area_id: document.getElementById('filtroArea').value,
+      agrupacion_id: state.agrupacionActiva,
+      solo_pendientes: document.getElementById('filtroEstado').value,
+      busqueda: document.getElementById('filtroBusqueda').value
+    });
+
+    try {
+      const data = await api('/api/pendientes/matriz?' + params.toString());
+      state.matriz = data;
+      state.config = data.config;
+
+      document.getElementById('kpiTotal').textContent = data.resumen.total_estudiantes;
+      document.getElementById('kpiAlDia').textContent = data.resumen.al_dia;
+      document.getElementById('kpiPct').textContent = `(${data.resumen.porcentaje_al_dia}%)`;
+      document.getElementById('kpiPendientes').textContent = data.resumen.con_pendientes;
+      document.getElementById('kpiBloqueados').textContent = data.resumen.bloqueados;
+
+      renderMatrizTable(data);
+    } catch (e) {
+      showToast('Error al cargar matriz: ' + e.message, 'danger');
+    }
+  }
+
+  function renderMatrizTable(data) {
+    const head = document.getElementById('matrizHead');
+    const body = document.getElementById('matrizBody');
+    const campos = data.campos_visibles || [];
+
+    // Encabezado
+    let thHtml = `<tr>
+      <th class="sticky-col">Estudiante / Curso</th>
+      <th class="text-center" style="min-width:120px;">Resumen</th>`;
+
+    campos.forEach(c => {
+      thHtml += `<th class="text-center">
+        <div class="col-header-area justify-content-center" style="color:${esc(c.area_color)}">
+          <span class="area-dot" style="background:${esc(c.area_color)}"></span>
+          ${esc(c.area_nombre)}
+        </div>
+        <div class="col-header-title mx-auto" title="${esc(c.descripcion)}">
+          ${esc(c.nombre)}
+          ${c.es_bloqueante ? '<i class="bi bi-asterisk text-danger ms-1" style="font-size:0.6rem;" title="Bloqueante"></i>' : ''}
+        </div>
+      </th>`;
+    });
+    thHtml += `</tr>`;
+    head.innerHTML = thHtml;
+
+    if (!data.estudiantes || data.estudiantes.length === 0) {
+      body.innerHTML = `<tr><td colspan="${campos.length + 2}" class="text-center py-5 text-muted">
+        <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+        No hay estudiantes encontrados para este filtro.<br>
+        <small>La nómina se obtiene automáticamente desde el módulo de <strong>Asistencia Diaria</strong> (<code>asistencia_estudiantes</code>).</small>
+      </td></tr>`;
+      return;
+    }
+
+    let rowsHtml = '';
+    data.estudiantes.forEach(est => {
+      const badgeResumen = est.bloqueantes_count > 0
+        ? `<span class="badge bg-danger-subtle text-danger border border-danger-subtle">${est.pendientes_count} pend. (${est.bloqueantes_count} bloq.)</span>`
+        : (est.pendientes_count > 0
+            ? `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">${est.pendientes_count} pendiente(s)</span>`
+            : `<span class="badge bg-success-subtle text-success border border-success-subtle"><i class="bi bi-check2"></i> Al día</span>`);
+
+      rowsHtml += `<tr>
+        <td class="sticky-col">
+          <div class="d-flex justify-content-between align-items-start gap-1">
+            <div>
+              <a href="#" class="fw-semibold text-decoration-none text-dark" onclick="abrirDetalleEstudiante(${est.id}); return false;">
+                ${esc(est.nombre)}
+              </a>
+              <div class="small text-muted">${esc(est.curso)} ${est.rut ? '· ' + esc(est.rut) : ''}</div>
+            </div>
+            <button class="btn btn-sm btn-link p-0 text-secondary" title="Ver ficha completa" onclick="abrirDetalleEstudiante(${est.id})">
+              <i class="bi bi-box-arrow-up-right"></i>
+            </button>
+          </div>
+        </td>
+        <td class="text-center">${badgeResumen}</td>`;
+
+      campos.forEach(c => {
+        const chk = est.checks[c.id] || { estado: 'al_dia', valor: '', observacion: '', es_pendiente: false };
+        const disabledAttr = c.puede_editar ? '' : 'disabled';
+        const hasNote = chk.observacion && chk.observacion.trim().length > 0;
+
+        let controlHtml = '';
+        if (c.tipo === 'estado') {
+          const cls = chk.estado === 'pendiente' ? 'status-pendiente' : (chk.estado === 'no_aplica' ? 'status-no-aplica' : 'status-al-dia');
+          const lbl = chk.estado === 'pendiente' ? '<i class="bi bi-x-circle-fill"></i> Pendiente'
+            : (chk.estado === 'no_aplica' ? '<i class="bi bi-dash-circle"></i> N/A' : '<i class="bi bi-check-circle-fill"></i> Al día');
+          controlHtml = `<button class="check-btn ${cls}" ${disabledAttr}
+            onclick="ciclarEstado(${est.id}, ${c.id}, '${chk.estado}')" title="Clic para cambiar estado">
+            ${lbl}
+          </button>`;
+        } else if (c.tipo === 'checkbox') {
+          const checked = chk.estado === 'al_dia' || chk.valor === '1';
+          controlHtml = `<input type="checkbox" class="form-check-input fs-5 m-0" style="cursor:pointer;" ${checked ? 'checked' : ''} ${disabledAttr}
+            onchange="toggleCheckbox(${est.id}, ${c.id}, this.checked)">`;
+        } else if (c.tipo === 'seleccion') {
+          const opts = (c.opciones || []).map(o => `<option value="${esc(o)}" ${chk.valor === o ? 'selected' : ''}>${esc(o)}</option>`).join('');
+          controlHtml = `<select class="form-select form-select-sm inline-input" ${disabledAttr}
+            onchange="guardarValorCampo(${est.id}, ${c.id}, this.value)">
+            <option value="">-- Sin definir --</option>${opts}
+          </select>`;
+        } else if (c.tipo === 'fecha') {
+          controlHtml = `<input type="date" class="form-control form-control-sm inline-input" value="${esc(chk.valor)}" ${disabledAttr}
+            onchange="guardarValorCampo(${est.id}, ${c.id}, this.value)">`;
+        } else {
+          controlHtml = `<input type="text" class="form-control form-control-sm inline-input" value="${esc(chk.valor)}" placeholder="..." ${disabledAttr}
+            onblur="guardarValorCampo(${est.id}, ${c.id}, this.value)">`;
+        }
+
+        const noteBtn = `<button class="note-btn ${hasNote ? 'has-note' : ''}" title="${hasNote ? esc(chk.observacion) : 'Agregar observación'}"
+          onclick="abrirModalObs(${est.id}, ${c.id}, '${esc(est.nombre)}', '${esc(c.nombre)}', '${chk.estado}', '${esc(chk.observacion)}', ${c.puede_editar})">
+          <i class="bi ${hasNote ? 'bi-chat-left-dots-fill' : 'bi-chat-left'}"></i>
+        </button>`;
+
+        rowsHtml += `<td class="text-center">
+          <div class="d-inline-flex align-items-center justify-content-center gap-1">
+            ${controlHtml}
+            ${noteBtn}
+          </div>
+        </td>`;
+      });
+
+      rowsHtml += `</tr>`;
+    });
+
+    body.innerHTML = rowsHtml;
+  }
+
+  async function ciclarEstado(estId, campoId, estadoActual) {
+    const siguiente = estadoActual === 'al_dia' ? 'pendiente' : (estadoActual === 'pendiente' ? 'no_aplica' : 'al_dia');
+    try {
+      await api('/api/pendientes/registro', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ estudiante_id: estId, campo_id: campoId, anno: state.anno, estado: siguiente })
+      });
+      await cargarMatriz();
+    } catch (e) {
+      showToast(e.message, 'danger');
+    }
+  }
+
+  async function toggleCheckbox(estId, campoId, checked) {
+    try {
+      await api('/api/pendientes/registro', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          estudiante_id: estId,
+          campo_id: campoId,
+          anno: state.anno,
+          estado: checked ? 'al_dia' : 'pendiente',
+          valor: checked ? '1' : '0'
+        })
+      });
+      await cargarMatriz();
+    } catch (e) {
+      showToast(e.message, 'danger');
+      await cargarMatriz();
+    }
+  }
+
+  async function guardarValorCampo(estId, campoId, valor) {
+    try {
+      await api('/api/pendientes/registro', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          estudiante_id: estId,
+          campo_id: campoId,
+          anno: state.anno,
+          estado: valor ? 'al_dia' : 'pendiente',
+          valor
+        })
+      });
+      showToast('Valor guardado', 'success');
+    } catch (e) {
+      showToast(e.message, 'danger');
+    }
+  }
+
+  function abrirModalObs(estId, campoId, estNombre, campoNombre, estado, obs, puedeEditar) {
+    document.getElementById('obsEstId').value = estId;
+    document.getElementById('obsCampoId').value = campoId;
+    document.getElementById('obsSubtitulo').innerHTML = `<strong>${estNombre}</strong> — ${campoNombre}`;
+    document.getElementById('obsEstado').value = estado || 'al_dia';
+    document.getElementById('obsTexto').value = obs || '';
+    document.getElementById('obsEstado').disabled = !puedeEditar;
+    document.getElementById('obsTexto').disabled = !puedeEditar;
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalObs')).show();
+  }
+
+  async function guardarObservacionModal() {
+    try {
+      await api('/api/pendientes/registro', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          estudiante_id: parseInt(document.getElementById('obsEstId').value, 10),
+          campo_id: parseInt(document.getElementById('obsCampoId').value, 10),
+          anno: state.anno,
+          estado: document.getElementById('obsEstado').value,
+          observacion: document.getElementById('obsTexto').value
+        })
+      });
+      bootstrap.Modal.getInstance(document.getElementById('modalObs')).hide();
+      showToast('Observación guardada', 'success');
+      await cargarMatriz();
+    } catch (e) {
+      showToast(e.message, 'danger');
+    }
+  }
+
+  async function abrirDetalleEstudiante(id) {
+    const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalDetalleEst'));
+    document.getElementById('detEstBody').innerHTML = '<div class="text-center py-4"><div class="spinner-border text-primary"></div></div>';
+    modal.show();
+    try {
+      const data = await api(`/api/pendientes/estudiantes/${id}/detalle?anno=${state.anno}`);
+      document.getElementById('detEstTitulo').textContent = `${data.estudiante.nombre} (${data.estudiante.curso})`;
+
+      // Semáforo por agrupación
+      let agHtml = '<div class="d-flex flex-wrap gap-2 mb-3">';
+      data.config.agrupaciones.forEach(g => {
+        const camposG = data.campos.filter(c => g.campo_ids.includes(c.id));
+        const pend = camposG.filter(c => c.es_pendiente).length;
+        const ok = pend === 0;
+        agHtml += `<span class="semaforo-pill ${ok ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger'} border">
+          <i class="bi ${ok ? 'bi-check-circle-fill' : 'bi-exclamation-circle-fill'}"></i>
+          ${esc(g.nombre)}: ${ok ? 'Al día' : pend + ' pend.'}
+        </span>`;
+      });
+      agHtml += '</div>';
+
+      // Lista por áreas
+      let areasHtml = '';
+      data.config.areas.forEach(a => {
+        const camposArea = data.campos.filter(c => c.area_id === a.id);
+        if (!camposArea.length) return;
+        areasHtml += `<div class="mb-3">
+          <div class="fw-bold small mb-1" style="color:${esc(a.color)}"><i class="bi ${esc(a.icono)} me-1"></i>${esc(a.nombre)}</div>
+          <ul class="list-group list-group-flush border rounded">`;
+        camposArea.forEach(c => {
+          const badge = c.es_pendiente
+            ? `<span class="badge bg-danger">Pendiente</span>`
+            : (c.estado === 'no_aplica' ? `<span class="badge bg-secondary">N/A</span>` : `<span class="badge bg-success">Al día</span>`);
+          areasHtml += `<li class="list-group-item py-2 d-flex justify-content-between align-items-start">
+            <div>
+              <div class="small fw-semibold">${esc(c.nombre)} ${c.valor ? `<span class="text-primary">(${esc(c.valor)})</span>` : ''}</div>
+              ${c.observacion ? `<div class="small text-warning-emphasis"><i class="bi bi-chat-left-text me-1"></i>${esc(c.observacion)}</div>` : ''}
+              ${c.actualizado_por_nombre ? `<div class="text-muted" style="font-size:0.72rem;">Actualizado por ${esc(c.actualizado_por_nombre)}</div>` : ''}
+            </div>
+            ${badge}
+          </li>`;
+        });
+        areasHtml += `</ul></div>`;
+      });
+
+      // Historial reciente
+      let histHtml = '';
+      if (data.historial && data.historial.length) {
+        histHtml = `<h6 class="small fw-bold mt-3">Historial reciente de cambios</h6>
+          <div class="list-group small" style="max-height:180px;overflow-y:auto;">` +
+          data.historial.map(h => `<div class="list-group-item py-1">
+            <strong>${esc(h.campo_nombre)}</strong>: ${esc(h.estado_anterior || '—')} → <strong>${esc(h.estado_nuevo)}</strong>
+            ${h.observacion ? `<em>("${esc(h.observacion)}")</em>` : ''}
+            <span class="text-muted float-end">${esc(h.usuario_nombre)} · ${esc(h.fecha_hora)}</span>
+          </div>`).join('') + `</div>`;
+      }
+
+      document.getElementById('detEstBody').innerHTML = agHtml + areasHtml + histHtml;
+    } catch (e) {
+      document.getElementById('detEstBody').innerHTML = `<div class="alert alert-danger">${esc(e.message)}</div>`;
+    }
+  }
+
+  function exportarExcel() {
+    const params = new URLSearchParams({
+      anno: state.anno,
+      curso: document.getElementById('filtroCurso').value,
+      area_id: document.getElementById('filtroArea').value,
+      agrupacion_id: state.agrupacionActiva,
+      solo_pendientes: document.getElementById('filtroEstado').value,
+      busqueda: document.getElementById('filtroBusqueda').value
+    });
+    window.location.href = '/api/pendientes/exportar-excel?' + params.toString();
+  }
+
+  // ====================================================================
+  // TAB 2: ESTUDIANTES
+  // ====================================================================
+  async function cargarEstudiantesTab() {
+    const curso = document.getElementById('filtroCursoEst').value;
+    try {
+      state.estudiantesLista = await api(`/api/pendientes/estudiantes?anno=${state.anno}&curso=${encodeURIComponent(curso)}`);
+      renderTablaEstudiantes();
+    } catch (e) {
+      showToast(e.message, 'danger');
+    }
+  }
+
+  function renderTablaEstudiantes() {
+    const q = (document.getElementById('buscarEstTab').value || '').toLowerCase();
+    const filtrados = state.estudiantesLista.filter(e =>
+      !q || e.nombre.toLowerCase().includes(q) || (e.rut || '').toLowerCase().includes(q) || e.curso.toLowerCase().includes(q)
+    );
+    const tbody = document.getElementById('tbodyEstudiantes');
+    if (!filtrados.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted">Sin estudiantes registrados.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = filtrados.map(e => `<tr>
+      <td><span class="badge bg-light text-dark border">${esc(e.curso)}</span></td>
+      <td class="small text-muted">${esc(e.rut || '—')}</td>
+      <td class="fw-semibold">${esc(e.nombre)}</td>
+      <td class="small">${esc(e.apoderado_nombre || '—')} ${e.apoderado_email ? `<br><span class="text-muted">${esc(e.apoderado_email)}</span>` : ''}</td>
+      <td>${e.retirado ? '<span class="badge bg-secondary">Retirado</span>' : '<span class="badge bg-success-subtle text-success">Activo</span>'}</td>
+      <td class="text-end">
+        <button class="btn btn-sm btn-outline-primary py-0 px-2" onclick='abrirModalEstudiante(${JSON.stringify(e)})'><i class="bi bi-pencil"></i></button>
+        ${state.usuario.esAdmin ? `<button class="btn btn-sm btn-outline-danger py-0 px-2" onclick="eliminarEstudiante(${e.id})"><i class="bi bi-trash"></i></button>` : ''}
+      </td>
+    </tr>`).join('');
+  }
+
+  function abrirModalEstudiante(est = null) {
+    document.getElementById('estId').value = est ? est.id : '';
+    document.getElementById('estRut').value = est ? (est.rut || '') : '';
+    document.getElementById('estNombre').value = est ? est.nombre : '';
+    document.getElementById('estCurso').value = est ? est.curso : '';
+    document.getElementById('estApoderado').value = est ? (est.apoderado_nombre || '') : '';
+    document.getElementById('estEmailApoderado').value = est ? (est.apoderado_email || '') : '';
+    document.getElementById('estRetirado').checked = est ? !!est.retirado : false;
+    document.getElementById('modEstTitle').textContent = est ? 'Editar Estudiante' : 'Nuevo Estudiante';
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalEstudiante')).show();
+  }
+
+  async function guardarEstudianteModal() {
+    try {
+      await api('/api/pendientes/estudiantes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: document.getElementById('estId').value || null,
+          rut: document.getElementById('estRut').value,
+          nombre: document.getElementById('estNombre').value,
+          curso: document.getElementById('estCurso').value,
+          apoderado_nombre: document.getElementById('estApoderado').value,
+          apoderado_email: document.getElementById('estEmailApoderado').value,
+          retirado: document.getElementById('estRetirado').checked,
+          anno: state.anno
+        })
+      });
+      bootstrap.Modal.getInstance(document.getElementById('modalEstudiante')).hide();
+      showToast('Estudiante guardado', 'success');
+      await cambiarAnno();
+      await cargarEstudiantesTab();
+    } catch (e) {
+      showToast(e.message, 'danger');
+    }
+  }
+
+  async function eliminarEstudiante(id) {
+    if (!confirm('¿Eliminar a este estudiante y sus registros de pendientes?')) return;
+    try {
+      await api(`/api/pendientes/estudiantes/${id}`, { method: 'DELETE' });
+      showToast('Estudiante eliminado', 'warning');
+      await cargarEstudiantesTab();
+    } catch (e) {
+      showToast(e.message, 'danger');
+    }
+  }
+
+  async function sincronizarAsistencia() {
+    try {
+      const r = await api('/api/pendientes/estudiantes/sincronizar-asistencia', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ anno: state.anno })
+      });
+      showToast(`Sincronización completa: ${r.importados} nuevos (de ${r.totalOrigen} en Asistencia).`, 'success');
+      await cambiarAnno();
+      await cargarEstudiantesTab();
+    } catch (e) {
+      showToast(e.message, 'danger');
+    }
+  }
+
+  function abrirModalImportarExcel() {
+    document.getElementById('inputExcelEstudiantes').value = '';
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalImportarExcel')).show();
+  }
+
+  async function subirExcelEstudiantes() {
+    const file = document.getElementById('inputExcelEstudiantes').files[0];
+    if (!file) return showToast('Selecciona un archivo Excel', 'warning');
+    const fd = new FormData();
+    fd.append('archivo', file);
+    fd.append('anno', state.anno);
+    try {
+      const r = await api('/api/pendientes/estudiantes/importar-excel', { method: 'POST', body: fd });
+      bootstrap.Modal.getInstance(document.getElementById('modalImportarExcel')).hide();
+      showToast(`Importados ${r.procesados} estudiantes (${r.omitidos} omitidos).`, 'success');
+      await cambiarAnno();
+      await cargarEstudiantesTab();
+    } catch (e) {
+      showToast(e.message, 'danger');
+    }
+  }
+
+  // ====================================================================
+  // TAB 3: ÁREAS Y CAMPOS PERSONALIZADOS
+  // ====================================================================
+  function renderCamposYareas() {
+    const listaAreas = document.getElementById('listaAreas');
+    listaAreas.innerHTML = state.config.areas.map(a => `
+      <div class="border rounded p-2 d-flex justify-content-between align-items-start bg-light">
+        <div>
+          <div class="fw-semibold small d-flex align-items-center gap-2">
+            <span class="area-dot" style="background:${esc(a.color)}"></span>
+            ${esc(a.nombre)}
+          </div>
+          <div class="text-muted" style="font-size:0.75rem;">${esc(a.descripcion || '')}</div>
+          ${a.emails_coordinadores.length ? `<div class="text-primary mt-1" style="font-size:0.72rem;"><i class="bi bi-envelope"></i> ${esc(a.emails_coordinadores.join(', '))}</div>` : ''}
+        </div>
+        <div class="d-flex gap-1">
+          <button class="btn btn-sm btn-outline-secondary py-0 px-1" onclick='abrirModalArea(${JSON.stringify(a)})'><i class="bi bi-pencil"></i></button>
+          <button class="btn btn-sm btn-outline-danger py-0 px-1" onclick="eliminarArea(${a.id})"><i class="bi bi-trash"></i></button>
+        </div>
+      </div>
+    `).join('');
+
+    const tipoLabels = {
+      estado: 'Estado (Al día/Pend.)',
+      checkbox: 'Casilla (Sí/No)',
+      seleccion: 'Lista desplegable',
+      fecha: 'Fecha',
+      texto: 'Texto libre'
+    };
+
+    document.getElementById('tbodyCampos').innerHTML = state.config.campos.map(c => `<tr>
+      <td><span class="badge" style="background:${esc(c.area_color)}">${esc(c.area_nombre)}</span></td>
+      <td>
+        <div class="fw-semibold small">${esc(c.nombre)}</div>
+        <div class="text-muted" style="font-size:0.74rem;">${esc(c.descripcion || '')}</div>
+      </td>
+      <td class="small">${tipoLabels[c.tipo] || c.tipo}</td>
+      <td>${c.es_bloqueante ? '<span class="badge bg-danger-subtle text-danger">Sí</span>' : '<span class="badge bg-light text-muted border">No</span>'}</td>
+      <td class="text-end">
+        <button class="btn btn-sm btn-outline-primary py-0 px-2" onclick='abrirModalCampo(${JSON.stringify(c)})'><i class="bi bi-pencil"></i></button>
+        <button class="btn btn-sm btn-outline-danger py-0 px-2" onclick="eliminarCampo(${c.id})"><i class="bi bi-trash"></i></button>
+      </td>
+    </tr>`).join('');
+  }
+
+  function abrirModalArea(area = null) {
+    document.getElementById('areaId').value = area ? area.id : '';
+    document.getElementById('areaNombre').value = area ? area.nombre : '';
+    document.getElementById('areaColor').value = area ? area.color : '#2563eb';
+    document.getElementById('areaDesc').value = area ? (area.descripcion || '') : '';
+    document.getElementById('areaEmails').value = area ? (area.emails_coordinadores || []).join(', ') : '';
+    document.getElementById('areaRoles').value = area ? (area.roles_permitidos || []).join(', ') : 'Administrador, Directivo General';
+    document.getElementById('modAreaTitle').textContent = area ? 'Editar Área' : 'Nueva Área Responsable';
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalArea')).show();
+  }
+
+  async function guardarAreaModal() {
+    try {
+      const roles = document.getElementById('areaRoles').value.split(',').map(s => s.trim()).filter(Boolean);
+      await api('/api/pendientes/areas', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: document.getElementById('areaId').value || null,
+          nombre: document.getElementById('areaNombre').value,
+          color: document.getElementById('areaColor').value,
+          descripcion: document.getElementById('areaDesc').value,
+          emails_coordinadores: document.getElementById('areaEmails').value,
+          roles_permitidos: roles
+        })
+      });
+      bootstrap.Modal.getInstance(document.getElementById('modalArea')).hide();
+      showToast('Área guardada', 'success');
+      await cambiarAnno();
+      renderCamposYareas();
+    } catch (e) {
+      showToast(e.message, 'danger');
+    }
+  }
+
+  async function eliminarArea(id) {
+    if (!confirm('¿Desactivar esta área y sus campos asociados?')) return;
+    try {
+      await api(`/api/pendientes/areas/${id}`, { method: 'DELETE' });
+      showToast('Área eliminada', 'warning');
+      await cambiarAnno();
+      renderCamposYareas();
+    } catch (e) {
+      showToast(e.message, 'danger');
+    }
+  }
+
+  function toggleOpcionesCampo() {
+    const tipo = document.getElementById('campoTipo').value;
+    document.getElementById('wrapCampoOpciones').classList.toggle('d-none', tipo !== 'seleccion');
+  }
+
+  function abrirModalCampo(campo = null) {
+    const selArea = document.getElementById('campoAreaId');
+    selArea.innerHTML = state.config.areas.map(a => `<option value="${a.id}">${esc(a.nombre)}</option>`).join('');
+
+    document.getElementById('campoId').value = campo ? campo.id : '';
+    if (campo) selArea.value = campo.area_id;
+    document.getElementById('campoNombre').value = campo ? campo.nombre : '';
+    document.getElementById('campoDesc').value = campo ? (campo.descripcion || '') : '';
+    document.getElementById('campoTipo').value = campo ? campo.tipo : 'estado';
+    document.getElementById('campoBloqueante').checked = campo ? !!campo.es_bloqueante : true;
+    document.getElementById('campoOpciones').value = campo ? (campo.opciones || []).join(', ') : '';
+    toggleOpcionesCampo();
+    document.getElementById('modCampoTitle').textContent = campo ? 'Editar Campo / Check' : 'Nuevo Campo / Check Personalizado';
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCampo')).show();
+  }
+
+  async function guardarCampoModal() {
+    try {
+      await api('/api/pendientes/campos', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: document.getElementById('campoId').value || null,
+          area_id: parseInt(document.getElementById('campoAreaId').value, 10),
+          nombre: document.getElementById('campoNombre').value,
+          descripcion: document.getElementById('campoDesc').value,
+          tipo: document.getElementById('campoTipo').value,
+          es_bloqueante: document.getElementById('campoBloqueante').checked,
+          opciones: document.getElementById('campoOpciones').value
+        })
+      });
+      bootstrap.Modal.getInstance(document.getElementById('modalCampo')).hide();
+      showToast('Campo guardado correctamente', 'success');
+      await cambiarAnno();
+      renderCamposYareas();
+    } catch (e) {
+      showToast(e.message, 'danger');
+    }
+  }
+
+  async function eliminarCampo(id) {
+    if (!confirm('¿Eliminar este check/campo personalizado?')) return;
+    try {
+      await api(`/api/pendientes/campos/${id}`, { method: 'DELETE' });
+      showToast('Campo eliminado', 'warning');
+      await cambiarAnno();
+      renderCamposYareas();
+    } catch (e) {
+      showToast(e.message, 'danger');
+    }
+  }
+
+  async function restaurarEstandar(resetCompleto) {
+    if (!confirm('¿Completar la configuración con las áreas, checks y agrupaciones estándar faltantes?')) return;
+    try {
+      await api('/api/pendientes/config/restaurar-estandar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reset_completo: resetCompleto })
+      });
+      showToast('Configuración estándar aplicada', 'success');
+      await cambiarAnno();
+      renderCamposYareas();
+      renderAgrupacionesTab();
+    } catch (e) {
+      showToast(e.message, 'danger');
+    }
+  }
+
+  // ====================================================================
+  // TAB 4: AGRUPACIONES DE CHECKS
+  // ====================================================================
+  function renderAgrupacionesTab() {
+    const grid = document.getElementById('gridAgrupaciones');
+    const campoById = new Map(state.config.campos.map(c => [c.id, c]));
+
+    grid.innerHTML = state.config.agrupaciones.map(g => {
+      const chips = g.campo_ids.map(cid => {
+        const c = campoById.get(cid);
+        return c ? `<span class="badge bg-light text-dark border me-1 mb-1">${esc(c.nombre)}</span>` : '';
+      }).join('') || '<span class="text-muted small">Sin checks asignados</span>';
+
+      return `<div class="col-md-6 col-xl-4">
+        <div class="card-custom p-3 h-100 d-flex flex-column justify-content-between">
+          <div>
+            <div class="d-flex justify-content-between align-items-start mb-2">
+              <div class="d-flex align-items-center gap-2">
+                <span class="area-dot" style="background:${esc(g.color)}; width:12px; height:12px;"></span>
+                <h6 class="fw-bold mb-0">${esc(g.nombre)}</h6>
+              </div>
+              <div class="d-flex gap-1">
+                <button class="btn btn-sm btn-outline-primary py-0 px-2" onclick='abrirModalAgrupacion(${JSON.stringify(g)})'><i class="bi bi-pencil"></i></button>
+                <button class="btn btn-sm btn-outline-danger py-0 px-2" onclick="eliminarAgrupacion(${g.id})"><i class="bi bi-trash"></i></button>
+              </div>
+            </div>
+            <p class="small text-muted mb-2">${esc(g.descripcion || '')}</p>
+            <div class="mb-2">${chips}</div>
+          </div>
+          <div class="border-top pt-2 d-flex justify-content-between align-items-center small text-muted">
+            <span>${g.campo_ids.length} check(s)</span>
+            <span>${g.es_habilitacion ? '<i class="bi bi-traffic-cone text-success"></i> Semáforo activo' : 'Agrupación de vista'}</span>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  function abrirModalAgrupacion(agrup = null) {
+    document.getElementById('agrupId').value = agrup ? agrup.id : '';
+    document.getElementById('agrupNombre').value = agrup ? agrup.nombre : '';
+    document.getElementById('agrupColor').value = agrup ? agrup.color : '#2563eb';
+    document.getElementById('agrupDesc').value = agrup ? (agrup.descripcion || '') : '';
+    document.getElementById('agrupHabilitacion').checked = agrup ? !!agrup.es_habilitacion : true;
+    document.getElementById('modAgrupTitle').textContent = agrup ? 'Editar Agrupación' : 'Nueva Agrupación de Checks';
+
+    const selectedSet = new Set(agrup ? agrup.campo_ids : []);
+    const cont = document.getElementById('selectorCamposAgrup');
+    let html = '';
+    state.config.areas.forEach(a => {
+      const camposArea = state.config.campos.filter(c => c.area_id === a.id);
+      if (!camposArea.length) return;
+      html += `<div class="mb-2">
+        <div class="small fw-bold mb-1" style="color:${esc(a.color)}">${esc(a.nombre)}</div>`;
+      camposArea.forEach(c => {
+        const chk = selectedSet.has(c.id) ? 'checked' : '';
+        html += `<div class="form-check form-check-sm ms-2">
+          <input class="form-check-input chk-agrup-campo" type="checkbox" value="${c.id}" id="agChk_${c.id}" ${chk}>
+          <label class="form-check-label small" for="agChk_${c.id}">${esc(c.nombre)}</label>
+        </div>`;
+      });
+      html += `</div>`;
+    });
+    cont.innerHTML = html;
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalAgrupacion')).show();
+  }
+
+  async function guardarAgrupacionModal() {
+    const campo_ids = Array.from(document.querySelectorAll('.chk-agrup-campo:checked')).map(el => parseInt(el.value, 10));
+    try {
+      await api('/api/pendientes/agrupaciones', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: document.getElementById('agrupId').value || null,
+          nombre: document.getElementById('agrupNombre').value,
+          color: document.getElementById('agrupColor').value,
+          descripcion: document.getElementById('agrupDesc').value,
+          es_habilitacion: document.getElementById('agrupHabilitacion').checked,
+          campo_ids
+        })
+      });
+      bootstrap.Modal.getInstance(document.getElementById('modalAgrupacion')).hide();
+      showToast('Agrupación guardada', 'success');
+      await cambiarAnno();
+      renderAgrupacionesTab();
+    } catch (e) {
+      showToast(e.message, 'danger');
+    }
+  }
+
+  async function eliminarAgrupacion(id) {
+    if (!confirm('¿Eliminar esta agrupación? (Los checks individuales no se eliminarán)')) return;
+    try {
+      await api(`/api/pendientes/agrupaciones/${id}`, { method: 'DELETE' });
+      showToast('Agrupación eliminada', 'warning');
+      await cambiarAnno();
+      renderAgrupacionesTab();
+    } catch (e) {
+      showToast(e.message, 'danger');
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>

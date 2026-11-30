@@ -1,9 +1,10 @@
-const CACHE_NAME = 'ccg-unificada-shell-v1';
+const CACHE_NAME = 'ccg-unificada-shell-v2';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
   '/tomar-asistencia.html',
   '/asistencia.html',
+  '/pendientes.html',
   '/js/offline-sync.js',
   '/manifest.json',
   '/favicon.svg'
