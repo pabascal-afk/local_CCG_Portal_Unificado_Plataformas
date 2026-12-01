@@ -97,6 +97,85 @@ function normalizarClave(txt) {
         .replace(/\s+/g, ' ');
 }
 
+function normalizarClaveTag(txt) {
+    if (!txt) return '';
+    return String(txt).trim().toLowerCase()
+        .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+        .replace(/\s+/g, ' ');
+}
+
+function extraerRecursosComoTags(texto) {
+    if (!texto || typeof texto !== 'string') return [];
+    return texto
+        .split(/[\r\n;,]+/)
+        .map(s => s.replace(/^[•\-\*]\s*/, '').trim())
+        .filter(Boolean);
+}
+
+function extraerDuaComoTags(texto) {
+    if (!texto || typeof texto !== 'string') return [];
+    return texto
+        .split(/[\r\n;]+|(?<=\S)\.\s+/)
+        .map(s => s.replace(/^[•\-\*]\s*/, '').replace(/\.$/, '').trim())
+        .filter(Boolean);
+}
+
+function construirPoolsRecursosYDua(unidadActiva, semanaActiva, sIdx = -1) {
+    const poolRecursos = [];
+    const vistosRec = new Set();
+    const agregarRec = (txt, origen) => {
+        const clean = String(txt || '').trim();
+        if (!clean) return;
+        const k = normalizarClaveTag(clean);
+        if (!vistosRec.has(k)) {
+            vistosRec.add(k);
+            poolRecursos.push({ texto: clean, origen });
+        }
+    };
+
+    if (semanaActiva && semanaActiva.recursos) {
+        extraerRecursosComoTags(semanaActiva.recursos).forEach(t => agregarRec(t, 'semana'));
+    }
+    if (unidadActiva) {
+        if (unidadActiva.recursos) {
+            extraerRecursosComoTags(unidadActiva.recursos).forEach(t => agregarRec(t, 'unidad'));
+        }
+        if (Array.isArray(unidadActiva.desglose_semanal)) {
+            unidadActiva.desglose_semanal.forEach((w, wIdx) => {
+                if (wIdx !== sIdx && w && w.recursos) {
+                    extraerRecursosComoTags(w.recursos).forEach(t => agregarRec(t, 'unidad'));
+                }
+            });
+        }
+    }
+
+    const poolDua = [];
+    const vistosDua = new Set();
+    const agregarDua = (txt, origen) => {
+        const clean = String(txt || '').trim();
+        if (!clean) return;
+        const k = normalizarClaveTag(clean);
+        if (!vistosDua.has(k)) {
+            vistosDua.add(k);
+            poolDua.push({ texto: clean, origen });
+        }
+    };
+
+    if (semanaActiva) {
+        if (Array.isArray(semanaActiva.tags)) {
+            semanaActiva.tags.forEach(t => agregarDua(t, 'semana'));
+        }
+        if (semanaActiva.dua_adecuaciones) {
+            extraerDuaComoTags(semanaActiva.dua_adecuaciones).forEach(t => agregarDua(t, 'semana'));
+        }
+    }
+    if (unidadActiva && Array.isArray(unidadActiva.tags)) {
+        unidadActiva.tags.forEach(t => agregarDua(t, 'unidad'));
+    }
+
+    return { poolRecursos, poolDua };
+}
+
 /**
  * Mapea el nombre del curso a un nivel educativo estándar MINEDUC
  * Ej: "3° BASICO A" -> "3° Básico", "4to A" -> "4° Básico", "II° MEDIO B" -> "II° Medio"
@@ -3170,6 +3249,8 @@ async function obtenerClasesPlanificadasDocente(usuario = {}, fechaStr, anio = 2
                         (cl.actividades && cl.actividades.trim()) ||
                         (Array.isArray(cl.habilidades_tags) && cl.habilidades_tags.length > 0) ||
                         (Array.isArray(cl.indicadores_tags) && cl.indicadores_tags.length > 0) ||
+                        (Array.isArray(cl.recursos_tags) && cl.recursos_tags.length > 0) ||
+                        (Array.isArray(cl.dua_tags) && cl.dua_tags.length > 0) ||
                         (cl.recursos && cl.recursos.trim()) ||
                         (cl.dua && cl.dua.trim())
                     );
@@ -3386,25 +3467,61 @@ async function obtenerClasesPlanificadasDocente(usuario = {}, fechaStr, anio = 2
                 }
             }
 
-            // Recursos
-            const recursos = (sesionActiva && sesionActiva.recursos && sesionActiva.recursos.trim()) 
-                ? sesionActiva.recursos.trim() 
+            // Recursos: combinar tags de sesión + texto libre de sesión; respaldo a semana solo si ambos vacíos
+            const recursosTagsSesion = (sesionActiva && Array.isArray(sesionActiva.recursos_tags))
+                ? sesionActiva.recursos_tags.map(t => String(t).trim()).filter(Boolean)
+                : [];
+            const recursosTextoSesion = (sesionActiva && sesionActiva.recursos && sesionActiva.recursos.trim())
+                ? sesionActiva.recursos.trim()
+                : '';
+            const recCombinados = [];
+            const recVistos = new Set();
+            recursosTagsSesion.forEach(t => {
+                const k = normalizarClaveTag(t);
+                if (!recVistos.has(k)) { recVistos.add(k); recCombinados.push(t); }
+            });
+            if (recursosTextoSesion) {
+                const kTxt = normalizarClaveTag(recursosTextoSesion);
+                if (!recVistos.has(kTxt)) { recVistos.add(kTxt); recCombinados.push(recursosTextoSesion); }
+            }
+            const recursos = recCombinados.length > 0
+                ? recCombinados.join(', ')
                 : ((semanaActiva && semanaActiva.recursos && semanaActiva.recursos.trim()) ? semanaActiva.recursos.trim() : '');
 
-            // DUA: Extraer tanto de adecuaciones escritas como de tags metodológicos DUA
-            const tagsDua = (semanaActiva && Array.isArray(semanaActiva.tags) && semanaActiva.tags.length > 0)
-                ? semanaActiva.tags.join(', ')
-                : '';
-            const duaTexto = (sesionActiva && sesionActiva.dua && sesionActiva.dua.trim())
+            // DUA: combinar tags de sesión + texto libre de sesión; respaldo a semana si ambos vacíos
+            const duaTagsSesion = (sesionActiva && Array.isArray(sesionActiva.dua_tags))
+                ? sesionActiva.dua_tags.map(t => String(t).trim()).filter(Boolean)
+                : [];
+            const duaTextoSesion = (sesionActiva && sesionActiva.dua && sesionActiva.dua.trim())
                 ? sesionActiva.dua.trim()
-                : ((semanaActiva && semanaActiva.dua_adecuaciones && semanaActiva.dua_adecuaciones.trim()) ? semanaActiva.dua_adecuaciones.trim() : '');
-
-            const duaPartes = [];
-            if (duaTexto) duaPartes.push(duaTexto);
-            if (tagsDua && !duaTexto.includes(tagsDua)) {
-                duaPartes.push(duaTexto ? `Metodologías DUA: ${tagsDua}` : tagsDua);
+                : '';
+            let dua = '';
+            if (duaTagsSesion.length > 0 || duaTextoSesion) {
+                const duaComb = [];
+                const duaVistos = new Set();
+                duaTagsSesion.forEach(t => {
+                    const k = normalizarClaveTag(t);
+                    if (!duaVistos.has(k)) { duaVistos.add(k); duaComb.push(t); }
+                });
+                if (duaTextoSesion) {
+                    const kTxt = normalizarClaveTag(duaTextoSesion);
+                    if (!duaVistos.has(kTxt)) { duaVistos.add(kTxt); duaComb.push(duaTextoSesion); }
+                }
+                dua = duaComb.join(' · ');
+            } else {
+                const tagsDua = (semanaActiva && Array.isArray(semanaActiva.tags) && semanaActiva.tags.length > 0)
+                    ? semanaActiva.tags.join(', ')
+                    : '';
+                const duaTexto = (semanaActiva && semanaActiva.dua_adecuaciones && semanaActiva.dua_adecuaciones.trim())
+                    ? semanaActiva.dua_adecuaciones.trim()
+                    : '';
+                const duaPartes = [];
+                if (duaTexto) duaPartes.push(duaTexto);
+                if (tagsDua && !duaTexto.includes(tagsDua)) {
+                    duaPartes.push(duaTexto ? `Metodologías DUA: ${tagsDua}` : tagsDua);
+                }
+                dua = duaPartes.join(' - ');
             }
-            const dua = duaPartes.join(' - ');
 
             // Limpiar viñetas en habilidades e indicadores
             const habsLimpias = habs.map(h => String(h).replace(/^[•\-\*]\s*/, '').trim()).filter(Boolean);
@@ -3979,6 +4096,8 @@ async function obtenerPlanificadorSemanalDocente(usuario = {}, fechaStr = '', an
                 const tieneContenido = (cl.actividades && cl.actividades.trim()) ||
                                        (Array.isArray(cl.oas_tags) && cl.oas_tags.length > 0) ||
                                        (Array.isArray(cl.indicadores_tags) && cl.indicadores_tags.length > 0) ||
+                                       (Array.isArray(cl.recursos_tags) && cl.recursos_tags.length > 0) ||
+                                       (Array.isArray(cl.dua_tags) && cl.dua_tags.length > 0) ||
                                        (cl.recursos && cl.recursos.trim()) ||
                                        (cl.dua && cl.dua.trim());
                 if (tieneContenido) {
@@ -3991,12 +4110,16 @@ async function obtenerPlanificadorSemanalDocente(usuario = {}, fechaStr = '', an
                         oas_tags: Array.isArray(cl.oas_tags) ? cl.oas_tags : [],
                         habilidades_tags: Array.isArray(cl.habilidades_tags) ? cl.habilidades_tags : [],
                         indicadores_tags: Array.isArray(cl.indicadores_tags) ? cl.indicadores_tags : [],
+                        recursos_tags: Array.isArray(cl.recursos_tags) ? cl.recursos_tags : [],
+                        dua_tags: Array.isArray(cl.dua_tags) ? cl.dua_tags : [],
                         recursos: cl.recursos || '',
                         dua: cl.dua || ''
                     });
                 }
             });
         }
+
+        const { poolRecursos, poolDua } = construirPoolsRecursosYDua(unidadActiva, semanaActiva, sIdx);
 
         const sesionesVinculadas = grupo.sesionesHorario.map((sh, idx) => {
             const diaNorm = sh.dia.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -4028,6 +4151,8 @@ async function obtenerPlanificadorSemanalDocente(usuario = {}, fechaStr = '', an
                     : oasSemanaAnterior,
                 habilidades_tags: (cAntMatch && Array.isArray(cAntMatch.habilidades_tags)) ? cAntMatch.habilidades_tags : [],
                 indicadores_tags: (cAntMatch && Array.isArray(cAntMatch.indicadores_tags)) ? cAntMatch.indicadores_tags : [],
+                recursos_tags: (cAntMatch && Array.isArray(cAntMatch.recursos_tags)) ? cAntMatch.recursos_tags : [],
+                dua_tags: (cAntMatch && Array.isArray(cAntMatch.dua_tags)) ? cAntMatch.dua_tags : [],
                 actividades: (cAntMatch && cAntMatch.actividades) ? cAntMatch.actividades : (semanaAnterior.actividades || ''),
                 recursos: (cAntMatch && cAntMatch.recursos) ? cAntMatch.recursos : (semanaAnterior.recursos || ''),
                 dua: (cAntMatch && cAntMatch.dua) ? cAntMatch.dua : (semanaAnterior.dua_adecuaciones || '')
@@ -4040,9 +4165,11 @@ async function obtenerPlanificadorSemanalDocente(usuario = {}, fechaStr = '', an
                 oas_tags: (cMatch && Array.isArray(cMatch.oas_tags)) ? cMatch.oas_tags : [...oasSemana],
                 habilidades_tags: (cMatch && Array.isArray(cMatch.habilidades_tags)) ? cMatch.habilidades_tags : [],
                 indicadores_tags: (cMatch && Array.isArray(cMatch.indicadores_tags)) ? cMatch.indicadores_tags : [],
+                recursos_tags: (cMatch && Array.isArray(cMatch.recursos_tags)) ? cMatch.recursos_tags : [],
+                dua_tags: (cMatch && Array.isArray(cMatch.dua_tags)) ? cMatch.dua_tags : [],
                 actividades: (cMatch && typeof cMatch.actividades === 'string') ? cMatch.actividades : '',
-                recursos: (cMatch && typeof cMatch.recursos === 'string' && cMatch.recursos) ? cMatch.recursos : (semanaActiva.recursos || ''),
-                dua: (cMatch && typeof cMatch.dua === 'string' && cMatch.dua) ? cMatch.dua : (semanaActiva.dua_adecuaciones || ''),
+                recursos: (cMatch && typeof cMatch.recursos === 'string') ? cMatch.recursos : '',
+                dua: (cMatch && typeof cMatch.dua === 'string') ? cMatch.dua : '',
                 semanaAnterior: datosSemanaAnterior,
                 clasesVinculadas: clasesCursosVinculados,
                 claseVinculadaSugerida: clasesCursosVinculados.find(cv => cv.numero === sh.numero) ||
@@ -4072,6 +4199,8 @@ async function obtenerPlanificadorSemanalDocente(usuario = {}, fechaStr = '', an
             oasUnidad,
             poolHabilidades,
             poolIndicadoresUnidad,
+            poolRecursos,
+            poolDua,
             evaluacionesSemana,
             hitosSemana,
             cursosVinculados,
@@ -4162,6 +4291,8 @@ async function guardarSesionPlanificadorSemanal(usuario = {}, payload = {}) {
             oas_tags: Array.isArray(ses.oas_tags) ? ses.oas_tags : [],
             habilidades_tags: Array.isArray(ses.habilidades_tags) ? ses.habilidades_tags : [],
             indicadores_tags: Array.isArray(ses.indicadores_tags) ? ses.indicadores_tags : [],
+            recursos_tags: Array.isArray(ses.recursos_tags) ? ses.recursos_tags : [],
+            dua_tags: Array.isArray(ses.dua_tags) ? ses.dua_tags : [],
             actividades: typeof ses.actividades === 'string' ? ses.actividades : '',
             recursos: typeof ses.recursos === 'string' ? ses.recursos : '',
             dua: typeof ses.dua === 'string' ? ses.dua : ''
@@ -4206,6 +4337,9 @@ async function guardarSesionPlanificadorSemanal(usuario = {}, payload = {}) {
 }
 
 module.exports = {
+    extraerRecursosComoTags,
+    extraerDuaComoTags,
+    construirPoolsRecursosYDua,
     obtenerClasesPlanificadasDocente,
     obtenerPlanificadorSemanalDocente,
     guardarSesionPlanificadorSemanal,

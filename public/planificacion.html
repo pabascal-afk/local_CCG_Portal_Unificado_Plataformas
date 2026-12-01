@@ -1665,7 +1665,7 @@
   <!-- ============================================================== -->
   <!-- MODAL: SELECTOR DE TAGS Y ETIQUETAS PEDAGÓGICAS                -->
   <!-- ============================================================== -->
-  <div class="modal fade" id="modalSelectorTags" tabindex="-1">
+  <div class="modal fade" id="modalSelectorTags" tabindex="-1" style="z-index: 1070;">
     <div class="modal-dialog modal-lg">
       <div class="modal-content">
         <div class="modal-header bg-primary text-white py-2 px-3">
@@ -2747,7 +2747,7 @@
     }
 
     // Estado del selector de etiquetas
-    let tagTarget = { tipo: 'unidad', uIdx: 0, sIdx: null };
+    let tagTarget = { tipo: 'unidad', uIdx: 0, sIdx: null, cIdx: null, cursoKey: null };
     let tagsSeleccionadosTemp = new Set();
 
     // Catálogo de categorías de etiquetas preconfiguradas
@@ -4740,6 +4740,12 @@
                                           const habDisponiblesPool = poolHabilidades.filter(hItem => !habSeleccionadas.some(hs => (typeof hs === 'object' ? hs.label : String(hs)) === hItem.label));
                                           const indSeleccionados = Array.isArray(clase.indicadores_tags) ? clase.indicadores_tags : [];
                                           const indDisponiblesPool = (poolIndicadoresInfo.items || []).filter(it => !indSeleccionados.includes(it.texto));
+                                          const poolRecursos = obtenerPoolRecursosClase(idx, sIdx);
+                                          const recSeleccionados = Array.isArray(clase.recursos_tags) ? clase.recursos_tags : [];
+                                          const recDisponiblesPool = poolRecursos.filter(r => !recSeleccionados.some(rs => normalizarClaveTagClase(rs) === normalizarClaveTagClase(r.texto)));
+                                          const poolDua = obtenerPoolDuaClase(idx, sIdx);
+                                          const duaSeleccionados = Array.isArray(clase.dua_tags) ? clase.dua_tags : [];
+                                          const duaDisponiblesPool = poolDua.filter(d => !duaSeleccionados.some(ds => normalizarClaveTagClase(ds) === normalizarClaveTagClase(d.texto)));
 
                                           return `
                                           <div class="col-md-6 col-xl-${s.clases.length === 1 ? '12' : '6'}">
@@ -4948,18 +4954,144 @@
                                               </div>
 
                                               <!-- 3. ACTIVIDADES, RECURSOS Y DUA DE LA SESIÓN -->
-                                              <div class="mb-1">
+                                              <div class="mb-2">
                                                 <label class="form-label text-muted fw-semibold mb-0" style="font-size: 0.7rem;">Actividades de la Sesión</label>
                                                 <textarea class="form-control form-control-sm" rows="2" placeholder="Experiencias de aprendizaje de la sesión..." oninput="actualizarCampoClase(${idx}, ${sIdx}, ${cIdx}, 'actividades', this.value)" onchange="actualizarCampoClase(${idx}, ${sIdx}, ${cIdx}, 'actividades', this.value)">${escapeHtml(clase.actividades || '')}</textarea>
                                               </div>
-                                              <div class="row g-1">
-                                                <div class="col-6">
-                                                  <label class="form-label text-muted fw-semibold mb-0" style="font-size: 0.7rem;">Recursos</label>
-                                                  <input type="text" class="form-control form-control-sm" placeholder="Materiales..." value="${escapeHtml(clase.recursos || '')}" oninput="actualizarCampoClase(${idx}, ${sIdx}, ${cIdx}, 'recursos', this.value)" onchange="actualizarCampoClase(${idx}, ${sIdx}, ${cIdx}, 'recursos', this.value)">
+                                              <div class="row g-2 mt-1">
+                                                <!-- RECURSOS EN LA SESIÓN (Pool heredado de Semana / Unidad + texto libre) -->
+                                                <div class="col-md-6">
+                                                  <div class="p-2 rounded bg-white border h-100 d-flex flex-column justify-content-between">
+                                                    <div>
+                                                      <div class="d-flex justify-content-between align-items-center mb-1">
+                                                        <label class="form-label fw-bold text-dark mb-0" style="font-size: 0.72rem;">
+                                                          <i class="bi bi-box-seam text-warning-emphasis me-1"></i>Recursos
+                                                        </label>
+                                                        ${recDisponiblesPool.length > 1 ? `
+                                                          <button type="button" class="btn btn-link p-0 text-decoration-none fw-semibold" style="font-size: 0.66rem;" onclick="agregarTodosRecursosClase(${idx}, ${sIdx}, ${cIdx})">
+                                                            + Todos
+                                                          </button>
+                                                        ` : ''}
+                                                      </div>
+
+                                                      ${recSeleccionados.length > 0 ? `
+                                                        <div class="d-flex flex-wrap gap-1 mb-2">
+                                                          ${recSeleccionados.map((rTag, rIdx) => `
+                                                            <span class="badge bg-warning-subtle text-dark border border-warning-subtle d-inline-flex align-items-center gap-1 py-1 px-2 text-wrap text-start"
+                                                                  style="font-size: 0.7rem;">
+                                                              <i class="bi bi-box-seam text-warning-emphasis"></i>
+                                                              <span>${escapeHtml(rTag)}</span>
+                                                              <i class="bi bi-x-circle-fill text-danger cursor-pointer ms-1" onclick="quitarRecursoClase(${idx}, ${sIdx}, ${cIdx}, ${rIdx})" title="Quitar recurso de esta sesión"></i>
+                                                            </span>
+                                                          `).join('')}
+                                                        </div>
+                                                      ` : ''}
+
+                                                      ${recDisponiblesPool.length > 0 ? `
+                                                        <div class="p-1 px-2 rounded bg-light border border-dashed mb-2">
+                                                          <div class="text-secondary mb-1" style="font-size: 0.65rem;">
+                                                            <i class="bi bi-collection me-1 text-warning-emphasis"></i>Pool de Recursos (Semana / Unidad — clic para agregar):
+                                                          </div>
+                                                          <div class="d-flex flex-wrap gap-1">
+                                                            ${poolRecursos.map((rItem, rPoolIdx) => {
+                                                              if (recSeleccionados.some(rs => normalizarClaveTagClase(rs) === normalizarClaveTagClase(rItem.texto))) return '';
+                                                              return `
+                                                                <button type="button"
+                                                                        class="btn btn-xs btn-outline-secondary bg-white text-dark py-0 px-2 d-inline-flex align-items-center gap-1"
+                                                                        style="font-size: 0.68rem; border-style: dashed;"
+                                                                        onclick="agregarRecursoClase(${idx}, ${sIdx}, ${cIdx}, ${rPoolIdx})"
+                                                                        data-bs-toggle="tooltip"
+                                                                        data-bs-placement="top"
+                                                                        title="${escapeHtml((rItem.origen === 'semana' ? 'Heredado de la Semana: ' : 'Heredado de la Unidad: ') + rItem.texto)}">
+                                                                  <i class="bi bi-plus-lg text-warning-emphasis"></i>
+                                                                  <span>${escapeHtml(rItem.texto)}</span>
+                                                                  <span class="badge ${rItem.origen === 'semana' ? 'bg-primary-subtle text-primary' : 'bg-secondary-subtle text-secondary'} px-1 py-0" style="font-size: 0.58rem;">${rItem.origen === 'semana' ? 'Sem' : 'Unid'}</span>
+                                                                </button>
+                                                              `;
+                                                            }).join('')}
+                                                          </div>
+                                                        </div>
+                                                      ` : (recSeleccionados.length > 0 ? `
+                                                        <div class="text-success mb-1" style="font-size: 0.67rem;">
+                                                          <i class="bi bi-check2-all me-1"></i>Todos los recursos heredados asignados.
+                                                        </div>
+                                                      ` : `
+                                                        <div class="text-muted fst-italic mb-1" style="font-size: 0.68rem;">
+                                                          Agrega recursos en la semana para heredarlos como tags, o escríbelos abajo.
+                                                        </div>
+                                                      `)}
+                                                    </div>
+                                                    <input type="text" class="form-control form-control-sm mt-1" placeholder="Otros materiales o detalle..." value="${escapeHtml(clase.recursos || '')}" oninput="actualizarCampoClase(${idx}, ${sIdx}, ${cIdx}, 'recursos', this.value)" onchange="actualizarCampoClase(${idx}, ${sIdx}, ${cIdx}, 'recursos', this.value)">
+                                                  </div>
                                                 </div>
-                                                <div class="col-6">
-                                                  <label class="form-label text-muted fw-semibold mb-0" style="font-size: 0.7rem;">DUA & Adecuaciones</label>
-                                                  <input type="text" class="form-control form-control-sm" placeholder="Estrategias DUA..." value="${escapeHtml(clase.dua || '')}" oninput="actualizarCampoClase(${idx}, ${sIdx}, ${cIdx}, 'dua', this.value)" onchange="actualizarCampoClase(${idx}, ${sIdx}, ${cIdx}, 'dua', this.value)">
+
+                                                <!-- DUA & ADECUACIONES EN LA SESIÓN (Pool heredado de Semana / Unidad + catálogo + texto libre) -->
+                                                <div class="col-md-6">
+                                                  <div class="p-2 rounded bg-white border h-100 d-flex flex-column justify-content-between">
+                                                    <div>
+                                                      <div class="d-flex justify-content-between align-items-center mb-1 flex-wrap gap-1">
+                                                        <label class="form-label fw-bold text-dark mb-0" style="font-size: 0.72rem;">
+                                                          <i class="bi bi-universal-access-circle text-primary me-1"></i>DUA & Adecuaciones
+                                                        </label>
+                                                        <div class="d-flex align-items-center gap-2">
+                                                          ${duaDisponiblesPool.length > 1 ? `
+                                                            <button type="button" class="btn btn-link p-0 text-decoration-none fw-semibold" style="font-size: 0.66rem;" onclick="agregarTodosDuaClase(${idx}, ${sIdx}, ${cIdx})">
+                                                              + Todos
+                                                            </button>
+                                                          ` : ''}
+                                                          <button type="button" class="tag-picker-btn" onclick="abrirModalTags('clase', ${idx}, ${sIdx}, ${cIdx})" title="Abrir catálogo de tags DUA y metodologías">
+                                                            <i class="bi bi-plus"></i> Catálogo
+                                                          </button>
+                                                        </div>
+                                                      </div>
+
+                                                      ${duaSeleccionados.length > 0 ? `
+                                                        <div class="d-flex flex-wrap gap-1 mb-2">
+                                                          ${duaSeleccionados.map((dTag, dIdx) => `
+                                                            <span class="tag-chip ${obtenerClaseTag(dTag)} py-0 px-2" style="font-size: 0.7rem;">
+                                                              <span>${escapeHtml(dTag)}</span>
+                                                              <i class="bi bi-x tag-remove" onclick="quitarDuaClase(${idx}, ${sIdx}, ${cIdx}, ${dIdx})" title="Quitar tag DUA de esta sesión"></i>
+                                                            </span>
+                                                          `).join('')}
+                                                        </div>
+                                                      ` : ''}
+
+                                                      ${duaDisponiblesPool.length > 0 ? `
+                                                        <div class="p-1 px-2 rounded bg-light border border-dashed mb-2">
+                                                          <div class="text-secondary mb-1" style="font-size: 0.65rem;">
+                                                            <i class="bi bi-collection me-1 text-primary"></i>Pool de DUA & Metodologías (Semana / Unidad — clic para agregar):
+                                                          </div>
+                                                          <div class="d-flex flex-wrap gap-1">
+                                                            ${poolDua.map((dItem, dPoolIdx) => {
+                                                              if (duaSeleccionados.some(ds => normalizarClaveTagClase(ds) === normalizarClaveTagClase(dItem.texto))) return '';
+                                                              return `
+                                                                <button type="button"
+                                                                        class="btn btn-xs btn-outline-primary bg-white py-0 px-2 d-inline-flex align-items-center gap-1"
+                                                                        style="font-size: 0.68rem; border-style: dashed;"
+                                                                        onclick="agregarDuaClase(${idx}, ${sIdx}, ${cIdx}, ${dPoolIdx})"
+                                                                        data-bs-toggle="tooltip"
+                                                                        data-bs-placement="top"
+                                                                        title="${escapeHtml((dItem.origen === 'semana' ? 'Heredado de la Semana: ' : 'Heredado de la Unidad: ') + dItem.texto)}">
+                                                                  <i class="bi bi-plus-lg"></i>
+                                                                  <span>${escapeHtml(dItem.texto)}</span>
+                                                                  <span class="badge ${dItem.origen === 'semana' ? 'bg-primary-subtle text-primary' : 'bg-secondary-subtle text-secondary'} px-1 py-0" style="font-size: 0.58rem;">${dItem.origen === 'semana' ? 'Sem' : 'Unid'}</span>
+                                                                </button>
+                                                              `;
+                                                            }).join('')}
+                                                          </div>
+                                                        </div>
+                                                      ` : (duaSeleccionados.length > 0 ? `
+                                                        <div class="text-success mb-1" style="font-size: 0.67rem;">
+                                                          <i class="bi bi-check2-all me-1"></i>Todos los tags DUA heredados asignados.
+                                                        </div>
+                                                      ` : `
+                                                        <div class="text-muted fst-italic mb-1" style="font-size: 0.68rem;">
+                                                          Agrega tags DUA en la semana o unidad para heredarlos aquí.
+                                                        </div>
+                                                      `)}
+                                                    </div>
+                                                    <input type="text" class="form-control form-control-sm mt-1" placeholder="Otras adecuaciones específicas..." value="${escapeHtml(clase.dua || '')}" oninput="actualizarCampoClase(${idx}, ${sIdx}, ${cIdx}, 'dua', this.value)" onchange="actualizarCampoClase(${idx}, ${sIdx}, ${cIdx}, 'dua', this.value)">
+                                                  </div>
                                                 </div>
                                               </div>
                                             </div>
@@ -5217,13 +5349,23 @@
     // -------------------------------------------------------------
     // GESTIÓN DE ETIQUETAS Y TAGS PEDAGÓGICOS
     // -------------------------------------------------------------
-    function abrirModalTags(tipo, uIdx, sIdx = null) {
-      tagTarget = { tipo, uIdx, sIdx };
+    function abrirModalTags(tipo, uIdx, sIdx = null, cIdx = null) {
+      tagTarget = { tipo, uIdx, sIdx, cIdx, cursoKey: (tipo === 'sesion_semanal' ? uIdx : null) };
       const sub = document.getElementById('modalTagsSubtitulo');
       if (tipo === 'unidad') {
         const u = planActivo.unidades[uIdx];
         sub.innerText = `Asignar a ${u.nombre_unidad || ('Unidad ' + (uIdx + 1))}`;
         tagsSeleccionadosTemp = new Set(u.tags || []);
+      } else if (tipo === 'clase') {
+        const s = planActivo.unidades[uIdx].desglose_semanal[sIdx];
+        const cl = (s.clases || [])[cIdx] || {};
+        sub.innerText = `Unidad ${uIdx + 1} • Semana ${s.semana || (sIdx + 1)} • ${cl.label || ('Clase ' + (cIdx + 1))}`;
+        tagsSeleccionadosTemp = new Set(cl.dua_tags || []);
+      } else if (tipo === 'sesion_semanal') {
+        const c = encontrarCursoPlanificador(uIdx);
+        const ses = c && c.sesiones ? c.sesiones[sIdx] : null;
+        sub.innerText = c && ses ? `${c.curso} (${c.asignatura}) • ${ses.label || ('Clase ' + (sIdx + 1))}` : 'Asignar DUA a la sesión';
+        tagsSeleccionadosTemp = new Set(ses && Array.isArray(ses.dua_tags) ? ses.dua_tags : []);
       } else {
         const s = planActivo.unidades[uIdx].desglose_semanal[sIdx];
         sub.innerText = `Asignar a Unidad ${uIdx + 1} • Semana ${s.semana || (sIdx + 1)}`;
@@ -5298,11 +5440,25 @@
       const tagsArr = Array.from(tagsSeleccionadosTemp);
       if (tagTarget.tipo === 'unidad') {
         planActivo.unidades[tagTarget.uIdx].tags = tagsArr;
+        renderizarUnidadesAcordeon();
+        guardarBorradorActual(false);
+      } else if (tagTarget.tipo === 'clase') {
+        const cl = planActivo.unidades[tagTarget.uIdx].desglose_semanal[tagTarget.sIdx].clases[tagTarget.cIdx];
+        if (cl) cl.dua_tags = tagsArr;
+        renderizarUnidadesAcordeon();
+        guardarBorradorActual(false);
+      } else if (tagTarget.tipo === 'sesion_semanal') {
+        const c = encontrarCursoPlanificador(tagTarget.cursoKey);
+        if (c && c.sesiones && c.sesiones[tagTarget.sIdx]) {
+          c.sesiones[tagTarget.sIdx].dua_tags = tagsArr;
+          renderizarModalPlanificadorSemanal();
+          programarAutoGuardadoCursoSemanal(tagTarget.cursoKey);
+        }
       } else {
         planActivo.unidades[tagTarget.uIdx].desglose_semanal[tagTarget.sIdx].tags = tagsArr;
+        renderizarUnidadesAcordeon();
+        guardarBorradorActual(false);
       }
-      renderizarUnidadesAcordeon();
-      guardarBorradorActual(false);
       modalSelectorTagsObj.hide();
       Swal.fire({
         toast: true,
@@ -5627,6 +5783,13 @@
             }
           }
         } catch (e) {}
+      }
+
+      if ((campo === 'recursos' || campo === 'dua_adecuaciones') &&
+          Array.isArray(planActivo.unidades[uIdx].desglose_semanal) &&
+          planActivo.unidades[uIdx].desglose_semanal.some(sem => sem && sem.dividir_clases)) {
+        renderizarUnidadesAcordeon();
+        programarAutoGuardadoBorrador();
       }
     }
 
@@ -6855,6 +7018,8 @@
               label: ses.label || `Clase ${i + 1} (${ses.duracion_minutos || 90} min)`,
               habilidades_tags: habTags,
               indicadores_tags: indTags,
+              recursos_tags: [],
+              dua_tags: [],
               actividades: '',
               recursos: '',
               dua: ''
@@ -7061,6 +7226,8 @@
           label: ses.label || `Clase ${i + 1} (${ses.duracion_minutos || 90} min)`,
           habilidades_tags: [],
           indicadores_tags: [],
+          recursos_tags: [],
+          dua_tags: [],
           actividades: '',
           recursos: '',
           dua: ''
@@ -7083,6 +7250,8 @@
         label: `Clase ${nuevoNum} (90 min)`,
         habilidades_tags: [],
         indicadores_tags: [],
+        recursos_tags: [],
+        dua_tags: [],
         actividades: '',
         recursos: '',
         dua: ''
@@ -7414,6 +7583,171 @@
         const m = it.texto.match(/\[(OA\s*\d+)\]/i);
         if (m && !clase.oas_tags.includes(m[1].toUpperCase())) {
           clase.oas_tags.push(m[1].toUpperCase());
+        }
+      });
+      renderizarUnidadesAcordeon();
+      guardarBorradorActual(false);
+    }
+
+    function normalizarClaveTagClase(txt) {
+      if (!txt) return '';
+      return String(txt).trim().toLowerCase()
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/\s+/g, ' ');
+    }
+
+    function extraerRecursosComoTags(texto) {
+      if (!texto || typeof texto !== 'string') return [];
+      return texto
+        .split(/[\r\n;,]+/)
+        .map(s => s.replace(/^[•\-\*]\s*/, '').trim())
+        .filter(Boolean);
+    }
+
+    function extraerDuaComoTags(texto) {
+      if (!texto || typeof texto !== 'string') return [];
+      return texto
+        .split(/[\r\n;]+|(?<=\S)\.\s+/)
+        .map(s => s.replace(/^[•\-\*]\s*/, '').replace(/\.$/, '').trim())
+        .filter(Boolean);
+    }
+
+    function obtenerPoolRecursosClase(uIdx, sIdx) {
+      if (!planActivo || !planActivo.unidades || !planActivo.unidades[uIdx]) return [];
+      const u = planActivo.unidades[uIdx];
+      const s = (u.desglose_semanal || [])[sIdx];
+      const res = [];
+      const vistos = new Set();
+      const pushRec = (txt, origen) => {
+        const clean = String(txt || '').trim();
+        if (!clean) return;
+        const k = normalizarClaveTagClase(clean);
+        if (!vistos.has(k)) {
+          vistos.add(k);
+          res.push({ texto: clean, origen });
+        }
+      };
+
+      if (s && s.recursos) {
+        extraerRecursosComoTags(s.recursos).forEach(t => pushRec(t, 'semana'));
+      }
+      if (u.recursos) {
+        extraerRecursosComoTags(u.recursos).forEach(t => pushRec(t, 'unidad'));
+      }
+      if (Array.isArray(u.desglose_semanal)) {
+        u.desglose_semanal.forEach((w, wIdx) => {
+          if (wIdx !== sIdx && w && w.recursos) {
+            extraerRecursosComoTags(w.recursos).forEach(t => pushRec(t, 'unidad'));
+          }
+        });
+      }
+      return res;
+    }
+
+    function obtenerPoolDuaClase(uIdx, sIdx) {
+      if (!planActivo || !planActivo.unidades || !planActivo.unidades[uIdx]) return [];
+      const u = planActivo.unidades[uIdx];
+      const s = (u.desglose_semanal || [])[sIdx];
+      const res = [];
+      const vistos = new Set();
+      const pushDua = (txt, origen) => {
+        const clean = String(txt || '').trim();
+        if (!clean) return;
+        const k = normalizarClaveTagClase(clean);
+        if (!vistos.has(k)) {
+          vistos.add(k);
+          res.push({ texto: clean, origen });
+        }
+      };
+
+      if (s) {
+        if (Array.isArray(s.tags)) {
+          s.tags.forEach(t => pushDua(t, 'semana'));
+        }
+        if (s.dua_adecuaciones) {
+          extraerDuaComoTags(s.dua_adecuaciones).forEach(t => pushDua(t, 'semana'));
+        }
+      }
+      if (Array.isArray(u.tags)) {
+        u.tags.forEach(t => pushDua(t, 'unidad'));
+      }
+      return res;
+    }
+
+    function agregarRecursoClase(uIdx, sIdx, cIdx, rPoolIdx) {
+      if (!planActivo || !planActivo.unidades[uIdx]) return;
+      const s = planActivo.unidades[uIdx].desglose_semanal[sIdx];
+      if (!s || !s.clases || !s.clases[cIdx]) return;
+      const clase = s.clases[cIdx];
+      if (!Array.isArray(clase.recursos_tags)) clase.recursos_tags = [];
+      const pool = obtenerPoolRecursosClase(uIdx, sIdx);
+      const item = pool[rPoolIdx];
+      if (!item) return;
+      if (!clase.recursos_tags.some(r => normalizarClaveTagClase(r) === normalizarClaveTagClase(item.texto))) {
+        clase.recursos_tags.push(item.texto);
+      }
+      renderizarUnidadesAcordeon();
+      guardarBorradorActual(false);
+    }
+
+    function quitarRecursoClase(uIdx, sIdx, cIdx, rIdx) {
+      if (!planActivo || !planActivo.unidades[uIdx]) return;
+      const s = planActivo.unidades[uIdx].desglose_semanal[sIdx];
+      if (!s || !s.clases || !s.clases[cIdx] || !Array.isArray(s.clases[cIdx].recursos_tags)) return;
+      s.clases[cIdx].recursos_tags.splice(rIdx, 1);
+      renderizarUnidadesAcordeon();
+      guardarBorradorActual(false);
+    }
+
+    function agregarTodosRecursosClase(uIdx, sIdx, cIdx) {
+      if (!planActivo || !planActivo.unidades[uIdx]) return;
+      const s = planActivo.unidades[uIdx].desglose_semanal[sIdx];
+      if (!s || !s.clases || !s.clases[cIdx]) return;
+      const clase = s.clases[cIdx];
+      if (!Array.isArray(clase.recursos_tags)) clase.recursos_tags = [];
+      obtenerPoolRecursosClase(uIdx, sIdx).forEach(item => {
+        if (!clase.recursos_tags.some(r => normalizarClaveTagClase(r) === normalizarClaveTagClase(item.texto))) {
+          clase.recursos_tags.push(item.texto);
+        }
+      });
+      renderizarUnidadesAcordeon();
+      guardarBorradorActual(false);
+    }
+
+    function agregarDuaClase(uIdx, sIdx, cIdx, dPoolIdx) {
+      if (!planActivo || !planActivo.unidades[uIdx]) return;
+      const s = planActivo.unidades[uIdx].desglose_semanal[sIdx];
+      if (!s || !s.clases || !s.clases[cIdx]) return;
+      const clase = s.clases[cIdx];
+      if (!Array.isArray(clase.dua_tags)) clase.dua_tags = [];
+      const pool = obtenerPoolDuaClase(uIdx, sIdx);
+      const item = pool[dPoolIdx];
+      if (!item) return;
+      if (!clase.dua_tags.some(d => normalizarClaveTagClase(d) === normalizarClaveTagClase(item.texto))) {
+        clase.dua_tags.push(item.texto);
+      }
+      renderizarUnidadesAcordeon();
+      guardarBorradorActual(false);
+    }
+
+    function quitarDuaClase(uIdx, sIdx, cIdx, dIdx) {
+      if (!planActivo || !planActivo.unidades[uIdx]) return;
+      const s = planActivo.unidades[uIdx].desglose_semanal[sIdx];
+      if (!s || !s.clases || !s.clases[cIdx] || !Array.isArray(s.clases[cIdx].dua_tags)) return;
+      s.clases[cIdx].dua_tags.splice(dIdx, 1);
+      renderizarUnidadesAcordeon();
+      guardarBorradorActual(false);
+    }
+
+    function agregarTodosDuaClase(uIdx, sIdx, cIdx) {
+      if (!planActivo || !planActivo.unidades[uIdx]) return;
+      const s = planActivo.unidades[uIdx].desglose_semanal[sIdx];
+      if (!s || !s.clases || !s.clases[cIdx]) return;
+      const clase = s.clases[cIdx];
+      if (!Array.isArray(clase.dua_tags)) clase.dua_tags = [];
+      obtenerPoolDuaClase(uIdx, sIdx).forEach(item => {
+        if (!clase.dua_tags.some(d => normalizarClaveTagClase(d) === normalizarClaveTagClase(item.texto))) {
+          clase.dua_tags.push(item.texto);
         }
       });
       renderizarUnidadesAcordeon();
@@ -11031,6 +11365,14 @@
       const poolIndicadores = obtenerPoolIndicadoresParaSesionSemanal(cursoObj, sesionObj);
       const indDisponibles = poolIndicadores.filter(it => !indSeleccionados.includes(it.texto));
 
+      const recSeleccionados = Array.isArray(sesionObj.recursos_tags) ? sesionObj.recursos_tags : [];
+      const poolRecursos = Array.isArray(cursoObj.poolRecursos) ? cursoObj.poolRecursos : [];
+      const recDisponibles = poolRecursos.filter(r => !recSeleccionados.some(rs => normalizarClaveTagClase(rs) === normalizarClaveTagClase(r.texto)));
+
+      const duaSeleccionados = Array.isArray(sesionObj.dua_tags) ? sesionObj.dua_tags : [];
+      const poolDua = Array.isArray(cursoObj.poolDua) ? cursoObj.poolDua : [];
+      const duaDisponibles = poolDua.filter(d => !duaSeleccionados.some(ds => normalizarClaveTagClase(ds) === normalizarClaveTagClase(d.texto)));
+
       return `
         <div class="bg-white rounded border p-3 shadow-sm h-100 ${esClaseEvaluacion ? 'border-danger' : ''}" style="${esClaseEvaluacion ? 'border-left: 6px solid #dc3545 !important; box-shadow: 0 0 0 1px rgba(220, 53, 69, 0.25) !important;' : ''}">
           <!-- Cabecera de la sesión -->
@@ -11319,17 +11661,116 @@
                       oninput="actualizarCampoTextoSesionPlanificador('${escapeHtml(cKey)}', ${cIdx}, 'actividades', this.value)">${escapeHtml(sesionObj.actividades || '')}</textarea>
           </div>
           <div class="row g-2">
+            <!-- Columna Recursos heredados + texto -->
             <div class="col-sm-6">
-              <label class="form-label text-muted fw-semibold mb-0" style="font-size: 0.72rem;">Recursos</label>
-              <input type="text" class="form-control form-control-sm" placeholder="Ej: Cuaderno, guía, proyector..."
-                     value="${escapeHtml(sesionObj.recursos || '')}"
-                     oninput="actualizarCampoTextoSesionPlanificador('${escapeHtml(cKey)}', ${cIdx}, 'recursos', this.value)">
+              <div class="p-2 rounded bg-light-subtle border h-100 d-flex flex-column justify-content-between">
+                <div>
+                  <div class="d-flex justify-content-between align-items-center mb-1">
+                    <label class="form-label fw-bold text-dark mb-0" style="font-size: 0.72rem;">
+                      <i class="bi bi-box-seam text-warning-emphasis me-1"></i>Recursos
+                    </label>
+                    ${recDisponibles.length > 1 ? `
+                      <button type="button" class="btn btn-link p-0 text-decoration-none fw-semibold" style="font-size: 0.66rem;" onclick="agregarTodosRecursosSesionPlanificador('${escapeHtml(cKey)}', ${cIdx})">
+                        + Todos
+                      </button>
+                    ` : ''}
+                  </div>
+
+                  ${recSeleccionados.length > 0 ? `
+                    <div class="d-flex flex-wrap gap-1 mb-1">
+                      ${recSeleccionados.map((rTag, rTagIdx) => `
+                        <span class="badge bg-warning-subtle text-dark border border-warning-subtle d-inline-flex align-items-center gap-1 py-1 px-2 text-wrap text-start" style="font-size: 0.69rem;">
+                          <i class="bi bi-box-seam text-warning-emphasis"></i>
+                          <span>${escapeHtml(rTag)}</span>
+                          <i class="bi bi-x-circle-fill text-danger cursor-pointer ms-1" onclick="quitarRecursoSesionPlanificador('${escapeHtml(cKey)}', ${cIdx}, ${rTagIdx})"></i>
+                        </span>
+                      `).join('')}
+                    </div>
+                  ` : ''}
+
+                  ${recDisponibles.length > 0 ? `
+                    <div class="d-flex flex-wrap gap-1 mt-1 mb-1">
+                      ${poolRecursos.map((rItem, rPoolIdx) => {
+                        if (recSeleccionados.some(rs => normalizarClaveTagClase(rs) === normalizarClaveTagClase(rItem.texto))) return '';
+                        return `
+                          <button type="button"
+                                  class="btn btn-xs btn-outline-secondary bg-white text-dark py-0 px-2 d-inline-flex align-items-center gap-1"
+                                  style="font-size: 0.68rem; border-style: dashed;"
+                                  onclick="agregarRecursoSesionPlanificador('${escapeHtml(cKey)}', ${cIdx}, ${rPoolIdx})"
+                                  title="${escapeHtml((rItem.origen === 'semana' ? 'Heredado de la Semana: ' : 'Heredado de la Unidad: ') + rItem.texto)}">
+                            <i class="bi bi-plus-lg text-warning-emphasis"></i>
+                            <span>${escapeHtml(rItem.texto)}</span>
+                            <span class="badge ${rItem.origen === 'semana' ? 'bg-primary-subtle text-primary' : 'bg-secondary-subtle text-secondary'} px-1 py-0" style="font-size: 0.56rem;">${rItem.origen === 'semana' ? 'Sem' : 'Unid'}</span>
+                          </button>
+                        `;
+                      }).join('')}
+                    </div>
+                  ` : (recSeleccionados.length === 0 ? `
+                    <div class="text-muted fst-italic mb-1" style="font-size: 0.68rem;">Sin recursos definidos en la semana o unidad.</div>
+                  ` : '')}
+                </div>
+                <input type="text" class="form-control form-control-sm mt-1" placeholder="Otros materiales (opcional)..."
+                       value="${escapeHtml(sesionObj.recursos || '')}"
+                       oninput="actualizarCampoTextoSesionPlanificador('${escapeHtml(cKey)}', ${cIdx}, 'recursos', this.value)">
+              </div>
             </div>
+
+            <!-- Columna DUA & Adecuaciones heredados + catálogo + texto -->
             <div class="col-sm-6">
-              <label class="form-label text-muted fw-semibold mb-0" style="font-size: 0.72rem;">DUA & Adecuaciones</label>
-              <input type="text" class="form-control form-control-sm" placeholder="Ej: Trabajo en pares, apoyo visual..."
-                     value="${escapeHtml(sesionObj.dua || '')}"
-                     oninput="actualizarCampoTextoSesionPlanificador('${escapeHtml(cKey)}', ${cIdx}, 'dua', this.value)">
+              <div class="p-2 rounded bg-light-subtle border h-100 d-flex flex-column justify-content-between">
+                <div>
+                  <div class="d-flex justify-content-between align-items-center mb-1 flex-wrap gap-1">
+                    <label class="form-label fw-bold text-dark mb-0" style="font-size: 0.72rem;">
+                      <i class="bi bi-universal-access-circle text-primary me-1"></i>DUA & Adecuaciones
+                    </label>
+                    <div class="d-flex align-items-center gap-2">
+                      ${duaDisponibles.length > 1 ? `
+                        <button type="button" class="btn btn-link p-0 text-decoration-none fw-semibold" style="font-size: 0.66rem;" onclick="agregarTodosDuaSesionPlanificador('${escapeHtml(cKey)}', ${cIdx})">
+                          + Todos
+                        </button>
+                      ` : ''}
+                      <button type="button" class="tag-picker-btn" onclick="abrirModalTags('sesion_semanal', '${escapeHtml(cKey)}', ${cIdx})" title="Abrir catálogo DUA y metodologías">
+                        <i class="bi bi-plus"></i> Catálogo
+                      </button>
+                    </div>
+                  </div>
+
+                  ${duaSeleccionados.length > 0 ? `
+                    <div class="d-flex flex-wrap gap-1 mb-1">
+                      ${duaSeleccionados.map((dTag, dTagIdx) => `
+                        <span class="tag-chip ${obtenerClaseTag(dTag)} py-0 px-2" style="font-size: 0.69rem;">
+                          <span>${escapeHtml(dTag)}</span>
+                          <i class="bi bi-x tag-remove" onclick="quitarDuaSesionPlanificador('${escapeHtml(cKey)}', ${cIdx}, ${dTagIdx})"></i>
+                        </span>
+                      `).join('')}
+                    </div>
+                  ` : ''}
+
+                  ${duaDisponibles.length > 0 ? `
+                    <div class="d-flex flex-wrap gap-1 mt-1 mb-1">
+                      ${poolDua.map((dItem, dPoolIdx) => {
+                        if (duaSeleccionados.some(ds => normalizarClaveTagClase(ds) === normalizarClaveTagClase(dItem.texto))) return '';
+                        return `
+                          <button type="button"
+                                  class="btn btn-xs btn-outline-primary bg-white py-0 px-2 d-inline-flex align-items-center gap-1"
+                                  style="font-size: 0.68rem; border-style: dashed;"
+                                  onclick="agregarDuaSesionPlanificador('${escapeHtml(cKey)}', ${cIdx}, ${dPoolIdx})"
+                                  title="${escapeHtml((dItem.origen === 'semana' ? 'Heredado de la Semana: ' : 'Heredado de la Unidad: ') + dItem.texto)}">
+                            <i class="bi bi-plus-lg"></i>
+                            <span>${escapeHtml(dItem.texto)}</span>
+                            <span class="badge ${dItem.origen === 'semana' ? 'bg-primary-subtle text-primary' : 'bg-secondary-subtle text-secondary'} px-1 py-0" style="font-size: 0.56rem;">${dItem.origen === 'semana' ? 'Sem' : 'Unid'}</span>
+                          </button>
+                        `;
+                      }).join('')}
+                    </div>
+                  ` : (duaSeleccionados.length === 0 ? `
+                    <div class="text-muted fst-italic mb-1" style="font-size: 0.68rem;">Sin tags DUA heredados de semana/unidad.</div>
+                  ` : '')}
+                </div>
+                <input type="text" class="form-control form-control-sm mt-1" placeholder="Otras adecuaciones (opcional)..."
+                       value="${escapeHtml(sesionObj.dua || '')}"
+                       oninput="actualizarCampoTextoSesionPlanificador('${escapeHtml(cKey)}', ${cIdx}, 'dua', this.value)">
+              </div>
             </div>
           </div>
         </div>
@@ -11460,6 +11901,78 @@
       programarAutoGuardadoCursoSemanal(cursoKey);
     }
 
+    function agregarRecursoSesionPlanificador(cursoKey, claseIdx, rPoolIdx) {
+      const c = encontrarCursoPlanificador(cursoKey);
+      if (!c || !c.sesiones[claseIdx]) return;
+      const ses = c.sesiones[claseIdx];
+      const item = (c.poolRecursos || [])[rPoolIdx];
+      if (!item) return;
+      if (!Array.isArray(ses.recursos_tags)) ses.recursos_tags = [];
+      if (!ses.recursos_tags.some(r => normalizarClaveTagClase(r) === normalizarClaveTagClase(item.texto))) {
+        ses.recursos_tags.push(item.texto);
+      }
+      renderizarModalPlanificadorSemanal();
+      programarAutoGuardadoCursoSemanal(cursoKey);
+    }
+
+    function quitarRecursoSesionPlanificador(cursoKey, claseIdx, rTagIdx) {
+      const c = encontrarCursoPlanificador(cursoKey);
+      if (!c || !c.sesiones[claseIdx] || !Array.isArray(c.sesiones[claseIdx].recursos_tags)) return;
+      c.sesiones[claseIdx].recursos_tags.splice(rTagIdx, 1);
+      renderizarModalPlanificadorSemanal();
+      programarAutoGuardadoCursoSemanal(cursoKey);
+    }
+
+    function agregarTodosRecursosSesionPlanificador(cursoKey, claseIdx) {
+      const c = encontrarCursoPlanificador(cursoKey);
+      if (!c || !c.sesiones[claseIdx]) return;
+      const ses = c.sesiones[claseIdx];
+      if (!Array.isArray(ses.recursos_tags)) ses.recursos_tags = [];
+      (c.poolRecursos || []).forEach(item => {
+        if (!ses.recursos_tags.some(r => normalizarClaveTagClase(r) === normalizarClaveTagClase(item.texto))) {
+          ses.recursos_tags.push(item.texto);
+        }
+      });
+      renderizarModalPlanificadorSemanal();
+      programarAutoGuardadoCursoSemanal(cursoKey);
+    }
+
+    function agregarDuaSesionPlanificador(cursoKey, claseIdx, dPoolIdx) {
+      const c = encontrarCursoPlanificador(cursoKey);
+      if (!c || !c.sesiones[claseIdx]) return;
+      const ses = c.sesiones[claseIdx];
+      const item = (c.poolDua || [])[dPoolIdx];
+      if (!item) return;
+      if (!Array.isArray(ses.dua_tags)) ses.dua_tags = [];
+      if (!ses.dua_tags.some(d => normalizarClaveTagClase(d) === normalizarClaveTagClase(item.texto))) {
+        ses.dua_tags.push(item.texto);
+      }
+      renderizarModalPlanificadorSemanal();
+      programarAutoGuardadoCursoSemanal(cursoKey);
+    }
+
+    function quitarDuaSesionPlanificador(cursoKey, claseIdx, dTagIdx) {
+      const c = encontrarCursoPlanificador(cursoKey);
+      if (!c || !c.sesiones[claseIdx] || !Array.isArray(c.sesiones[claseIdx].dua_tags)) return;
+      c.sesiones[claseIdx].dua_tags.splice(dTagIdx, 1);
+      renderizarModalPlanificadorSemanal();
+      programarAutoGuardadoCursoSemanal(cursoKey);
+    }
+
+    function agregarTodosDuaSesionPlanificador(cursoKey, claseIdx) {
+      const c = encontrarCursoPlanificador(cursoKey);
+      if (!c || !c.sesiones[claseIdx]) return;
+      const ses = c.sesiones[claseIdx];
+      if (!Array.isArray(ses.dua_tags)) ses.dua_tags = [];
+      (c.poolDua || []).forEach(item => {
+        if (!ses.dua_tags.some(d => normalizarClaveTagClase(d) === normalizarClaveTagClase(item.texto))) {
+          ses.dua_tags.push(item.texto);
+        }
+      });
+      renderizarModalPlanificadorSemanal();
+      programarAutoGuardadoCursoSemanal(cursoKey);
+    }
+
     
     function obtenerClasesVinculadasDisponibles(cursoObj, sesionObj) {
       const res = [];
@@ -11484,6 +11997,8 @@
               const tieneContenido = (s.actividades && s.actividades.trim()) ||
                                      (Array.isArray(s.oas_tags) && s.oas_tags.length > 0) ||
                                      (Array.isArray(s.indicadores_tags) && s.indicadores_tags.length > 0) ||
+                                     (Array.isArray(s.recursos_tags) && s.recursos_tags.length > 0) ||
+                                     (Array.isArray(s.dua_tags) && s.dua_tags.length > 0) ||
                                      (s.recursos && s.recursos.trim()) ||
                                      (s.dua && s.dua.trim());
               if (tieneContenido) {
@@ -11501,6 +12016,8 @@
                     oas_tags: Array.isArray(s.oas_tags) ? [...s.oas_tags] : [],
                     habilidades_tags: Array.isArray(s.habilidades_tags) ? JSON.parse(JSON.stringify(s.habilidades_tags)) : [],
                     indicadores_tags: Array.isArray(s.indicadores_tags) ? [...s.indicadores_tags] : [],
+                    recursos_tags: Array.isArray(s.recursos_tags) ? [...s.recursos_tags] : [],
+                    dua_tags: Array.isArray(s.dua_tags) ? [...s.dua_tags] : [],
                     recursos: s.recursos || '',
                     dua: s.dua || ''
                   });
@@ -11531,6 +12048,8 @@
             oas_tags: Array.isArray(cv.oas_tags) ? [...cv.oas_tags] : [],
             habilidades_tags: Array.isArray(cv.habilidades_tags) ? JSON.parse(JSON.stringify(cv.habilidades_tags)) : [],
             indicadores_tags: Array.isArray(cv.indicadores_tags) ? [...cv.indicadores_tags] : [],
+            recursos_tags: Array.isArray(cv.recursos_tags) ? [...cv.recursos_tags] : [],
+            dua_tags: Array.isArray(cv.dua_tags) ? [...cv.dua_tags] : [],
             recursos: cv.recursos || '',
             dua: cv.dua || ''
           });
@@ -11644,6 +12163,12 @@
       if (Array.isArray(origen.indicadores_tags)) {
         ses.indicadores_tags = [...origen.indicadores_tags];
       }
+      if (Array.isArray(origen.recursos_tags)) {
+        ses.recursos_tags = [...origen.recursos_tags];
+      }
+      if (Array.isArray(origen.dua_tags)) {
+        ses.dua_tags = [...origen.dua_tags];
+      }
       if (typeof origen.actividades === 'string') {
         ses.actividades = origen.actividades;
       }
@@ -11698,6 +12223,8 @@
           }
           if (Array.isArray(match.habilidades_tags)) ses.habilidades_tags = JSON.parse(JSON.stringify(match.habilidades_tags));
           if (Array.isArray(match.indicadores_tags)) ses.indicadores_tags = [...match.indicadores_tags];
+          if (Array.isArray(match.recursos_tags)) ses.recursos_tags = [...match.recursos_tags];
+          if (Array.isArray(match.dua_tags)) ses.dua_tags = [...match.dua_tags];
           if (typeof match.actividades === 'string') ses.actividades = match.actividades;
           if (typeof match.recursos === 'string') ses.recursos = match.recursos;
           if (typeof match.dua === 'string') ses.dua = match.dua;
@@ -11735,6 +12262,12 @@
       }
       if (Array.isArray(ant.indicadores_tags) && ant.indicadores_tags.length > 0) {
         ses.indicadores_tags = [...ant.indicadores_tags];
+      }
+      if (Array.isArray(ant.recursos_tags) && ant.recursos_tags.length > 0) {
+        ses.recursos_tags = [...ant.recursos_tags];
+      }
+      if (Array.isArray(ant.dua_tags) && ant.dua_tags.length > 0) {
+        ses.dua_tags = [...ant.dua_tags];
       }
       if (ant.recursos && !ses.recursos) {
         ses.recursos = ant.recursos;
