@@ -3029,23 +3029,6 @@ async function obtenerClasesPlanificadasDocente(usuario = {}, fechaStr, anio = 2
         diaSemana, diaSemana, diaSemana, diaSemana, diaSemana
     ]);
 
-    // Si el usuario es admin o dev y no tiene bloques asignados a su nombre exacto en ese día,
-    // buscamos los primeros bloques del día para visualización pedagógica
-    if (bloquesDocente.length === 0 && (usuario.rol === 'Administrador' || usuario.esAdminBase)) {
-        bloquesDocente = await queryAll(`
-            SELECT curso, asignatura, bloque, dia, profesor
-            FROM horarios
-            WHERE (anno = ? OR (anno IS NULL AND ? = 2026))
-              AND (
-                LOWER(dia) = LOWER(?)
-                OR (LOWER(?) = 'miercoles' AND LOWER(dia) = 'miércoles')
-                OR (LOWER(?) = 'miércoles' AND LOWER(dia) = 'miercoles')
-              )
-            ORDER BY bloque ASC
-            LIMIT 6
-        `, [anioNum, anioNum, diaSemana, diaSemana, diaSemana]);
-    }
-
     // Agrupar bloques contiguos de la misma asignatura y curso (ej: bloques 1 y 2 -> 90 min)
     const clasesAgrupadas = [];
     const porCursoAsig = {};
@@ -3582,17 +3565,6 @@ async function obtenerPlanificadorSemanalDocente(usuario = {}, fechaStr = '', an
         userNombre || userEmail, userNombre || userEmail,
         userEmail || userNombre, userEmail || userNombre
     ]);
-
-    if (bloquesDocente.length === 0 && (usuario.rol === 'Administrador' || usuario.rol === 'ADMIN' || usuario.esAdminBase)) {
-        bloquesDocente = await queryAll(`
-            SELECT curso, asignatura, bloque, dia, profesor
-            FROM horarios
-            WHERE (anno = ? OR (anno IS NULL AND ? = 2026))
-              AND curso IS NOT NULL AND TRIM(curso) != ''
-            ORDER BY curso ASC, bloque ASC
-            LIMIT 20
-        `, [anioNum, anioNum]);
-    }
 
     const normalizarDiaNombre = (dStr) => {
         const s = (dStr || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');

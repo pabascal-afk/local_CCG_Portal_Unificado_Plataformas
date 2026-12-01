@@ -655,6 +655,10 @@
         <i class="bi bi-compass-fill me-1"></i> Guíame en esta planificación
       </button>
 
+      <button id="btnGeneradorPromptHeader" type="button" class="btn btn-sm text-white fw-semibold shadow-sm" style="background: linear-gradient(135deg, #4f46e5, #7c3aed);" onclick="abrirModalPromptIA('PLAN_ANUAL_XLS')" title="Generador de Prompts IA para planificaciones, clases DUA e informes UTP">
+        <i class="bi bi-stars me-1"></i> Prompts IA
+      </button>
+
       <button id="btnPlanificarSemanaHeader" class="btn btn-sm btn-success fw-semibold shadow-sm" onclick="abrirModalPlanificarSemana()">
         <i class="bi bi-calendar2-week me-1"></i> Planificar mis clases para esta semana
       </button>
@@ -844,6 +848,9 @@
             <span class="small text-muted"><span class="badge bg-success me-1">🟢 &ge;80%</span> Al día</span>
             <span class="small text-muted"><span class="badge bg-warning text-dark me-1">🟡 50-79%</span> Parcial</span>
             <span class="small text-muted"><span class="badge bg-danger me-1">🔴 &lt;50%</span> Crítico</span>
+            <button type="button" class="btn btn-sm text-white fw-semibold shadow-sm" style="background: linear-gradient(135deg, #4f46e5, #7c3aed);" onclick="abrirModalPromptIACobertura()" title="Generar Prompt IA para Informe de Cobertura UTP">
+              <i class="bi bi-stars me-1"></i> Prompt Informe UTP
+            </button>
           </div>
         </div>
         <div class="table-responsive">
@@ -1090,6 +1097,9 @@
           <div class="d-flex align-items-center gap-2" id="editorTopToolbar">
             <button id="btnGuiaEnEditor" type="button" class="btn btn-sm btn-warning text-dark fw-bold" onclick="iniciarGuiaPlanificacion('editor')" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Activar asistente paso a paso para completar esta planificación">
               <i class="bi bi-compass-fill me-1"></i><span class="d-none d-md-inline">Guíame en esta planificación</span>
+            </button>
+            <button id="btnPromptIAEditor" type="button" class="btn btn-sm text-white fw-semibold" style="background: linear-gradient(135deg, #4f46e5, #7c3aed);" onclick="abrirModalPromptIAEditor()" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Generar Prompt IA con los datos y OAs de esta planificación">
+              <i class="bi bi-stars me-1"></i><span class="d-none d-lg-inline">Prompts IA</span>
             </button>
             <button class="btn btn-sm btn-outline-info" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Gestionar Paralelos y Clonación" onclick="abrirModalClonarVincularActual()">
               <i class="bi bi-copy"></i>
@@ -2349,6 +2359,9 @@
             </small>
           </div>
           <div class="d-flex align-items-center gap-2">
+            <button type="button" class="btn btn-sm btn-light text-primary fw-bold shadow-sm py-1 px-2" style="font-size: 0.74rem;" onclick="abrirModalPromptIA('CLASE_SEMANAL')" title="Abrir Generador de Prompts IA para diseñar clases">
+              <i class="bi bi-stars me-1"></i>Prompts IA
+            </button>
             <span id="badgeEstadoGuardadoSemanal" class="badge bg-white text-primary fw-semibold px-2 py-1" style="font-size: 0.74rem;">
               <i class="bi bi-cloud-check-fill me-1 text-success"></i>Sincronizado
             </span>
@@ -2418,6 +2431,245 @@
   </div>
 
   
+  <!-- MODAL: GENERADOR DE PROMPTS IA (Estilo ENSAYOS SIMCE / PRUEBAS CCG) -->
+  <div class="modal fade" id="modalGeneradorPromptIA" tabindex="-1" aria-hidden="true" style="z-index: 1080;">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+      <div class="modal-content border-0 shadow-lg overflow-hidden">
+        <!-- Header con gradiente índigo-púrpura -->
+        <div class="modal-header text-white py-3 px-4 border-0" style="background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);">
+          <div class="d-flex align-items-center gap-3">
+            <div class="p-2 rounded-3 d-flex align-items-center justify-content-center" style="background: rgba(255,255,255,0.18);">
+              <i class="bi bi-stars fs-4 text-white"></i>
+            </div>
+            <div>
+              <h5 class="modal-title fw-bold mb-0 d-flex align-items-center gap-2">
+                <span>Generador de Prompts IA</span>
+                <span class="badge bg-white text-primary fw-bold" style="font-size: 0.68rem;">Planificación Curricular</span>
+              </h5>
+              <small class="opacity-75" style="font-size: 0.78rem;">
+                Asistente inteligente para diseñar Unidades Excel, Clases DUA, Adecuaciones PIE e Informes UTP
+              </small>
+            </div>
+          </div>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+
+        <!-- Pestañas de Modo -->
+        <div class="bg-light border-bottom px-3 pt-2 d-flex gap-2 overflow-x-auto" id="promptIATabs">
+          <button type="button" class="btn btn-sm fw-bold rounded-top px-3 py-2 border-bottom-0 prompt-ia-tab active" data-mode="PLAN_ANUAL_XLS" onclick="cambiarTabPromptIA('PLAN_ANUAL_XLS')">
+            <i class="bi bi-file-earmark-spreadsheet text-success me-1"></i>Planificación Anual / Unidades (Excel)
+          </button>
+          <button type="button" class="btn btn-sm fw-bold rounded-top px-3 py-2 border-bottom-0 prompt-ia-tab" data-mode="CLASE_SEMANAL" onclick="cambiarTabPromptIA('CLASE_SEMANAL')">
+            <i class="bi bi-lightbulb text-primary me-1"></i>Diseño de Clase / Sesión DUA
+          </button>
+          <button type="button" class="btn btn-sm fw-bold rounded-top px-3 py-2 border-bottom-0 prompt-ia-tab" data-mode="ADECUACION_DUA" onclick="cambiarTabPromptIA('ADECUACION_DUA')">
+            <i class="bi bi-universal-access text-warning me-1"></i>Adecuación Curricular / PIE
+          </button>
+          <button type="button" class="btn btn-sm fw-bold rounded-top px-3 py-2 border-bottom-0 prompt-ia-tab" data-mode="INFORME_UTP" onclick="cambiarTabPromptIA('INFORME_UTP')">
+            <i class="bi bi-file-earmark-text text-purple me-1" style="color: #7c3aed;"></i>Informe de Cobertura / UTP
+          </button>
+        </div>
+
+        <!-- Cuerpo 2 columnas -->
+        <div class="modal-body p-4">
+          <div class="row g-4">
+            <!-- Panel Izquierdo: Parámetros -->
+            <div class="col-lg-5">
+              <div class="bg-light border rounded-3 p-3 h-100 d-flex flex-column justify-content-between gap-3">
+                <div class="space-y-3">
+                  <div class="d-flex align-items-center gap-2 pb-2 mb-3 border-bottom fw-bold text-dark small">
+                    <i class="bi bi-sliders text-primary"></i>
+                    <span>Personalizar Parámetros del Prompt</span>
+                  </div>
+
+                  <!-- Campos compartidos / dinámicos -->
+                  <div class="row g-2 mb-2" id="promptIA_rowNivelAsig">
+                    <div class="col-6">
+                      <label class="form-label fw-bold text-secondary mb-1" style="font-size: 0.74rem;">Nivel Educativo</label>
+                      <select id="promptIA_nivel" class="form-select form-select-sm" onchange="actualizarPromptIADinamico()">
+                        <option value="1° Básico">1° Básico</option>
+                        <option value="2° Básico">2° Básico</option>
+                        <option value="3° Básico">3° Básico</option>
+                        <option value="4° Básico">4° Básico</option>
+                        <option value="5° Básico" selected>5° Básico</option>
+                        <option value="6° Básico">6° Básico</option>
+                        <option value="7° Básico">7° Básico</option>
+                        <option value="8° Básico">8° Básico</option>
+                        <option value="1° Medio">1° Medio</option>
+                        <option value="2° Medio">2° Medio</option>
+                        <option value="3° Medio">3° Medio</option>
+                        <option value="4° Medio">4° Medio</option>
+                      </select>
+                    </div>
+                    <div class="col-6">
+                      <label class="form-label fw-bold text-secondary mb-1" style="font-size: 0.74rem;">Asignatura</label>
+                      <input type="text" id="promptIA_asignatura" class="form-control form-control-sm" value="Matemática" placeholder="Ej: Matemática, Lenguaje..." oninput="actualizarPromptIADinamico()">
+                    </div>
+                  </div>
+
+                  <!-- Grupo: PLAN_ANUAL_XLS -->
+                  <div id="promptIA_panel_PLAN_ANUAL_XLS" class="prompt-ia-panel">
+                    <div class="row g-2 mb-2">
+                      <div class="col-6">
+                        <label class="form-label fw-bold text-secondary mb-1" style="font-size: 0.74rem;">N° de Unidades</label>
+                        <input type="number" id="promptIA_unidades" class="form-control form-control-sm" value="4" min="1" max="8" oninput="actualizarPromptIADinamico()">
+                      </div>
+                      <div class="col-6">
+                        <label class="form-label fw-bold text-secondary mb-1" style="font-size: 0.74rem;">Horas Semanales</label>
+                        <input type="number" id="promptIA_horas" class="form-control form-control-sm" value="6" min="1" max="15" oninput="actualizarPromptIADinamico()">
+                      </div>
+                    </div>
+                    <div class="mb-2">
+                      <label class="form-label fw-bold text-secondary mb-1" style="font-size: 0.74rem;">Curso / Contexto</label>
+                      <input type="text" id="promptIA_cursoAnual" class="form-control form-control-sm" value="5° Básico A" placeholder="Ej: 5° Básico A" oninput="actualizarPromptIADinamico()">
+                    </div>
+                  </div>
+
+                  <!-- Grupo: CLASE_SEMANAL -->
+                  <div id="promptIA_panel_CLASE_SEMANAL" class="prompt-ia-panel d-none">
+                    <div class="row g-2 mb-2">
+                      <div class="col-7">
+                        <label class="form-label fw-bold text-secondary mb-1" style="font-size: 0.74rem;">Curso</label>
+                        <input type="text" id="promptIA_cursoClase" class="form-control form-control-sm" value="5° Básico A" oninput="actualizarPromptIADinamico()">
+                      </div>
+                      <div class="col-5">
+                        <label class="form-label fw-bold text-secondary mb-1" style="font-size: 0.74rem;">Duración (min)</label>
+                        <select id="promptIA_duracion" class="form-select form-select-sm" onchange="actualizarPromptIADinamico()">
+                          <option value="45">45 minutos (1 bloque)</option>
+                          <option value="90" selected>90 minutos (2 bloques)</option>
+                          <option value="135">135 minutos (3 bloques)</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="mb-2">
+                      <label class="form-label fw-bold text-secondary mb-1" style="font-size: 0.74rem;">Unidad / Tema de la Semana</label>
+                      <input type="text" id="promptIA_temaClase" class="form-control form-control-sm" placeholder="Ej: Unidad 1 - Fracciones equivalentes" oninput="actualizarPromptIADinamico()">
+                    </div>
+                    <div class="mb-2">
+                      <label class="form-label fw-bold text-secondary mb-1" style="font-size: 0.74rem;">Metodología / Estrategia DUA</label>
+                      <select id="promptIA_metodologia" class="form-select form-select-sm" onchange="actualizarPromptIADinamico()">
+                        <option value="DUA (Representación, Acción y Compromiso) + Ticket de Salida">DUA Integral + Ticket de Salida</option>
+                        <option value="Aprendizaje Basado en Proyectos (ABP)">Aprendizaje Basado en Proyectos (ABP)</option>
+                        <option value="Estaciones de Aprendizaje / Trabajo Colaborativo">Estaciones / Trabajo Colaborativo</option>
+                        <option value="Clase Invertida + Gamificación">Clase Invertida + Gamificación</option>
+                        <option value="Modelamiento I-We-You (Yo hago, Hacemos, Haces)">Modelamiento Gradual (I-We-You)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <!-- Grupo: ADECUACION_DUA -->
+                  <div id="promptIA_panel_ADECUACION_DUA" class="prompt-ia-panel d-none">
+                    <div class="mb-2">
+                      <label class="form-label fw-bold text-secondary mb-1" style="font-size: 0.74rem;">Curso</label>
+                      <input type="text" id="promptIA_cursoDua" class="form-control form-control-sm" value="5° Básico A" oninput="actualizarPromptIADinamico()">
+                    </div>
+                    <div class="mb-2">
+                      <label class="form-label fw-bold text-secondary mb-1" style="font-size: 0.74rem;">Perfil / Necesidad de Apoyo</label>
+                      <select id="promptIA_perfilDua" class="form-select form-select-sm" onchange="actualizarPromptIADinamico()">
+                        <option value="NEE Transitoria (DEA / TDAH / TEL) - Adecuación de Acceso y Metodología">NEE Transitoria (DEA / TDAH / TEL)</option>
+                        <option value="NEE Permanente / PACI (Decreto 83) - Adecuación de Objetivos">NEE Permanente / PACI (Decreto 83)</option>
+                        <option value="Nivelación / Rezago de Aprendizajes Previos">Nivelación / Rezago de Aprendizajes</option>
+                        <option value="Alta Exigencia / Enriquecimiento Curricular">Alta Exigencia / Enriquecimiento</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <!-- Grupo: INFORME_UTP -->
+                  <div id="promptIA_panel_INFORME_UTP" class="prompt-ia-panel d-none">
+                    <div class="row g-2 mb-2">
+                      <div class="col-7">
+                        <label class="form-label fw-bold text-secondary mb-1" style="font-size: 0.74rem;">Curso / Alcance</label>
+                        <input type="text" id="promptIA_cursoUtp" class="form-control form-control-sm" value="Todo el Establecimiento" oninput="actualizarPromptIADinamico()">
+                      </div>
+                      <div class="col-5">
+                        <label class="form-label fw-bold text-secondary mb-1" style="font-size: 0.74rem;">Cobertura OAs (%)</label>
+                        <input type="number" id="promptIA_coberturaPct" class="form-control form-control-sm" value="75" min="0" max="100" oninput="actualizarPromptIADinamico()">
+                      </div>
+                    </div>
+                    <div class="mb-2">
+                      <label class="form-label fw-bold text-secondary mb-1" style="font-size: 0.74rem;">Enfoque del Informe</label>
+                      <select id="promptIA_enfoqueUtp" class="form-select form-select-sm" onchange="actualizarPromptIADinamico()">
+                        <option value="Retroalimentación constructiva al docente para Visado UTP">Retroalimentación Constructiva (Visado UTP)</option>
+                        <option value="Informe Ejecutivo de Cobertura Curricular para Dirección">Informe Ejecutivo de Cobertura (Dirección)</option>
+                        <option value="Plan de Acompañamiento para Cursos en Alerta (<50%)">Plan de Acompañamiento (Alerta &lt;50%)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <!-- Campo compartido: OAs / Contenidos -->
+                  <div class="mb-2">
+                    <label class="form-label fw-bold text-secondary mb-1 d-flex justify-content-between" style="font-size: 0.74rem;">
+                      <span>OAs / Contenidos MINEDUC</span>
+                      <span class="fw-normal text-muted" style="font-size: 0.68rem;">Prellenado automático si hay contexto</span>
+                    </label>
+                    <textarea id="promptIA_oas" rows="3" class="form-control form-control-sm" placeholder="Ej: OA 01, OA 03, OA 06 o descripción de contenidos..." oninput="actualizarPromptIADinamico()"></textarea>
+                  </div>
+                </div>
+
+                <!-- Caja de Flujo Recomendado -->
+                <div class="bg-white border border-primary-subtle rounded-3 p-3 shadow-sm">
+                  <div class="fw-bold text-primary mb-1 d-flex align-items-center gap-1" style="font-size: 0.78rem;">
+                    <i class="bi bi-question-circle-fill"></i> Flujo Recomendado de Trabajo
+                  </div>
+                  <ol class="text-muted mb-2 ps-3" style="font-size: 0.74rem; line-height: 1.45;">
+                    <li>Copia el prompt generado con el botón derecho o inferior.</li>
+                    <li>Pégalo en <strong>ChatGPT</strong>, <strong>Claude</strong> o <strong>Gemini</strong>.</li>
+                    <li id="promptIA_paso3Texto">Descarga la tabla Excel generada o copia el diseño de clase en tus campos.</li>
+                    <li id="promptIA_paso4Texto">Usa <strong>Importar XLS</strong> en el editor de unidades o pega directo en el Planificador Semanal.</li>
+                  </ol>
+                  <div class="pt-2 border-top d-flex justify-content-between align-items-center" id="promptIA_plantillaBox">
+                    <span class="text-muted" style="font-size: 0.71rem;">Plantilla oficial compatible:</span>
+                    <button type="button" class="btn btn-link btn-sm p-0 text-success fw-bold text-decoration-none" style="font-size: 0.74rem;" onclick="descargarPlantillaDesdePromptIA()">
+                      <i class="bi bi-download me-1"></i>Descargar Formato .xlsx
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Panel Derecho: Visualizador estilo terminal -->
+            <div class="col-lg-7">
+              <div class="rounded-3 overflow-hidden border border-secondary-subtle shadow d-flex flex-column h-100" style="background-color: #0f172a; min-height: 460px;">
+                <div class="px-3 py-2 d-flex align-items-center justify-content-between border-bottom border-secondary border-opacity-25" style="background-color: #020617;">
+                  <div class="d-flex align-items-center gap-2">
+                    <span class="rounded-circle d-inline-block" style="width:10px;height:10px;background:#ef4444;"></span>
+                    <span class="rounded-circle d-inline-block" style="width:10px;height:10px;background:#eab308;"></span>
+                    <span class="rounded-circle d-inline-block" style="width:10px;height:10px;background:#22c55e;"></span>
+                    <span id="promptIA_filename" class="font-monospace text-secondary ms-2" style="font-size: 0.74rem;">prompt_planificacion_anual.md</span>
+                  </div>
+                  <button type="button" id="btnCopiarPromptIA_top" class="btn btn-sm btn-primary fw-bold px-3 py-1" style="font-size: 0.75rem;" onclick="copiarPromptIA()">
+                    <i class="bi bi-clipboard me-1"></i>Copiar Prompt
+                  </button>
+                </div>
+
+                <pre id="promptIA_preview" class="flex-grow-1 p-3 m-0 text-light font-monospace" style="font-size: 0.76rem; line-height: 1.55; white-space: pre-wrap; overflow-y: auto; max-height: 440px; user-select: all;"></pre>
+
+                <div class="px-3 py-2 border-top border-secondary border-opacity-25 d-flex justify-content-between align-items-center" style="background-color: #020617; font-size: 0.7rem;">
+                  <span class="text-secondary"><span id="promptIA_charCount">0</span> caracteres • Optimizado para ChatGPT, Claude y Gemini</span>
+                  <span class="text-info fw-semibold">Listo para ejecutar en tu Agente IA</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="modal-footer bg-light py-2 px-4 d-flex justify-content-between align-items-center">
+          <div class="small text-muted d-flex align-items-center gap-2">
+            <i class="bi bi-robot text-primary fs-5"></i>
+            <span>Compatible con <strong>OpenAI GPT-4o</strong>, <strong>Anthropic Claude</strong> y <strong>Google Gemini</strong>.</span>
+          </div>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
+            <button type="button" id="btnCopiarPromptIA_bottom" class="btn btn-sm text-white fw-bold px-4" style="background: linear-gradient(135deg, #4f46e5, #7c3aed);" onclick="copiarPromptIA()">
+              <i class="bi bi-clipboard-check me-1"></i>Copiar Prompt para Agente IA
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: DETALLE DE EVALUACIONES DE LA SEMANA (SEMÁFORO) -->
   <div class="modal fade" id="modalDetalleEvaluacionesSemana" tabindex="-1" aria-hidden="true" style="z-index: 1070;">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
@@ -10813,6 +11065,14 @@
             </div>
 
             <div class="d-flex align-items-center gap-1 flex-wrap">
+              <button type="button"
+                      class="btn btn-xs py-1 px-2 d-inline-flex align-items-center gap-1 fw-semibold text-white shadow-sm"
+                      style="font-size: 0.72rem; background: linear-gradient(135deg, #4f46e5, #7c3aed); border: none;"
+                      onclick="abrirModalPromptIASesion('${escapeHtml(cKey)}', ${cIdx})"
+                      title="Generar Prompt IA con los OAs y contexto de esta clase">
+                <i class="bi bi-stars"></i>
+                <span>Prompt IA</span>
+              </button>
               ${renderBotonCopiarClaseVinculada(cursoObj, sesionObj)}
               ${sesionObj.semanaAnterior ? `
                 <button type="button"
@@ -11700,8 +11960,19 @@
           verificarEstado: () => ({ ok: true, label: 'Disponible' })
         },
         {
-          titulo: '4. Abre una planificación para el tutorial completo',
-          texto: 'Al entrar a editar cualquier curso se abrirá el Editor Completo. Haz clic en el botón amarillo "Guíame en esta planificación" de su barra superior para completar los 8 pasos con validación en vivo.',
+          titulo: '4. Asistente de Prompts IA (Opcional)',
+          texto: 'Usa el botón "Prompts IA" para generar prompts optimizados para ChatGPT, Claude o Gemini: diseña planificaciones anuales listas para importar en Excel, sesiones con DUA, adecuaciones PIE o informes UTP.',
+          tip: '✨ Puedes descargar la plantilla .xlsx oficial directamente desde el modal de Prompts IA e importar el resultado.',
+          getTarget: () => document.getElementById('btnGeneradorPromptHeader') || document.getElementById('btnGuiaPlanificacionHeader'),
+          accionTexto: '✨ Abrir Generador de Prompts IA',
+          accionRapida: () => {
+            if (typeof abrirModalPromptIA === 'function') abrirModalPromptIA('PLAN_ANUAL_XLS');
+          },
+          verificarEstado: () => ({ ok: true, label: 'Disponible' })
+        },
+        {
+          titulo: '5. Abre una planificación para el tutorial completo',
+          texto: 'Al entrar a editar cualquier curso se abrirá el Editor Completo. Haz clic en el botón amarillo "Guíame en esta planificación" de su barra superior para completar los 9 pasos con validación en vivo.',
           tip: '🚀 Abre cualquier tarjeta de "Mis Cursos" para comenzar a construir tu planificación guiada.',
           getTarget: () => document.querySelector('#misCursosContainer .card-custom button') || document.getElementById('misCursosContainer'),
           verificarEstado: () => ({ ok: false, label: 'Abre un curso' })
@@ -11828,7 +12099,19 @@
           }
         },
         {
-          titulo: '8. Guardar Borrador, Checkpoint y Paralelos',
+          titulo: '8. Genera Clases, Unidades y DUA con Prompts IA',
+          texto: 'El botón "Prompts IA" de la barra superior toma automáticamente el curso, asignatura, horas y OAs de esta planificación para crear prompts listos para ChatGPT, Claude o Gemini (diseño de clases DUA, adecuaciones PIE o tablas Excel).',
+          tip: '✨ También encontrarás el botón "Prompt IA" dentro de cada sesión del Planificador Semanal.',
+          preparar: () => {},
+          getTarget: () => document.getElementById('btnPromptIAEditor') || document.getElementById('editorTopToolbar'),
+          accionTexto: '✨ Abrir Prompts IA con este plan',
+          accionRapida: () => {
+            if (typeof abrirModalPromptIAEditor === 'function') abrirModalPromptIAEditor();
+          },
+          verificarEstado: () => ({ ok: true, label: 'Disponible' })
+        },
+        {
+          titulo: '9. Guardar Borrador, Checkpoint y Paralelos',
           texto: 'Guarda tu borrador (💾) en todo momento, crea un Checkpoint de Versión (🌿) cuando cierres una etapa importante y, si enseñas paralelos (ej. A y B), compártelos o clónalos desde el ícono de copias.',
           tip: '✅ Cuando esté lista, Coordinación/UTP podrá revisarla y visarla desde la Matriz del Colegio.',
           preparar: () => {},
@@ -12103,7 +12386,8 @@
         'modalCheckpoint',
         'modalClonarVincular',
         'modalNuevaPlan',
-        'modalPlanificarSemana'
+        'modalPlanificarSemana',
+        'modalGeneradorPromptIA'
       ];
       submodalesIds.forEach(mId => {
         const el = document.getElementById(mId);
@@ -12123,6 +12407,290 @@
         });
       });
     })();
+    // =========================================================================
+    // GENERADOR DE PROMPTS IA (Estilo ENSAYOS SIMCE / PRUEBAS CCG)
+    // =========================================================================
+    let modalPromptIAObj = null;
+    let promptIAModoActual = 'PLAN_ANUAL_XLS';
+
+    function normalizarNivelParaPromptIA(cursoStr) {
+      if (!cursoStr) return '5° Básico';
+      const c = String(cursoStr);
+      const niveles = [
+        '1° Básico', '2° Básico', '3° Básico', '4° Básico',
+        '5° Básico', '6° Básico', '7° Básico', '8° Básico',
+        '1° Medio', '2° Medio', '3° Medio', '4° Medio'
+      ];
+      for (const n of niveles) {
+        if (c.toLowerCase().includes(n.toLowerCase())) return n;
+      }
+      const mBas = c.match(/(\d)\s*°?\s*b[aá]s/i);
+      if (mBas) return `${mBas[1]}° Básico`;
+      const mMed = c.match(/(I{1,3}|IV|[1-4])\s*°?\s*med/i);
+      if (mMed) {
+        const rom = { 'I': '1', 'II': '2', 'III': '3', 'IV': '4' };
+        const num = rom[mMed[1].toUpperCase()] || mMed[1];
+        return `${num}° Medio`;
+      }
+      return '5° Básico';
+    }
+
+    function abrirModalPromptIA(modo = 'PLAN_ANUAL_XLS', prefill = {}) {
+      if (!modalPromptIAObj) {
+        const el = document.getElementById('modalGeneradorPromptIA');
+        if (el) modalPromptIAObj = new bootstrap.Modal(el);
+      }
+
+      if (prefill.nivel) document.getElementById('promptIA_nivel').value = normalizarNivelParaPromptIA(prefill.nivel);
+      if (prefill.asignatura) document.getElementById('promptIA_asignatura').value = prefill.asignatura;
+      if (prefill.curso) {
+        document.getElementById('promptIA_cursoAnual').value = prefill.curso;
+        document.getElementById('promptIA_cursoClase').value = prefill.curso;
+        document.getElementById('promptIA_cursoDua').value = prefill.curso;
+        document.getElementById('promptIA_cursoUtp').value = prefill.curso;
+      }
+      if (prefill.horas) document.getElementById('promptIA_horas').value = prefill.horas;
+      if (prefill.unidades) document.getElementById('promptIA_unidades').value = prefill.unidades;
+      if (prefill.duracion) document.getElementById('promptIA_duracion').value = String(prefill.duracion);
+      if (prefill.tema) document.getElementById('promptIA_temaClase').value = prefill.tema;
+      if (prefill.oas !== undefined) document.getElementById('promptIA_oas').value = prefill.oas;
+      if (prefill.coberturaPct !== undefined) document.getElementById('promptIA_coberturaPct').value = prefill.coberturaPct;
+
+      cambiarTabPromptIA(modo);
+      if (modalPromptIAObj) modalPromptIAObj.show();
+    }
+
+    function abrirModalPromptIAEditor() {
+      if (!planActivo) return abrirModalPromptIA('PLAN_ANUAL_XLS');
+      const oasList = [];
+      (planActivo.unidades || []).forEach(u => {
+        (u.oas_seleccionados || []).forEach(oa => {
+          const cod = typeof oa === 'object' ? (oa.codigo || oa.id || '') : String(oa);
+          if (cod && !oasList.includes(cod)) oasList.push(cod);
+        });
+      });
+      abrirModalPromptIA('PLAN_ANUAL_XLS', {
+        nivel: planActivo.curso,
+        curso: planActivo.curso,
+        asignatura: planActivo.asignatura,
+        horas: planActivo.horas_semanales || 4,
+        unidades: (planActivo.unidades || []).length || 4,
+        oas: oasList.join(', ')
+      });
+    }
+
+    function abrirModalPromptIASesion(cKey, cIdx) {
+      try {
+        const cursoObj = (planificadorSemanalData?.cursos || []).find(c => c.key === cKey);
+        const sesionObj = cursoObj ? (cursoObj.sesiones || []).find(s => Number(s.claseIndex) === Number(cIdx)) : null;
+        if (!cursoObj || !sesionObj) return abrirModalPromptIA('CLASE_SEMANAL');
+
+        const oasClase = Array.isArray(sesionObj.oas_tags) && sesionObj.oas_tags.length > 0
+          ? sesionObj.oas_tags
+          : (Array.isArray(cursoObj.oasSemana) ? cursoObj.oasSemana : []);
+
+        const dur = Number(sesionObj.duracion) >= 120 ? 135 : (Number(sesionObj.duracion) >= 75 ? 90 : 45);
+        const tema = [cursoObj.unidadNombre, sesionObj.tema].filter(Boolean).join(' — ');
+
+        abrirModalPromptIA('CLASE_SEMANAL', {
+          nivel: cursoObj.curso,
+          curso: cursoObj.curso,
+          asignatura: cursoObj.asignatura,
+          duracion: dur,
+          tema: tema,
+          oas: oasClase.join(', ')
+        });
+      } catch (e) {
+        abrirModalPromptIA('CLASE_SEMANAL');
+      }
+    }
+
+    function abrirModalPromptIACobertura() {
+      const pctText = (document.getElementById('kpiCobPromedio')?.textContent || '75%').replace('%', '').trim();
+      const pct = parseInt(pctText, 10);
+      abrirModalPromptIA('INFORME_UTP', {
+        curso: 'Todo el Establecimiento',
+        coberturaPct: isNaN(pct) ? 75 : pct
+      });
+    }
+
+    function cambiarTabPromptIA(modo) {
+      promptIAModoActual = modo || 'PLAN_ANUAL_XLS';
+      document.querySelectorAll('#promptIATabs .prompt-ia-tab').forEach(btn => {
+        const activo = btn.dataset.mode === promptIAModoActual;
+        btn.classList.toggle('active', activo);
+        btn.classList.toggle('bg-white', activo);
+        btn.classList.toggle('text-primary', activo);
+        btn.classList.toggle('border', activo);
+        btn.classList.toggle('shadow-sm', activo);
+        btn.classList.toggle('text-secondary', !activo);
+      });
+
+      document.querySelectorAll('.prompt-ia-panel').forEach(p => p.classList.add('d-none'));
+      const panelActivo = document.getElementById(`promptIA_panel_${promptIAModoActual}`);
+      if (panelActivo) panelActivo.classList.remove('d-none');
+
+      const plantillaBox = document.getElementById('promptIA_plantillaBox');
+      if (plantillaBox) {
+        plantillaBox.classList.toggle('d-none', promptIAModoActual !== 'PLAN_ANUAL_XLS');
+      }
+
+      const filenames = {
+        PLAN_ANUAL_XLS: 'prompt_planificacion_anual_xls.md',
+        CLASE_SEMANAL: 'prompt_diseno_clase_dua.md',
+        ADECUACION_DUA: 'prompt_adecuacion_pie_dua.md',
+        INFORME_UTP: 'prompt_informe_cobertura_utp.md'
+      };
+      const fnEl = document.getElementById('promptIA_filename');
+      if (fnEl) fnEl.textContent = filenames[promptIAModoActual] || 'prompt_planificacion.md';
+
+      actualizarPromptIADinamico();
+    }
+
+    function actualizarPromptIADinamico() {
+      const nivel = document.getElementById('promptIA_nivel')?.value || '5° Básico';
+      const asignatura = document.getElementById('promptIA_asignatura')?.value.trim() || 'Matemática';
+      const oas = document.getElementById('promptIA_oas')?.value.trim() || '';
+      const anio = document.getElementById('selectAnio')?.value || '2026';
+
+      let prompt = '';
+
+      if (promptIAModoActual === 'PLAN_ANUAL_XLS') {
+        const unidades = document.getElementById('promptIA_unidades')?.value || '4';
+        const horas = document.getElementById('promptIA_horas')?.value || '6';
+        const curso = document.getElementById('promptIA_cursoAnual')?.value.trim() || nivel;
+
+        prompt = `Actúa como un Jefe de UTP y Diseñador Curricular Senior del sistema escolar chileno (MINEDUC) para **${nivel}** (${curso}).
+
+Tu misión es diseñar una **Planificación Anual completa para la asignatura de ${asignatura}** (${anio}), con una carga de **${horas} horas pedagógicas semanales**, organizada en **${unidades} unidades didácticas** y su desglose semanal inicial.
+
+### OBJETIVOS DE APRENDIZAJE (OA) Y CONTENIDOS PRIORITARIOS:
+**${oas || `OAs oficiales del Currículum Nacional MINEDUC vigentes para ${asignatura} en ${nivel}`}**
+
+### CRITERIOS PEDAGÓGICOS OBLIGATORIOS:
+1. **Coherencia Temporal (${anio})**: Distribuye las ${unidades} unidades entre marzo y noviembre (Semestre 1 y Semestre 2) en formato \`YYYY-MM-DD\`.
+2. **Progresión Curricular**: Asigna los códigos de OA oficiales (ej: \`OA 01, OA 03\`), habilidades disciplinares y estrategias DUA/metodológicas activas.
+3. **Desglose Semanal Accionable**: Incluye semanas concretas (lunes a viernes) con tema central, OAs a desarrollar, recursos y metodologías.
+
+---
+
+### FORMATO OBLIGATORIO DE SALIDA PARA IMPORTAR A EXCEL (.xlsx):
+Genera **dos tablas** perfectamente estructuradas con las columnas exactas que acepta la plataforma:
+
+#### HOJA 1: \`Unidades\`
+| numero_unidad | nombre_unidad | semestre | fecha_inicio | fecha_fin | horas_estimadas | oas_codigos | habilidades | tags_dua |
+
+#### HOJA 2: \`Semanas\`
+| numero_unidad | semana | fecha_inicio | fecha_fin | tema | oas_a_desarrollar | recursos | tags_metodologias |
+
+- \`semestre\`: \`1\` o \`2\`.
+- \`fecha_inicio\` / \`fecha_fin\`: formato estricto \`YYYY-MM-DD\`.
+- \`oas_codigos\` / \`oas_a_desarrollar\`: códigos separados por coma (ej: \`OA 01, OA 03\`).
+- \`tags_dua\` / \`tags_metodologias\`: separados por coma (ej: \`DUA I: Representación, ABP (Proyectos), Ticket de Salida\`).
+
+Entrega ambas tablas completas listas para copiar a la plantilla oficial \`Plantilla_Unidades.xlsx\` e importar en la plataforma.`;
+      } else if (promptIAModoActual === 'CLASE_SEMANAL') {
+        const curso = document.getElementById('promptIA_cursoClase')?.value.trim() || nivel;
+        const duracion = document.getElementById('promptIA_duracion')?.value || '90';
+        const tema = document.getElementById('promptIA_temaClase')?.value.trim() || 'Desarrollo de la unidad en curso';
+        const metodologia = document.getElementById('promptIA_metodologia')?.value || 'DUA Integral + Ticket de Salida';
+
+        prompt = `Actúa como un Docente de Aula Experto en Didáctica de **${asignatura}** y Diseño Universal para el Aprendizaje (DUA) en Chile.
+
+Diseña una **sesión de clases de ${duracion} minutos** para el curso **${curso}** (${nivel}).
+
+### CONTEXTO DE LA SESIÓN:
+- **Unidad / Tema**: ${tema}
+- **Objetivos de Aprendizaje (OA)**: ${oas || `OAs pertinentes de ${asignatura} para ${nivel}`}
+- **Enfoque Metodológico**: ${metodologia}
+
+### ESTRUCTURA DE RESPUESTA (LISTA PARA COPIAR AL PLANIFICADOR SEMANAL):
+1. **Objetivo de la Clase** (claro, observable y redactado para los estudiantes).
+2. **Habilidades a Desarrollar** (lista breve separada por comas).
+3. **Secuencia Didáctica (${duracion} min)**:
+   - **Inicio** (activación de conocimientos previos, motivación y propósito — aprox. 15% del tiempo).
+   - **Desarrollo** (modelamiento, práctica guiada y práctica independiente/colaborativa — aprox. 70% del tiempo).
+   - **Cierre y Evaluación Formativa** (síntesis metacognitiva + **Ticket de Salida** concreto — aprox. 15% del tiempo).
+4. **Recursos Didácticos** (materiales concretos, digitales y guías necesarias).
+5. **Adecuaciones DUA** (estrategias específicas para Principio I: Representación, Principio II: Acción y Expresión, Principio III: Compromiso).
+6. **Indicadores de Evaluación de la Sesión** (2 a 3 indicadores observables y medibles).`;
+      } else if (promptIAModoActual === 'ADECUACION_DUA') {
+        const curso = document.getElementById('promptIA_cursoDua')?.value.trim() || nivel;
+        const perfil = document.getElementById('promptIA_perfilDua')?.value || 'NEE Transitoria';
+
+        prompt = `Actúa como un Especialista en Educación Diferencial (PIE) y Diseño Universal para el Aprendizaje (Decreto 83 / Decreto 170 MINEDUC Chile).
+
+Elabora una **Propuesta de Adecuación Curricular y Estrategias DUA** para **${asignatura}** en **${curso}** (${nivel}).
+
+### PARÁMETROS DEL CASO:
+- **Perfil / Necesidad de Apoyo**: ${perfil}
+- **OA / Contenido a Adaptar**: ${oas || `Objetivo de Aprendizaje central de la unidad en ${asignatura} (${nivel})`}
+
+### ENTREGABLES ESPERADOS:
+1. **Análisis de Barreras de Acceso**: Identifica posibles barreras cognitivas, sensoriales o de expresión en el OA original.
+2. **Adecuaciones de Acceso y Metodológicas (DUA)**:
+   - Múltiples formas de presentar la información (apoyos visuales, lectura fácil, organizadores gráficos).
+   - Múltiples formas de acción y expresión (alternativas a la escritura extensa, andamiaje paso a paso).
+   - Estrategias de regulación emocional y motivación.
+3. **Actividad Diferenciada Graduada**: Propón 2 niveles de andamiaje manteniendo la exigencia cognitiva esencial del OA.
+4. **Evaluación Diversificada**: Instrumento o rúbrica adaptada coherente con la adecuación (ej: evaluación oral, lista de cotejo o prueba con apoyos visuales).`;
+      } else if (promptIAModoActual === 'INFORME_UTP') {
+        const curso = document.getElementById('promptIA_cursoUtp')?.value.trim() || 'Todo el Establecimiento';
+        const cobertura = document.getElementById('promptIA_coberturaPct')?.value || '75';
+        const enfoque = document.getElementById('promptIA_enfoqueUtp')?.value || 'Retroalimentación constructiva al docente';
+
+        prompt = `Actúa como Jefe de Unidad Técnico Pedagógica (UTP) en Chile, redactando un documento técnico con tono profesional, formativo y orientado a la mejora de los aprendizajes.
+
+### DATOS DE ENTRADA:
+- **Alcance / Curso**: ${curso} (${nivel})
+- **Asignatura**: ${asignatura}
+- **Cobertura Curricular de OAs Observada**: ${cobertura}%
+- **Enfoque Solicitado**: ${enfoque}
+- **OAs / Foco Observado**: ${oas || 'Cobertura general de Objetivos de Aprendizaje basales y complementarios'}
+
+### ESTRUCTURA DEL INFORME:
+1. **Síntesis Diagnóstica**: Valoración objetiva del estado actual (${cobertura}% de cobertura) y fortalezas detectadas en la progresión curricular.
+2. **Nudos Críticos y Riesgos de Cobertura**: Identificación de brechas respecto al currículum vigente MINEDUC.
+3. **Orientaciones y Acuerdos Pedagógicos (3 acciones concretas)**: Sugerencias prácticas de priorización de OAs, articulación interdisciplinaria o uso de estrategias DUA.
+4. **Cierre y Compromiso de Seguimiento**: Párrafo breve para registrar en la pestaña de *Retroalimentación* o *Visado* de la plataforma.`;
+      }
+
+      const previewEl = document.getElementById('promptIA_preview');
+      const countEl = document.getElementById('promptIA_charCount');
+      if (previewEl) previewEl.textContent = prompt;
+      if (countEl) countEl.textContent = String(prompt.length);
+    }
+
+    async function copiarPromptIA() {
+      const txt = document.getElementById('promptIA_preview')?.textContent || '';
+      if (!txt) return;
+      try {
+        await navigator.clipboard.writeText(txt);
+      } catch (e) {
+        const ta = document.createElement('textarea');
+        ta.value = txt;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      const btnTop = document.getElementById('btnCopiarPromptIA_top');
+      const btnBot = document.getElementById('btnCopiarPromptIA_bottom');
+      if (btnTop) btnTop.innerHTML = '<i class="bi bi-check2 me-1"></i>¡Copiado!';
+      if (btnBot) btnBot.innerHTML = '<i class="bi bi-check2-circle me-1"></i>¡Prompt Copiado al Portapapeles!';
+      setTimeout(() => {
+        if (btnTop) btnTop.innerHTML = '<i class="bi bi-clipboard me-1"></i>Copiar Prompt';
+        if (btnBot) btnBot.innerHTML = '<i class="bi bi-clipboard-check me-1"></i>Copiar Prompt para Agente IA';
+      }, 2200);
+    }
+
+    function descargarPlantillaDesdePromptIA() {
+      if (typeof planActivo !== 'undefined' && planActivo && planActivo.id) {
+        descargarPlantillaUnidadesActual();
+      } else {
+        descargarPlantillaPlanificaciones();
+      }
+    }
   </script>
 </body>
 </html>
