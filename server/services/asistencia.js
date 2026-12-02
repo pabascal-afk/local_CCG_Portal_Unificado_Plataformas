@@ -269,6 +269,20 @@ function inicializarTablasAsistencia(callback) {
             creado_en DATETIME DEFAULT CURRENT_TIMESTAMP
         )`);
 
+        // Cursos excluidos / cierre diferenciado por fecha (ej. egreso 4° Medio o cierre extendido Kinder)
+        database.run(`CREATE TABLE IF NOT EXISTS asistencia_cursos_cierre (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            anno INTEGER NOT NULL DEFAULT 2026,
+            curso_normalizado TEXT NOT NULL,
+            fecha_exclusion_desde TEXT NOT NULL,
+            motivo TEXT DEFAULT '',
+            creado_por TEXT,
+            creado_en DATETIME DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(anno, curso_normalizado)
+        )`);
+
+        database.run(`CREATE INDEX IF NOT EXISTS idx_asist_cierre_anno ON asistencia_cursos_cierre(anno, curso_normalizado)`);
+
         // Reportes de novedades desde el formulario ("Reportar")
         database.run(`CREATE TABLE IF NOT EXISTS asistencia_novedades (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -326,6 +340,9 @@ function inicializarTablasAsistencia(callback) {
         database.run(`INSERT OR IGNORE INTO asistencia_config (clave, valor) VALUES ('encargados_asistencia', '[]')`);
         database.run(`INSERT OR IGNORE INTO asistencia_config (clave, valor) VALUES ('permitir_toma_docentes', '0')`);
         database.run(`INSERT OR IGNORE INTO asistencia_config (clave, valor) VALUES ('permitir_editar_pasado_docentes', '0')`);
+        database.run(`INSERT OR IGNORE INTO asistencia_config (clave, valor) VALUES ('cierre_semestre_1', '')`);
+        database.run(`INSERT OR IGNORE INTO asistencia_config (clave, valor) VALUES ('inicio_semestre_2', '')`);
+        database.run(`INSERT OR IGNORE INTO asistencia_config (clave, valor) VALUES ('cierre_semestre_2', '')`);
 
         // Sincronizar plantillas oficiales de Asistencia desde mailer.PLANTILLAS_DEFAULT
         const plantillasClaves = ['asistencia_resumen_bloque1', 'asistencia_reporte_novedad', 'asistencia_reporte_mensual'];
@@ -384,6 +401,16 @@ async function obtenerConfiguracion() {
     const config = {};
     rows.forEach(r => config[r.clave] = r.valor);
 
+    const annoActivo = await obtenerAnnoActivoSistema();
+    let annoEscolar = null;
+    try {
+        annoEscolar = await queryGet(
+            `SELECT anno, fecha_inicio, fecha_fin, fecha_termino_primer_semestre, fecha_inicio_segundo_semestre
+             FROM annos_escolares WHERE anno = ?`,
+            [annoActivo]
+        );
+    } catch (e) {}
+
     return {
         hora_envio: config.hora_envio || '12:00',
         envio_automatico_activo: config.envio_automatico_activo === '1',
@@ -393,8 +420,22 @@ async function obtenerConfiguracion() {
         correos_destinatarios_reporte: parsearListaEmails(config.correos_destinatarios_reporte),
         encargados_asistencia: parsearListaEmails(config.encargados_asistencia),
         permitir_toma_docentes: config.permitir_toma_docentes === '1',
-        permitir_editar_pasado_docentes: config.permitir_editar_pasado_docentes === '1'
+        permitir_editar_pasado_docentes: config.permitir_editar_pasado_docentes === '1',
+        cierre_semestre_1: config.cierre_semestre_1 || '',
+        inicio_semestre_2: config.inicio_semestre_2 || '',
+        cierre_semestre_2: config.cierre_semestre_2 || '',
+        anno_activo: annoActivo,
+        anno_escolar_sugerido: annoEscolar || null
     };
+}
+
+function validarFechaOpcionalConfig(val, etiqueta) {
+    const clean = String(val || '').trim();
+    if (!clean) return '';
+    if (!parsearFechaLocal(clean)) {
+        throw new Error(`Fecha inválida en "${etiqueta}" (${clean}). Usa formato AAAA-MM-DD.`);
+    }
+    return clean;
 }
 
 async function guardarConfiguracion(datos, usuario = null) {
@@ -411,6 +452,9 @@ async function guardarConfiguracion(datos, usuario = null) {
     }
     if (datos.permitir_toma_docentes !== undefined) updates.permitir_toma_docentes = datos.permitir_toma_docentes ? '1' : '0';
     if (datos.permitir_editar_pasado_docentes !== undefined) updates.permitir_editar_pasado_docentes = datos.permitir_editar_pasado_docentes ? '1' : '0';
+    if (datos.cierre_semestre_1 !== undefined) updates.cierre_semestre_1 = validarFechaOpcionalConfig(datos.cierre_semestre_1, 'Cierre 1° Semestre');
+    if (datos.inicio_semestre_2 !== undefined) updates.inicio_semestre_2 = validarFechaOpcionalConfig(datos.inicio_semestre_2, 'Inicio 2° Semestre');
+    if (datos.cierre_semestre_2 !== undefined) updates.cierre_semestre_2 = validarFechaOpcionalConfig(datos.cierre_semestre_2, 'Cierre 2° Semestre / Año Escolar');
 
     for (const [clave, valor] of Object.entries(updates)) {
         await queryRun(
@@ -418,6 +462,30 @@ async function guardarConfiguracion(datos, usuario = null) {
             [clave, valor]
         );
     }
+
+    // Sincronizar fechas con annos_escolares si corresponde al año de las fechas configuradas
+    try {
+        const refDate = updates.cierre_semestre_2 || updates.cierre_semestre_1 || updates.inicio_semestre_2;
+        const annoSync = refDate ? parseInt(refDate.slice(0, 4), 10) : await obtenerAnnoActivoSistema();
+        const rowAnno = await queryGet(`SELECT * FROM annos_escolares WHERE anno = ?`, [annoSync]);
+        if (rowAnno) {
+            const fTermS1 = updates.cierre_semestre_1 !== undefined
+                ? (updates.cierre_semestre_1 || rowAnno.fecha_termino_primer_semestre)
+                : rowAnno.fecha_termino_primer_semestre;
+            const fIniS2 = updates.inicio_semestre_2 !== undefined
+                ? (updates.inicio_semestre_2 || rowAnno.fecha_inicio_segundo_semestre)
+                : rowAnno.fecha_inicio_segundo_semestre;
+            const fFin = updates.cierre_semestre_2 !== undefined
+                ? (updates.cierre_semestre_2 || rowAnno.fecha_fin)
+                : rowAnno.fecha_fin;
+            await queryRun(
+                `UPDATE annos_escolares
+                 SET fecha_termino_primer_semestre = ?, fecha_inicio_segundo_semestre = ?, fecha_fin = ?, actualizado_en = CURRENT_TIMESTAMP
+                 WHERE anno = ?`,
+                [fTermS1, fIniS2, fFin, annoSync]
+            );
+        }
+    } catch (e) {}
 
     auditoria.registrarAuditoria({
         usuario,
@@ -502,9 +570,168 @@ async function evaluarPermisosAsistencia(user) {
 }
 
 // -------------------------------------------------------------
-// 3. Calendario Hábil, Feriados y Sábados Extra
+// 3. Calendario Hábil, Feriados, Sábados Extra y Cierre de Cursos/Semestre
 // -------------------------------------------------------------
-async function verificarDiaAsistencia(fechaStr) {
+async function obtenerContextoCierreAsistencia(anno = null) {
+    const annoTarget = parseInt(anno || await obtenerAnnoActivoSistema(), 10);
+    const cfgRows = await queryAll(
+        `SELECT clave, valor FROM asistencia_config WHERE clave IN ('cierre_semestre_1', 'inicio_semestre_2', 'cierre_semestre_2')`
+    );
+    const cfg = {};
+    cfgRows.forEach(r => { cfg[r.clave] = (r.valor || '').trim(); });
+
+    const cierreSem1 = (cfg.cierre_semestre_1 && parseInt(cfg.cierre_semestre_1.slice(0, 4), 10) === annoTarget) ? cfg.cierre_semestre_1 : '';
+    const inicioSem2 = (cfg.inicio_semestre_2 && parseInt(cfg.inicio_semestre_2.slice(0, 4), 10) === annoTarget) ? cfg.inicio_semestre_2 : '';
+    const cierreSem2 = (cfg.cierre_semestre_2 && parseInt(cfg.cierre_semestre_2.slice(0, 4), 10) === annoTarget) ? cfg.cierre_semestre_2 : '';
+
+    const reglas = await queryAll(
+        `SELECT * FROM asistencia_cursos_cierre WHERE anno = ?`,
+        [annoTarget]
+    );
+    const mapaReglas = new Map();
+    reglas.forEach(r => mapaReglas.set(r.curso_normalizado, r));
+
+    return {
+        anno: annoTarget,
+        cierre_semestre_1: cierreSem1,
+        inicio_semestre_2: inicioSem2,
+        cierre_semestre_2: cierreSem2,
+        mapaReglas
+    };
+}
+
+function evaluarExclusionCursoEnFecha(cursoNorm, fechaStr, ctx) {
+    if (!ctx || !fechaStr) return { excluido: false, tipo: null, motivo: '' };
+
+    // 1. Receso de invierno entre Cierre 1° Semestre e Inicio 2° Semestre (si ambos están configurados)
+    if (ctx.cierre_semestre_1 && ctx.inicio_semestre_2 && ctx.cierre_semestre_1 < ctx.inicio_semestre_2) {
+        if (fechaStr > ctx.cierre_semestre_1 && fechaStr < ctx.inicio_semestre_2) {
+            return {
+                excluido: true,
+                tipo: 'CIERRE_SEMESTRE_1',
+                motivo: `Receso por cierre de 1° Semestre (${ctx.cierre_semestre_1} al ${ctx.inicio_semestre_2})`
+            };
+        }
+    }
+
+    // 2. Regla específica del curso (prioridad sobre cierre general: permite término anticipado o extendido)
+    const reglaCurso = ctx.mapaReglas ? ctx.mapaReglas.get(cursoNorm) : null;
+    if (reglaCurso && reglaCurso.fecha_exclusion_desde) {
+        if (fechaStr >= reglaCurso.fecha_exclusion_desde) {
+            return {
+                excluido: true,
+                tipo: 'CURSO_CERRADO',
+                motivo: reglaCurso.motivo ? `${reglaCurso.motivo} (desde ${reglaCurso.fecha_exclusion_desde})` : `Curso excluido desde ${reglaCurso.fecha_exclusion_desde}`
+            };
+        }
+        // Tiene regla con fecha posterior al cierre general (ej. Kinder): sigue activo antes de su propia fecha
+        return { excluido: false, tipo: null, motivo: '' };
+    }
+
+    // 3. Cierre general de 2° Semestre / Año Escolar (cursos sin regla propia)
+    if (ctx.cierre_semestre_2 && fechaStr > ctx.cierre_semestre_2) {
+        return {
+            excluido: true,
+            tipo: 'CIERRE_SEMESTRE_2',
+            motivo: `Cierre de semestre (${ctx.cierre_semestre_2})`
+        };
+    }
+
+    return { excluido: false, tipo: null, motivo: '' };
+}
+
+async function listarCursosCierre(anno = null) {
+    let sql = `SELECT * FROM asistencia_cursos_cierre`;
+    const params = [];
+    if (anno) {
+        sql += ` WHERE anno = ?`;
+        params.push(parseInt(anno, 10));
+    }
+    const rows = await queryAll(sql, params);
+    return ordenarPorCurso(rows.map(r => ({
+        ...r,
+        curso: formatearCursoLegible(r.curso_normalizado)
+    })), 'curso_normalizado');
+}
+
+async function guardarCursosCierre({ cursos = [], fecha_exclusion_desde, motivo = '', anno = null }, usuario = null) {
+    const fecha = String(fecha_exclusion_desde || '').trim();
+    if (!parsearFechaLocal(fecha)) {
+        throw new Error(`Fecha inválida (${fecha_exclusion_desde}). Usa formato AAAA-MM-DD.`);
+    }
+    const listaCursos = Array.isArray(cursos) ? cursos : [cursos];
+    const cursosNorms = [];
+    const vistos = new Set();
+    for (const c of listaCursos) {
+        const cn = normalizarCurso(c);
+        if (!cn) continue;
+        if (!esCursoValido(cn)) {
+            throw new Error(`Curso no reconocido: ${c}`);
+        }
+        if (!vistos.has(cn)) {
+            vistos.add(cn);
+            cursosNorms.push(cn);
+        }
+    }
+    if (cursosNorms.length === 0) {
+        throw new Error('Debes seleccionar al menos un curso.');
+    }
+
+    const annoNum = parseInt(anno || fecha.slice(0, 4), 10);
+    const motivoClean = String(motivo || '').trim();
+    const uEmail = usuario && usuario.email ? usuario.email.toLowerCase() : null;
+
+    await withWriteLock(async () => {
+        await queryRun('BEGIN TRANSACTION');
+        try {
+            for (const cn of cursosNorms) {
+                await queryRun(
+                    `INSERT INTO asistencia_cursos_cierre (anno, curso_normalizado, fecha_exclusion_desde, motivo, creado_por)
+                     VALUES (?, ?, ?, ?, ?)
+                     ON CONFLICT(anno, curso_normalizado) DO UPDATE SET
+                        fecha_exclusion_desde = excluded.fecha_exclusion_desde,
+                        motivo = excluded.motivo,
+                        creado_por = excluded.creado_por,
+                        creado_en = CURRENT_TIMESTAMP`,
+                    [annoNum, cn, fecha, motivoClean, uEmail]
+                );
+            }
+            await queryRun('COMMIT');
+        } catch (err) {
+            await queryRun('ROLLBACK').catch(() => {});
+            throw err;
+        }
+    });
+
+    const legibles = cursosNorms.map(cn => formatearCursoLegible(cn));
+    auditoria.registrarAuditoria({
+        usuario,
+        modulo: 'Asistencia',
+        accion: 'Configurar Cierre de Cursos',
+        entidad: 'asistencia_cursos_cierre',
+        descripcion: `Se excluyó la toma/cómputo desde ${fecha} para: ${legibles.join(', ')}${motivoClean ? ` (${motivoClean})` : ''}.`,
+        detalles: { anno: annoNum, cursos: legibles, fecha_exclusion_desde: fecha, motivo: motivoClean }
+    });
+
+    return await listarCursosCierre(annoNum);
+}
+
+async function eliminarCursoCierre(id, usuario = null) {
+    const previo = await queryGet(`SELECT * FROM asistencia_cursos_cierre WHERE id = ?`, [id]);
+    if (!previo) return false;
+    await queryRun(`DELETE FROM asistencia_cursos_cierre WHERE id = ?`, [id]);
+    auditoria.registrarAuditoria({
+        usuario,
+        modulo: 'Asistencia',
+        accion: 'Eliminar Cierre de Curso',
+        entidad: 'asistencia_cursos_cierre',
+        entidad_id: String(id),
+        descripcion: `Se eliminó la exclusión por fecha de ${formatearCursoLegible(previo.curso_normalizado)} (${previo.fecha_exclusion_desde}).`
+    });
+    return true;
+}
+
+async function verificarDiaAsistencia(fechaStr, cursoNorm = null) {
     const info = parsearFechaLocal(fechaStr);
     if (!info) {
         throw new Error(`Formato de fecha inválido (${fechaStr}). Usa AAAA-MM-DD.`);
@@ -528,6 +755,8 @@ async function verificarDiaAsistencia(fechaStr) {
             esFeriado: true,
             esExtra: false,
             esFinDeSemana,
+            esCierreSemestre: false,
+            esCursoExcluido: false,
             motivo: especial.descripcion || 'Feriado / Día sin actividades'
         };
     }
@@ -542,6 +771,8 @@ async function verificarDiaAsistencia(fechaStr) {
             esFeriado: false,
             esExtra: true,
             esFinDeSemana,
+            esCierreSemestre: false,
+            esCursoExcluido: false,
             motivo: especial.descripcion || 'Clase extra autorizada'
         };
     }
@@ -556,8 +787,52 @@ async function verificarDiaAsistencia(fechaStr) {
             esFeriado: false,
             esExtra: false,
             esFinDeSemana: true,
+            esCierreSemestre: false,
+            esCursoExcluido: false,
             motivo: `${diaNombre} (Fin de semana no laborable)`
         };
+    }
+
+    const ctxCierre = await obtenerContextoCierreAsistencia(info.anio);
+    if (cursoNorm) {
+        const cn = normalizarCurso(cursoNorm);
+        const ev = evaluarExclusionCursoEnFecha(cn, fechaStr, ctxCierre);
+        if (ev.excluido) {
+            return {
+                fecha: fechaStr,
+                diaSemana: diaNombre,
+                diaSemanaCorto: diaCorto,
+                fechaLegible,
+                habil: false,
+                esFeriado: false,
+                esExtra: false,
+                esFinDeSemana: false,
+                esCierreSemestre: ev.tipo !== 'CURSO_CERRADO',
+                esCursoExcluido: ev.tipo === 'CURSO_CERRADO',
+                motivo: ev.motivo
+            };
+        }
+    } else {
+        const evals = CURSOS_OFICIALES.map(c => evaluarExclusionCursoEnFecha(c.normalizado, fechaStr, ctxCierre));
+        const excluidosCount = evals.filter(e => e.excluido).length;
+        if (excluidosCount === CURSOS_OFICIALES.length) {
+            const firstSem = evals.find(e => e.tipo === 'CIERRE_SEMESTRE_1' || e.tipo === 'CIERRE_SEMESTRE_2');
+            const repMotivo = (firstSem ? firstSem.motivo : (evals[0] ? evals[0].motivo : 'Semestre cerrado / Todos los cursos finalizados'));
+            return {
+                fecha: fechaStr,
+                diaSemana: diaNombre,
+                diaSemanaCorto: diaCorto,
+                fechaLegible,
+                habil: false,
+                esFeriado: false,
+                esExtra: false,
+                esFinDeSemana: false,
+                esCierreSemestre: true,
+                esCursoExcluido: false,
+                cursosExcluidosCount: excluidosCount,
+                motivo: repMotivo
+            };
+        }
     }
 
     return {
@@ -569,11 +844,13 @@ async function verificarDiaAsistencia(fechaStr) {
         esFeriado: false,
         esExtra: false,
         esFinDeSemana: false,
+        esCierreSemestre: false,
+        esCursoExcluido: false,
         motivo: ''
     };
 }
 
-async function obtenerDiasMesAsistencia(anio, mes) {
+async function obtenerDiasMesAsistencia(anio, mes, cursoNorm = null) {
     const y = parseInt(anio, 10);
     const m = parseInt(mes, 10);
     const diasEnMes = new Date(y, m, 0).getDate();
@@ -587,6 +864,9 @@ async function obtenerDiasMesAsistencia(anio, mes) {
     const mapaEsp = new Map();
     especiales.forEach(e => mapaEsp.set(e.fecha, e));
 
+    const ctxCierre = await obtenerContextoCierreAsistencia(y);
+    const cn = cursoNorm ? normalizarCurso(cursoNorm) : null;
+
     const dias = [];
     for (let d = 1; d <= diasEnMes; d++) {
         const fechaStr = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
@@ -597,6 +877,24 @@ async function obtenerDiasMesAsistencia(anio, mes) {
         const esExtra = Boolean(esp && esp.tipo === 'CLASE_EXTRA');
         const esFeriado = Boolean(esp && esp.tipo === 'FERIADO');
 
+        let esCerrado = false;
+        let motivoCierre = '';
+        if (!esExtra && !esFeriado && esDiaHabilSemana) {
+            if (cn) {
+                const ev = evaluarExclusionCursoEnFecha(cn, fechaStr, ctxCierre);
+                if (ev.excluido) {
+                    esCerrado = true;
+                    motivoCierre = ev.motivo;
+                }
+            } else {
+                const evals = CURSOS_OFICIALES.map(c => evaluarExclusionCursoEnFecha(c.normalizado, fechaStr, ctxCierre));
+                if (evals.every(e => e.excluido)) {
+                    esCerrado = true;
+                    motivoCierre = evals[0] ? evals[0].motivo : 'Semestre cerrado';
+                }
+            }
+        }
+
         if (esDiaHabilSemana || esExtra) {
             dias.push({
                 dia: d,
@@ -605,7 +903,8 @@ async function obtenerDiasMesAsistencia(anio, mes) {
                 diaSemana: DIAS_SEMANA_ES[dow],
                 esFeriado,
                 esExtra,
-                motivo: esp ? esp.descripcion : ''
+                esCerrado,
+                motivo: esp ? esp.descripcion : motivoCierre
             });
         }
     }
@@ -959,6 +1258,7 @@ async function obtenerEstadoCursosDia(fechaStr = null, annoCustom = null) {
     const anno = parseInt(annoCustom || (parsed ? parsed.anio : await obtenerAnnoActivoSistema()), 10);
 
     const diaInfo = await verificarDiaAsistencia(fechaFinal);
+    const ctxCierre = diaInfo.esExtra ? null : await obtenerContextoCierreAsistencia(anno);
 
     const conteos = await queryAll(
         `SELECT curso_normalizado, COUNT(*) as matricula_activa
@@ -972,11 +1272,25 @@ async function obtenerEstadoCursosDia(fechaStr = null, annoCustom = null) {
     const diarios = await queryAll(`SELECT * FROM asistencia_diaria WHERE fecha = ?`, [fechaFinal]);
     const mapaDiario = new Map(diarios.map(d => [d.curso_normalizado, d]));
 
-    const cursos = CURSOS_OFICIALES.map(c => {
+    const cursos = [];
+    const cursos_excluidos = [];
+
+    CURSOS_OFICIALES.forEach(c => {
+        const ev = ctxCierre ? evaluarExclusionCursoEnFecha(c.normalizado, fechaFinal, ctxCierre) : { excluido: false };
+        if (ev.excluido) {
+            cursos_excluidos.push({
+                curso: c.legible,
+                curso_normalizado: c.normalizado,
+                nivel: c.nivel,
+                tipo: ev.tipo,
+                motivo: ev.motivo
+            });
+            return;
+        }
         const matActiva = mapaMatricula.get(c.normalizado) || 0;
         const d = mapaDiario.get(c.normalizado);
         const tomada = Boolean(d && d.tomada !== 0);
-        return {
+        cursos.push({
             curso: c.legible,
             curso_normalizado: c.normalizado,
             nivel: c.nivel,
@@ -987,7 +1301,7 @@ async function obtenerEstadoCursosDia(fechaStr = null, annoCustom = null) {
             tomada,
             registrado_nombre: d ? d.registrado_nombre : null,
             actualizado_en: d ? d.actualizado_en : null
-        };
+        });
     });
 
     return {
@@ -995,6 +1309,7 @@ async function obtenerEstadoCursosDia(fechaStr = null, annoCustom = null) {
         dia_info: diaInfo,
         total_cursos: cursos.length,
         cursos_tomados: cursos.filter(c => c.tomada).length,
+        cursos_excluidos,
         cursos
     };
 }
@@ -1010,7 +1325,7 @@ async function obtenerFormularioCurso(curso, fechaStr = null, annoCustom = null)
     const esFuturo = fechaFinal > hoyChile;
     const parsed = parsearFechaLocal(fechaFinal);
     const anno = parseInt(annoCustom || (parsed ? parsed.anio : await obtenerAnnoActivoSistema()), 10);
-    const diaInfo = await verificarDiaAsistencia(fechaFinal);
+    const diaInfo = await verificarDiaAsistencia(fechaFinal, cursoNorm);
 
     const activos = await obtenerEstudiantesActivosCursoFecha(cursoNorm, fechaFinal, anno);
     const regs = await queryAll(
@@ -1071,6 +1386,7 @@ async function obtenerPaqueteOfflineDia(fechaStr = null, user = null) {
     const anno = parseInt(parsed ? parsed.anio : await obtenerAnnoActivoSistema(), 10);
     const diaInfo = await verificarDiaAsistencia(fechaFinal);
     const permisos = user ? await evaluarPermisosAsistencia(user) : { puedeTomarAsistencia: false };
+    const ctxCierre = diaInfo.esExtra ? null : await obtenerContextoCierreAsistencia(anno);
 
     const habilFinal = diaInfo.habil && !esFuturo;
     const motivoBloqueoFinal = esFuturo
@@ -1110,10 +1426,20 @@ async function obtenerPaqueteOfflineDia(fechaStr = null, user = null) {
     diariosTodos.forEach(d => mapaDiario.set(d.curso_normalizado, d));
 
     const listas_por_curso = {};
-    const cursos = CURSOS_OFICIALES.map(c => {
+    const cursos = [];
+    const cursos_excluidos = [];
+
+    CURSOS_OFICIALES.forEach(c => {
         const ests = mapaEstPorCurso.get(c.normalizado) || [];
         const d = mapaDiario.get(c.normalizado);
         const tomada = Boolean(d && d.tomada !== 0);
+
+        const ev = ctxCierre ? evaluarExclusionCursoEnFecha(c.normalizado, fechaFinal, ctxCierre) : { excluido: false };
+        const habilCurso = habilFinal && !ev.excluido;
+        const motivoCurso = ev.excluido ? ev.motivo : motivoBloqueoFinal;
+        const diaInfoCurso = ev.excluido
+            ? { ...diaInfo, habil: false, esCierreSemestre: ev.tipo !== 'CURSO_CERRADO', esCursoExcluido: ev.tipo === 'CURSO_CERRADO', motivo: ev.motivo }
+            : diaInfo;
 
         const alumnos = ests.map(a => {
             const reg = mapaRegEst.get(a.id);
@@ -1134,12 +1460,12 @@ async function obtenerPaqueteOfflineDia(fechaStr = null, user = null) {
             curso: c.legible,
             curso_normalizado: c.normalizado,
             fecha: fechaFinal,
-            dia_info: diaInfo,
+            dia_info: diaInfoCurso,
             esFuturo,
             esFeriado: diaInfo.esFeriado,
             esFinDeSemana: diaInfo.esFinDeSemana && !diaInfo.esExtra,
-            habil: habilFinal,
-            motivoBloqueo: motivoBloqueoFinal,
+            habil: habilCurso,
+            motivoBloqueo: motivoCurso,
             tomada,
             matricula_total: alumnos.length,
             presentes: presentesCount,
@@ -1150,7 +1476,18 @@ async function obtenerPaqueteOfflineDia(fechaStr = null, user = null) {
             alumnos
         };
 
-        return {
+        if (ev.excluido) {
+            cursos_excluidos.push({
+                curso: c.legible,
+                curso_normalizado: c.normalizado,
+                nivel: c.nivel,
+                tipo: ev.tipo,
+                motivo: ev.motivo
+            });
+            return;
+        }
+
+        cursos.push({
             curso: c.legible,
             curso_normalizado: c.normalizado,
             nivel: c.nivel,
@@ -1161,7 +1498,7 @@ async function obtenerPaqueteOfflineDia(fechaStr = null, user = null) {
             tomada,
             registrado_nombre: d ? d.registrado_nombre : null,
             actualizado_en: d ? d.actualizado_en : null
-        };
+        });
     });
 
     return {
@@ -1170,6 +1507,7 @@ async function obtenerPaqueteOfflineDia(fechaStr = null, user = null) {
         permisos,
         total_cursos: cursos.length,
         cursos_tomados: cursos.filter(c => c.tomada).length,
+        cursos_excluidos,
         cursos_oficiales: CURSOS_OFICIALES,
         cursos,
         listas_por_curso,
@@ -1187,7 +1525,7 @@ async function guardarAsistenciaCurso({ curso, fecha = null, ausentesIds = [], o
     if (fechaFinal > hoyChile) {
         throw new Error(`No se puede registrar asistencia en una fecha futura (${fechaFinal}).`);
     }
-    const diaInfo = await verificarDiaAsistencia(fechaFinal);
+    const diaInfo = await verificarDiaAsistencia(fechaFinal, cursoNorm);
     if (!diaInfo.habil) {
         throw new Error(`No se puede registrar asistencia el ${fechaFinal}: ${diaInfo.motivo}.`);
     }
@@ -1264,7 +1602,7 @@ async function toggleCeldaAsistencia({ estudianteId, fecha, ausente, observacion
     if (fechaFinal > hoyChile) {
         throw new Error(`No se puede registrar asistencia en una fecha futura (${fechaFinal}).`);
     }
-    const diaInfo = await verificarDiaAsistencia(fechaFinal);
+    const diaInfo = await verificarDiaAsistencia(fechaFinal, est.curso_normalizado);
     if (!diaInfo.habil) {
         throw new Error(`Día bloqueado (${diaInfo.motivo}). No se puede editar asistencia.`);
     }
@@ -1384,22 +1722,44 @@ async function obtenerAsistenciaFecha(fecha = null) {
     const parsed = parsearFechaLocal(targetFecha);
     const anno = parsed ? parsed.anio : await obtenerAnnoActivoSistema();
     const diaInfo = await verificarDiaAsistencia(targetFecha);
+    const ctxCierre = diaInfo.esExtra ? null : await obtenerContextoCierreAsistencia(anno);
+
+    const cursosActivos = [];
+    const cursosExcluidos = [];
+    const setCursosActivosNorm = new Set();
+
+    CURSOS_OFICIALES.forEach(c => {
+        const ev = ctxCierre ? evaluarExclusionCursoEnFecha(c.normalizado, targetFecha, ctxCierre) : { excluido: false };
+        if (ev.excluido) {
+            cursosExcluidos.push({
+                curso: c.legible,
+                curso_normalizado: c.normalizado,
+                tipo: ev.tipo,
+                motivo: ev.motivo
+            });
+        } else {
+            setCursosActivosNorm.add(c.normalizado);
+            cursosActivos.push(c);
+        }
+    });
 
     const rows = await queryAll(`
         SELECT * FROM asistencia_diaria 
         WHERE fecha = ?
     `, [targetFecha]);
 
-    const items = ordenarPorCurso(rows.map(r => {
-        let ausentes = [];
-        try { ausentes = JSON.parse(r.alumnos_ausentes || '[]'); } catch (e) {}
-        return {
-            ...r,
-            curso: formatearCursoLegible(r.curso_normalizado || r.curso),
-            alumnos_ausentes: ausentes,
-            tomada: r.tomada !== 0
-        };
-    }), 'curso_normalizado');
+    const items = ordenarPorCurso(rows
+        .filter(r => setCursosActivosNorm.has(normalizarCurso(r.curso_normalizado || r.curso)))
+        .map(r => {
+            let ausentes = [];
+            try { ausentes = JSON.parse(r.alumnos_ausentes || '[]'); } catch (e) {}
+            return {
+                ...r,
+                curso: formatearCursoLegible(r.curso_normalizado || r.curso),
+                alumnos_ausentes: ausentes,
+                tomada: r.tomada !== 0
+            };
+        }), 'curso_normalizado');
 
     let totalMatricula = 0;
     let totalPresentes = 0;
@@ -1413,7 +1773,7 @@ async function obtenerAsistenciaFecha(fecha = null) {
 
     const porcentajeGlobal = totalMatricula > 0 ? Math.round((totalPresentes / totalMatricula) * 1000) / 10 : 0;
 
-    // Identificar cursos oficiales con matrícula activa pendientes de registro hoy
+    // Identificar cursos oficiales activos con matrícula pendientes de registro hoy
     const mapaRegistrados = new Set(items.filter(i => i.tomada).map(i => i.curso_normalizado));
     const conteosMatricula = await queryAll(
         `SELECT curso_normalizado, COUNT(*) as activos FROM asistencia_estudiantes
@@ -1422,9 +1782,11 @@ async function obtenerAsistenciaFecha(fecha = null) {
         [anno, targetFecha]
     );
     const mapaMat = new Map(conteosMatricula.map(c => [c.curso_normalizado, c.activos]));
-    const totalEstudiantesMatricula = conteosMatricula.reduce((acc, c) => acc + (c.activos || 0), 0);
+    const totalEstudiantesMatricula = conteosMatricula
+        .filter(c => setCursosActivosNorm.has(c.curso_normalizado))
+        .reduce((acc, c) => acc + (c.activos || 0), 0);
 
-    const cursosPendientes = CURSOS_OFICIALES
+    const cursosPendientes = cursosActivos
         .filter(c => !mapaRegistrados.has(c.normalizado))
         .map(c => ({
             curso: c.legible,
@@ -1436,9 +1798,10 @@ async function obtenerAsistenciaFecha(fecha = null) {
         fecha: targetFecha,
         dia_info: diaInfo,
         total_cursos: items.length,
-        total_cursos_oficiales: CURSOS_OFICIALES.length,
+        total_cursos_oficiales: cursosActivos.length,
         cursos_registrados: mapaRegistrados.size,
         cursos_pendientes: cursosPendientes,
+        cursos_excluidos: cursosExcluidos,
         total_estudiantes_matricula: totalEstudiantesMatricula,
         total_matricula: totalMatricula,
         total_presentes: totalPresentes,
@@ -1457,7 +1820,7 @@ async function obtenerPlanillaMensual(curso, anio, mes, annoCustom = null) {
     const y = parseInt(anio, 10);
     const m = parseInt(mes, 10);
     const annoEscolar = parseInt(annoCustom || y, 10);
-    const dias = await obtenerDiasMesAsistencia(y, m);
+    const dias = await obtenerDiasMesAsistencia(y, m, cursoNorm);
 
     const estudiantes = await queryAll(
         `SELECT * FROM asistencia_estudiantes
@@ -1499,7 +1862,7 @@ async function obtenerPlanillaMensual(curso, anio, mes, annoCustom = null) {
         }
     });
 
-    const diasTomados = dias.filter(d => !d.esFeriado && mapaDiario.has(d.fecha) && mapaDiario.get(d.fecha).tomada !== 0);
+    const diasTomados = dias.filter(d => !d.esFeriado && !d.esCerrado && mapaDiario.has(d.fecha) && mapaDiario.get(d.fecha).tomada !== 0);
 
     const estudiantesConMetricas = estudiantes.map((est, idx) => {
         const marcas = mapaAusencias[est.id] || {};
@@ -1537,9 +1900,13 @@ async function obtenerPlanillaMensual(curso, anio, mes, annoCustom = null) {
     const totalesPorDia = {};
     dias.forEach(d => {
         const diarioDia = mapaDiario.get(d.fecha);
-        const tomada = Boolean(!d.esFeriado && diarioDia && diarioDia.tomada !== 0);
+        const tomada = Boolean(!d.esFeriado && !d.esCerrado && diarioDia && diarioDia.tomada !== 0);
         if (d.esFeriado) {
-            totalesPorDia[d.fecha] = { matricula: 0, ausentes: 0, presentes: 0, completa: false, tomada: false, feriado: true };
+            totalesPorDia[d.fecha] = { matricula: 0, ausentes: 0, presentes: 0, completa: false, tomada: false, feriado: true, cerrado: false };
+            return;
+        }
+        if (d.esCerrado) {
+            totalesPorDia[d.fecha] = { matricula: 0, ausentes: 0, presentes: 0, completa: false, tomada: false, feriado: false, cerrado: true, motivo: d.motivo || '' };
             return;
         }
         let matriculaDia = 0;
@@ -1560,7 +1927,8 @@ async function obtenerPlanillaMensual(curso, anio, mes, annoCustom = null) {
             presentes: presentesDia,
             completa: tomada && matriculaDia > 0 && ausentesDia === 0,
             tomada,
-            feriado: false
+            feriado: false,
+            cerrado: false
         };
     });
 
@@ -2070,7 +2438,7 @@ async function recopilarResumenMensualCompleto(anio, mes) {
     }
 
     const dias = planillas[0] ? planillas[0].dias : await obtenerDiasMesAsistencia(y, m);
-    const diasHabiles = dias.filter(d => !d.esFeriado).length;
+    const diasHabiles = dias.filter(d => !d.esFeriado && !d.esCerrado).length;
 
     let sumaPresentesEst = 0;
     let sumaAusentesEst = 0;
@@ -2084,7 +2452,7 @@ async function recopilarResumenMensualCompleto(anio, mes) {
         let dias100 = 0;
 
         p.dias.forEach(d => {
-            if (d.esFeriado) return;
+            if (d.esFeriado || d.esCerrado) return;
             const tot = p.totales_por_dia[d.fecha];
             if (tot && tot.tomada) {
                 diasRegistrados++;
@@ -2182,6 +2550,7 @@ async function generarExcelMensual(datosMes) {
             const nombreMostrar = est.retirado ? `${est.nombre} (retirado)` : est.nombre;
             const celdas = p.dias.map(d => {
                 if (d.esFeriado) return 'FER';
+                if (d.esCerrado) return '—';
                 const totDia = p.totales_por_dia[d.fecha];
                 if (est.retirado && (!est.fecha_retiro || est.fecha_retiro <= d.fecha)) return '-';
                 if (est.ausencias && est.ausencias[d.fecha]) return 'A';
@@ -2190,10 +2559,10 @@ async function generarExcelMensual(datosMes) {
             aoa.push([est.numero || (idx + 1), nombreMostrar, ...celdas, `${est.porcentaje}%`]);
         });
 
-        aoa.push(['', 'TOTAL MATRÍCULA (Activos):', ...p.dias.map(d => d.esFeriado ? 'FER' : (p.totales_por_dia[d.fecha] ? p.totales_por_dia[d.fecha].matricula : 0)), '']);
-        aoa.push(['', 'Total Ausentes:', ...p.dias.map(d => d.esFeriado ? 'FER' : (p.totales_por_dia[d.fecha] ? p.totales_por_dia[d.fecha].ausentes : 0)), '']);
-        aoa.push(['', 'Total Asistentes:', ...p.dias.map(d => d.esFeriado ? 'FER' : (p.totales_por_dia[d.fecha] ? p.totales_por_dia[d.fecha].presentes : 0)), '']);
-        aoa.push(['', 'Asistencia Completa:', ...p.dias.map(d => d.esFeriado ? 'FER' : (p.totales_por_dia[d.fecha] && p.totales_por_dia[d.fecha].completa ? 'SI' : 'NO')), '']);
+        aoa.push(['', 'TOTAL MATRÍCULA (Activos):', ...p.dias.map(d => d.esFeriado ? 'FER' : (d.esCerrado ? '—' : (p.totales_por_dia[d.fecha] ? p.totales_por_dia[d.fecha].matricula : 0))), '']);
+        aoa.push(['', 'Total Ausentes:', ...p.dias.map(d => d.esFeriado ? 'FER' : (d.esCerrado ? '—' : (p.totales_por_dia[d.fecha] ? p.totales_por_dia[d.fecha].ausentes : 0))), '']);
+        aoa.push(['', 'Total Asistentes:', ...p.dias.map(d => d.esFeriado ? 'FER' : (d.esCerrado ? '—' : (p.totales_por_dia[d.fecha] ? p.totales_por_dia[d.fecha].presentes : 0))), '']);
+        aoa.push(['', 'Asistencia Completa:', ...p.dias.map(d => d.esFeriado ? 'FER' : (d.esCerrado ? '—' : (p.totales_por_dia[d.fecha] && p.totales_por_dia[d.fecha].completa ? 'SI' : 'NO'))), '']);
 
         const wsCurso = xlsx.utils.aoa_to_sheet(aoa);
         wsCurso['!cols'] = [
@@ -2508,15 +2877,18 @@ async function recopilarResumenSemanalCompleto(fechaStr = null) {
     let sumaAusentesGlobal = 0;
     let sumaEvaluadosGlobal = 0;
 
-    const resumenCursos = CURSOS_OFICIALES.map(c => {
+    const resumenCursosRaw = CURSOS_OFICIALES.map(c => {
         const porDia = {};
         let matriculaRef = 0;
         let diasRegistrados = 0;
         let asistenciasAcum = 0;
         let ausenciasAcum = 0;
         let dias100 = 0;
+        let diasExcluido = 0;
 
-        datosPorFecha.forEach(({ infoDia }) => {
+        datosPorFecha.forEach(({ infoDia, asistDia }) => {
+            const excluidoHoy = (asistDia.cursos_excluidos || []).some(ex => ex.curso_normalizado === c.normalizado);
+            if (excluidoHoy) diasExcluido++;
             const cData = mapasCursoPorFecha.get(infoDia.fecha)?.get(c.normalizado);
             if (cData && cData.tomada) {
                 diasRegistrados++;
@@ -2566,9 +2938,14 @@ async function recopilarResumenSemanalCompleto(fechaStr = null) {
             ausencias_acum: ausenciasAcum,
             porcentaje: pctSem,
             dias_100: dias100,
-            por_dia: porDia
+            por_dia: porDia,
+            _excluidoTodaSemana: (diasExcluido === datosPorFecha.length && diasRegistrados === 0)
         };
     });
+
+    const resumenCursos = resumenCursosRaw
+        .filter(r => !r._excluidoTodaSemana)
+        .map(({ _excluidoTodaSemana, ...rest }) => rest);
 
     const detalleAusentes = [];
     datosPorFecha.forEach(({ infoDia, asistDia }) => {
@@ -3122,6 +3499,7 @@ async function enviarResumenesBloque1({ fecha = null, forzar = false, usuarioTri
     }
 
     const asistenciaData = await obtenerAsistenciaFecha(fechaReporte);
+    const setExcluidosHoy = new Set((asistenciaData.cursos_excluidos || []).map(ex => ex.curso_normalizado));
     const mapaAsistencia = new Map();
     (asistenciaData.cursos || []).forEach(c => {
         mapaAsistencia.set(c.curso_normalizado, c);
@@ -3133,6 +3511,16 @@ async function enviarResumenesBloque1({ fecha = null, forzar = false, usuarioTri
     const resultados = [];
 
     for (const doc of docentesBloque1) {
+        const cursosActivosDoc = (doc.cursos || []).filter(c => !setExcluidosHoy.has(c.curso_normalizado));
+        if (cursosActivosDoc.length === 0) {
+            omitidos++;
+            resultados.push({
+                profesor: doc.profesor_nombre,
+                estado: 'Omitido',
+                motivo: 'Sus cursos del primer bloque están excluidos / semestre cerrado en esta fecha'
+            });
+            continue;
+        }
         if (!doc.profesor_email) {
             omitidos++;
             resultados.push({
@@ -3167,7 +3555,7 @@ async function enviarResumenesBloque1({ fecha = null, forzar = false, usuarioTri
         const cursosNombres = [];
         let tarjetasCursosHtml = '';
 
-        doc.cursos.forEach(c => {
+        cursosActivosDoc.forEach(c => {
             cursosNombres.push(c.curso);
             const asist = mapaAsistencia.get(c.curso_normalizado);
 
@@ -3381,6 +3769,11 @@ module.exports = {
     inicializarTablasAsistencia,
     obtenerConfiguracion,
     guardarConfiguracion,
+    obtenerContextoCierreAsistencia,
+    evaluarExclusionCursoEnFecha,
+    listarCursosCierre,
+    guardarCursosCierre,
+    eliminarCursoCierre,
     evaluarPermisosAsistencia,
     verificarDiaAsistencia,
     obtenerDiasMesAsistencia,

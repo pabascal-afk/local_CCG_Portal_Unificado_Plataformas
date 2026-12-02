@@ -576,6 +576,35 @@ router.put('/config', requireAdminAsistencia, async (req, res) => {
         const config = await asistenciaService.guardarConfiguracion(req.body || {}, req.user);
         res.json({ success: true, config });
     } catch (e) {
+        res.status(400).json({ error: e.message });
+    }
+});
+
+router.get('/cursos-cierre', requireGestorAsistencia, async (req, res) => {
+    try {
+        const anno = req.query.anno ? parseInt(req.query.anno, 10) : null;
+        const rows = await asistenciaService.listarCursosCierre(anno);
+        res.json(rows);
+    } catch (e) {
+        res.status(500).json({ error: e.message });
+    }
+});
+
+router.post('/cursos-cierre', requireAdminAsistencia, async (req, res) => {
+    try {
+        const rows = await asistenciaService.guardarCursosCierre(req.body || {}, req.user);
+        res.json({ success: true, reglas: rows });
+    } catch (e) {
+        res.status(400).json({ error: e.message });
+    }
+});
+
+router.delete('/cursos-cierre/:id', requireAdminAsistencia, async (req, res) => {
+    try {
+        const ok = await asistenciaService.eliminarCursoCierre(parseInt(req.params.id, 10), req.user);
+        if (!ok) return res.status(404).json({ error: 'Regla de exclusión no encontrada.' });
+        res.json({ success: true });
+    } catch (e) {
         res.status(500).json({ error: e.message });
     }
 });

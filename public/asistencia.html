@@ -332,6 +332,11 @@
       background-color: #e2e8f0 !important;
       color: #64748b;
     }
+    .celda-cerrado {
+      background-color: #e2e8f0 !important;
+      color: #64748b !important;
+      font-style: italic;
+    }
     .celda-presente {
       color: #16a34a;
     }
@@ -450,6 +455,7 @@
           <div id="tomaChipsCursos" class="chips-container">
             <div class="chip-curso">Cargando cursos...</div>
           </div>
+          <div id="tomaCursosExcluidosInfo" class="small text-muted mt-2 d-none"></div>
 
           <div class="d-flex flex-wrap justify-content-between align-items-center mt-2 pt-2 border-top gap-2">
             <div>
@@ -574,6 +580,7 @@
             </div>
           </div>
         </div>
+        <div id="alertaCursosExcluidos" class="alert alert-secondary py-2 px-3 d-none mb-3 small"></div>
 
         <!-- Tarjeta Personal Docente Bloque 1 -->
         <div id="seccionDocenteBloque1" class="d-none">
@@ -674,7 +681,8 @@
           <div class="mt-2 small text-muted" id="mensualHint">
             Leyenda: <span class="badge bg-danger-subtle text-danger border">A</span> Ausente ·
             <span class="text-success fw-bold">P</span> Presente ·
-            <span class="badge bg-secondary-subtle text-secondary">FER</span> Feriado.
+            <span class="badge bg-secondary-subtle text-secondary">FER</span> Feriado ·
+            <span class="badge bg-light text-secondary border">—</span> Curso cerrado / Fin de semestre.
             <span id="mensualEditHint" class="d-none text-primary fw-semibold ms-2">Haz clic en cualquier celda de día para marcar/desmarcar ausencia.</span>
           </div>
         </div>
@@ -738,6 +746,95 @@
       <!-- TAB 5: CONFIGURACIÓN, FERIADOS Y LOGS                   -->
       <!-- ======================================================= -->
       <div class="tab-pane fade" id="pane-config" role="tabpanel">
+        <!-- Calendario de Cierre de Semestre y Exclusión Diferenciada por Curso -->
+        <div class="card-custom p-4 mb-3">
+          <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+            <div>
+              <h5 class="fw-bold mb-1"><i class="bi bi-calendar2-check text-primary me-2"></i>Cierre de Semestre y Cursos con Término Diferenciado</h5>
+              <div class="text-muted small">Define el cierre de semestre general y selecciona cursos para dejar de contarlos desde cierta fecha (ej. 4° Medios salen antes, o Kinder termina después del cierre general).</div>
+            </div>
+          </div>
+
+          <div class="row g-4">
+            <!-- Sub-bloque A: Fechas de Semestre -->
+            <div class="col-lg-5 border-end-lg">
+              <h6 class="fw-bold text-dark mb-2"><i class="bi bi-calendar-range me-1 text-primary"></i>Fechas de Cierre de Semestre</h6>
+              <form id="formFechasSemestre" onsubmit="guardarFechasSemestre(event)">
+                <div class="mb-2">
+                  <label class="form-label small fw-semibold mb-1" for="cfgCierreSem1">Cierre 1° Semestre (último día de clases 1° Sem.)</label>
+                  <input type="date" id="cfgCierreSem1" class="form-control form-control-sm">
+                </div>
+                <div class="mb-2">
+                  <label class="form-label small fw-semibold mb-1" for="cfgInicioSem2">Inicio 2° Semestre (opcional, para bloquear receso de invierno)</label>
+                  <input type="date" id="cfgInicioSem2" class="form-control form-control-sm">
+                </div>
+                <div class="mb-2">
+                  <label class="form-label small fw-semibold mb-1" for="cfgCierreSem2">Cierre 2° Semestre / Año Escolar (último día general)</label>
+                  <input type="date" id="cfgCierreSem2" class="form-control form-control-sm">
+                </div>
+                <div class="alert alert-info py-2 px-3 small mb-3">
+                  <i class="bi bi-info-circle me-1"></i>
+                  Si un curso tiene regla propia en el panel derecho (ej. <strong>Kinder</strong> hasta 15 días después del cierre general), su propia fecha prevalece sobre el cierre general.
+                </div>
+                <div class="d-flex gap-2">
+                  <button type="submit" class="btn btn-primary btn-sm fw-semibold flex-grow-1" id="btnGuardarFechasSemestre">
+                    <i class="bi bi-check2-circle me-1"></i> Guardar Fechas de Semestre
+                  </button>
+                  <button type="button" class="btn btn-outline-secondary btn-sm" onclick="limpiarFechasSemestre()" title="Limpiar campos de fechas">
+                    Limpiar
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <!-- Sub-bloque B: Cursos con término anticipado o extendido -->
+            <div class="col-lg-7">
+              <h6 class="fw-bold text-dark mb-2"><i class="bi bi-mortarboard me-1 text-danger"></i>No contar cursos desde cierta fecha (o extender fecha propia)</h6>
+              <div class="d-flex flex-wrap gap-1 mb-2">
+                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size:0.75rem;" onclick="seleccionarGrupoCursosCierre('kinder')">Kinder</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size:0.75rem;" onclick="seleccionarGrupoCursosCierre('basica14')">1° a 4° Básico</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size:0.75rem;" onclick="seleccionarGrupoCursosCierre('basica58')">5° a 8° Básico</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2" style="font-size:0.75rem;" onclick="seleccionarGrupoCursosCierre('media13')">I° a III° Medio</button>
+                <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 fw-semibold" style="font-size:0.75rem;" onclick="seleccionarGrupoCursosCierre('media4')">IV° Medios</button>
+                <button type="button" class="btn btn-outline-dark btn-sm py-0 px-2" style="font-size:0.75rem;" onclick="seleccionarGrupoCursosCierre('todos')">Todos</button>
+                <button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" style="font-size:0.75rem;" onclick="seleccionarGrupoCursosCierre('ninguno')">Ninguno</button>
+              </div>
+
+              <div id="cierreCursosChecklist" class="d-flex flex-wrap gap-1 p-2 rounded border bg-light mb-2" style="max-height: 125px; overflow-y: auto;"></div>
+
+              <form class="row g-2 align-items-end mb-3" onsubmit="guardarReglaCursosCierre(event)">
+                <div class="col-sm-4">
+                  <label class="form-label small fw-semibold mb-1" for="cierreCursoFecha">No contar desde (inclusive)</label>
+                  <input type="date" id="cierreCursoFecha" class="form-control form-control-sm" required>
+                </div>
+                <div class="col-sm-5">
+                  <label class="form-label small fw-semibold mb-1" for="cierreCursoMotivo">Motivo (opcional)</label>
+                  <input type="text" id="cierreCursoMotivo" class="form-control form-control-sm" placeholder="Ej: Egreso 4° Medio / Fin clases Kinder">
+                </div>
+                <div class="col-sm-3">
+                  <button type="submit" class="btn btn-success btn-sm fw-semibold w-100">
+                    <i class="bi bi-plus-lg me-1"></i> Aplicar
+                  </button>
+                </div>
+              </form>
+
+              <div class="table-responsive" style="max-height: 190px; overflow-y: auto;">
+                <table class="table table-sm table-hover align-middle mb-0" style="font-size: 0.82rem;">
+                  <thead class="table-light">
+                    <tr>
+                      <th>Curso</th>
+                      <th>No contar desde</th>
+                      <th>Motivo</th>
+                      <th class="text-end">Quitar</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tablaCursosCierreBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div class="row g-3 mb-4">
           <!-- Columna Izquierda: Config Envíos y Permisos -->
           <div class="col-lg-6">
@@ -1133,6 +1230,8 @@
     let cursoTomaActual = 'Kinder A';
     let hoyTomaISO = '';
     let estadoCursosDia = [];
+    let estadoDiaInfoToma = null;
+    let cursosExcluidosToma = [];
     let tomaFormActual = null;
     let tomaAusentesSet = new Set();
     let tomaDirty = false;
@@ -1296,12 +1395,26 @@
       setFontSize(s);
     }
 
+    function renderizarInfoCursosExcluidosToma(excluidos) {
+      const el = document.getElementById('tomaCursosExcluidosInfo');
+      if (!el) return;
+      if (!excluidos || excluidos.length === 0) {
+        el.classList.add('d-none');
+        el.innerHTML = '';
+        return;
+      }
+      el.classList.remove('d-none');
+      el.innerHTML = `<i class="bi bi-calendar-check me-1 text-secondary"></i><strong>Cursos no contabilizados hoy (${excluidos.length}):</strong> ${excluidos.map(x => `<span class="badge bg-light text-secondary border me-1">${escapeHtml(x.curso)}</span>`).join('')}`;
+    }
+
     async function cargarTomaCursosEstado() {
       try {
         const res = await fetch('/api/asistencia/cursos-estado');
         if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
         estadoCursosDia = data.cursos || [];
+        estadoDiaInfoToma = data.dia_info || null;
+        cursosExcluidosToma = data.cursos_excluidos || [];
         if (data.fecha) {
           hoyTomaISO = data.fecha;
           actualizarBadgeFechaHoyToma(hoyTomaISO);
@@ -1316,25 +1429,41 @@
             }
           });
         }
+        if (estadoCursosDia.length > 0 && !estadoCursosDia.some(c => c.curso === cursoTomaActual || c.curso_normalizado === cursoTomaActual)) {
+          cursoTomaActual = estadoCursosDia[0].curso;
+        }
         const totalTomados = estadoCursosDia.filter(c => c.tomada).length;
-        document.getElementById('tomaProgresoBadge').innerText = `${totalTomados} / ${data.total_cursos || 26} tomados`;
+        const totalActivos = data.total_cursos !== undefined ? data.total_cursos : estadoCursosDia.length;
+        document.getElementById('tomaProgresoBadge').innerText = `${totalTomados} / ${totalActivos} tomados`;
         renderTomaChips();
+        renderizarInfoCursosExcluidosToma(cursosExcluidosToma);
       } catch (_) {
         const pkg = window.CCGSync ? await CCGSync.leerPaqueteAsistencia() : null;
         if (pkg && Array.isArray(pkg.cursos)) {
           estadoCursosDia = pkg.cursos;
+          estadoDiaInfoToma = pkg.dia_info || null;
+          cursosExcluidosToma = pkg.cursos_excluidos || [];
           if (pkg.fecha) {
             hoyTomaISO = pkg.fecha;
             actualizarBadgeFechaHoyToma(hoyTomaISO);
           }
-          document.getElementById('tomaProgresoBadge').innerText = `${pkg.cursos_tomados || 0} / ${pkg.total_cursos || 26} tomados`;
+          if (estadoCursosDia.length > 0 && !estadoCursosDia.some(c => c.curso === cursoTomaActual || c.curso_normalizado === cursoTomaActual)) {
+            cursoTomaActual = estadoCursosDia[0].curso;
+          }
+          const totalActivos = pkg.total_cursos !== undefined ? pkg.total_cursos : estadoCursosDia.length;
+          document.getElementById('tomaProgresoBadge').innerText = `${pkg.cursos_tomados || 0} / ${totalActivos} tomados`;
           renderTomaChips();
+          renderizarInfoCursosExcluidosToma(cursosExcluidosToma);
         }
       }
     }
 
     function renderTomaChips() {
       const cont = document.getElementById('tomaChipsCursos');
+      if (!estadoCursosDia || estadoCursosDia.length === 0) {
+        cont.innerHTML = '<div class="text-muted small fst-italic py-1"><i class="bi bi-calendar-x me-1"></i>No hay cursos habilitados para toma de asistencia en esta fecha.</div>';
+        return;
+      }
       cont.innerHTML = estadoCursosDia.map(c => {
         const isActive = (c.curso === cursoTomaActual || c.curso_normalizado === cursoTomaActual);
         const clsPend = c.pendiente_sync ? 'pendiente-sync' : '';
@@ -1443,6 +1572,22 @@
       const btnGuardar = document.getElementById('btnGuardarToma');
       const btnAnular = document.getElementById('btnAnularTomaDia');
       if (btnAnular) btnAnular.classList.add('d-none');
+
+      if (!estadoCursosDia || estadoCursosDia.length === 0 || !nombreCurso) {
+        tomaFormActual = null;
+        tomaAusentesSet = new Set();
+        actualizarContadoresToma();
+        btnGuardar.classList.add('d-none');
+        document.getElementById('tomaFechaLegible').innerText = (estadoDiaInfoToma && estadoDiaInfoToma.fechaLegible) ? estadoDiaInfoToma.fechaLegible : 'Fecha sin cursos activos';
+        document.getElementById('tomaUltimoRegistroInfo').innerText = (estadoDiaInfoToma && estadoDiaInfoToma.motivo) ? estadoDiaInfoToma.motivo : 'Semestre cerrado o todos los cursos finalizados.';
+        cont.innerHTML = `<div class="text-center py-5 px-3 text-secondary">
+          <i class="bi bi-calendar-check fs-1 text-secondary d-block mb-2"></i>
+          <h5 class="fw-bold">${escapeHtml((estadoDiaInfoToma && estadoDiaInfoToma.motivo) || 'Sin cursos habilitados en esta fecha')}</h5>
+          <p class="mb-0 small">No hay cursos activos configurados para toma de asistencia hoy.</p>
+        </div>`;
+        return;
+      }
+
       cont.innerHTML = '<div class="text-center py-5 text-muted"><div class="spinner-border text-primary spinner-border-sm me-2"></div>Cargando estudiantes...</div>';
 
       const norm = window.CCGSync ? CCGSync.normalizarCursoClave(nombreCurso) : nombreCurso.toUpperCase();
@@ -1684,11 +1829,23 @@
         document.getElementById('kpiPresentes').innerText = Number(data.total_presentes || 0).toLocaleString('es-CL');
         document.getElementById('kpiMatriculaTotal').innerText = `de ${Number(data.total_matricula || 0).toLocaleString('es-CL')} alumnos`;
         document.getElementById('kpiAusentes').innerText = Number(data.total_ausentes || 0).toLocaleString('es-CL');
-        document.getElementById('kpiCursos').innerText = `${data.cursos_registrados || 0} / ${data.total_cursos_oficiales || 26}`;
+        const totalOficDia = data.total_cursos_oficiales !== undefined ? data.total_cursos_oficiales : 26;
+        document.getElementById('kpiCursos').innerText = `${data.cursos_registrados || 0} / ${totalOficDia}`;
         document.getElementById('kpiFechaText').innerText = data.dia_info ? data.dia_info.fechaLegible : data.fecha;
         document.getElementById('resumenDiaBadge').innerText = data.dia_info && !data.dia_info.habil ? `⚠️ ${data.dia_info.motivo}` : (data.dia_info ? data.dia_info.diaSemana : '');
 
         renderizarPendientes(data.cursos_pendientes || []);
+        const alExcl = document.getElementById('alertaCursosExcluidos');
+        if (alExcl) {
+          const excls = data.cursos_excluidos || [];
+          if (excls.length > 0) {
+            alExcl.classList.remove('d-none');
+            alExcl.innerHTML = `<i class="bi bi-calendar2-x me-1"></i><strong>Cursos fuera de cómputo en esta fecha (${excls.length}):</strong> ${excls.map(x => `<span class="badge bg-white text-secondary border me-1">${escapeHtml(x.curso)}</span>`).join('')}`;
+          } else {
+            alExcl.classList.add('d-none');
+            alExcl.innerHTML = '';
+          }
+        }
         renderizarSeccionDocente(data.mis_cursos_bloque1 || []);
         renderizarNovedadesDia(data.novedades_dia || []);
         filtrarTablaResumen();
@@ -1897,17 +2054,18 @@
           <tr>
             <th class="libro-sticky-num" rowspan="2">N°</th>
             <th class="libro-sticky-nom" rowspan="2">${escapeHtml(data.curso)} · ${escapeHtml(data.mes_nombre)} ${data.anio}</th>
-            ${dias.map(d => `<th class="${d.esFeriado ? 'celda-feriado' : ''}">${escapeHtml(d.diaCorto)}</th>`).join('')}
+            ${dias.map(d => `<th class="${d.esFeriado ? 'celda-feriado' : (d.esCerrado ? 'celda-cerrado' : '')}">${escapeHtml(d.diaCorto)}</th>`).join('')}
             <th rowspan="2" style="min-width: 55px;">% Mes</th>
           </tr>
           <tr>
-            ${dias.map(d => `<th class="${d.esFeriado ? 'celda-feriado' : ''}" title="${escapeHtml(d.motivo || d.fecha)}">${d.dia}</th>`).join('')}
+            ${dias.map(d => `<th class="${d.esFeriado ? 'celda-feriado' : (d.esCerrado ? 'celda-cerrado' : '')}" title="${escapeHtml(d.motivo || d.fecha)}">${d.dia}</th>`).join('')}
           </tr>
         `;
 
         let tbody = data.estudiantes.map((est, idx) => {
           const celdas = dias.map(d => {
             if (d.esFeriado) return '<td class="celda-dia celda-feriado" title="Feriado">F</td>';
+            if (d.esCerrado) return `<td class="celda-dia celda-cerrado" title="${escapeHtml(d.motivo || 'Curso cerrado / Fin de semestre')}">—</td>`;
             const tot = data.totales_por_dia[d.fecha];
             const aus = Boolean(est.ausencias && est.ausencias[d.fecha]);
             const inactivo = est.retirado && (!est.fecha_retiro || est.fecha_retiro <= d.fecha);
@@ -1959,6 +2117,7 @@
             <td class="libro-sticky-nom text-end">${fr.titulo}</td>
             ${dias.map(d => {
               if (d.esFeriado) return '<td class="celda-dia celda-feriado">-</td>';
+              if (d.esCerrado) return `<td class="celda-dia celda-cerrado" title="${escapeHtml(d.motivo || 'Cerrado')}">—</td>`;
               const tot = data.totales_por_dia[d.fecha];
               if (!tot) return '<td class="celda-dia">-</td>';
               if (fr.key === 'completa') return `<td class="celda-dia">${tot.tomada ? (tot.completa ? '✅' : '—') : ''}</td>`;
@@ -1974,6 +2133,7 @@
             <td class="libro-sticky-nom text-end small text-danger fw-bold">Anular día:</td>
             ${dias.map(d => {
               if (d.esFeriado) return '<td class="celda-dia celda-feriado"></td>';
+              if (d.esCerrado) return '<td class="celda-dia celda-cerrado"></td>';
               const tot = data.totales_por_dia[d.fecha];
               if (!tot || !tot.tomada) return '<td class="celda-dia"></td>';
               const [yy, mm, dd] = d.fecha.split('-');
@@ -2276,6 +2436,7 @@
     // TAB 5: CONFIGURACIÓN, FERIADOS, NOVEDADES Y LOGS
     // -------------------------------------------------------------
     async function cargarTabConfig() {
+      renderChecklistCursosCierre();
       try {
         const res = await fetch('/api/asistencia/config');
         const cfg = await res.json();
@@ -2287,9 +2448,129 @@
         document.getElementById('cfgEncargados').value = (cfg.encargados_asistencia || []).join(', ');
         document.getElementById('cfgPermitirDocentes').checked = !!cfg.permitir_toma_docentes;
         document.getElementById('cfgPermitirPasadoDocentes').checked = !!cfg.permitir_editar_pasado_docentes;
+        document.getElementById('cfgCierreSem1').value = cfg.cierre_semestre_1 || '';
+        document.getElementById('cfgInicioSem2').value = cfg.inicio_semestre_2 || '';
+        document.getElementById('cfgCierreSem2').value = cfg.cierre_semestre_2 || '';
       } catch (e) {}
+      cargarCursosCierre();
       cargarDiasEspeciales();
       cargarHistorialNovedades();
+    }
+
+    function renderChecklistCursosCierre() {
+      const cont = document.getElementById('cierreCursosChecklist');
+      if (!cont) return;
+      const lista = cursosOficiales && cursosOficiales.length ? cursosOficiales : [];
+      cont.innerHTML = lista.map((c, idx) => `
+        <div class="form-check form-check-inline m-0 bg-white border rounded px-2 py-1">
+          <input class="form-check-input chk-curso-cierre" type="checkbox" id="chkCursoCierre_${idx}" value="${escapeHtml(c.legible)}">
+          <label class="form-check-label small" for="chkCursoCierre_${idx}" style="font-size:0.78rem; cursor:pointer;">${escapeHtml(c.legible)}</label>
+        </div>
+      `).join('');
+    }
+
+    function seleccionarGrupoCursosCierre(grupo) {
+      document.querySelectorAll('.chk-curso-cierre').forEach(chk => {
+        const v = chk.value;
+        if (grupo === 'todos') { chk.checked = true; return; }
+        if (grupo === 'ninguno') { chk.checked = false; return; }
+        if (grupo === 'kinder') { chk.checked = /^Kinder/i.test(v); return; }
+        if (grupo === 'basica14') { chk.checked = /^[1-4]°\s*Básico/i.test(v); return; }
+        if (grupo === 'basica58') { chk.checked = /^[5-8]°\s*Básico/i.test(v); return; }
+        if (grupo === 'media13') { chk.checked = /^(I|II|III)°\s*Medio/i.test(v); return; }
+        if (grupo === 'media4') { chk.checked = /^IV°\s*Medio/i.test(v); return; }
+      });
+    }
+
+    async function guardarFechasSemestre(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btnGuardarFechasSemestre');
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/asistencia/config', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            cierre_semestre_1: document.getElementById('cfgCierreSem1').value || '',
+            inicio_semestre_2: document.getElementById('cfgInicioSem2').value || '',
+            cierre_semestre_2: document.getElementById('cfgCierreSem2').value || ''
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Error guardando fechas de semestre');
+        Swal.fire('Guardado', 'Fechas de cierre de semestre actualizadas correctamente.', 'success');
+        cargarResumenDiario();
+        cargarTomaCursosEstado();
+      } catch (err) {
+        Swal.fire('Error', err.message, 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function limpiarFechasSemestre() {
+      document.getElementById('cfgCierreSem1').value = '';
+      document.getElementById('cfgInicioSem2').value = '';
+      document.getElementById('cfgCierreSem2').value = '';
+    }
+
+    async function cargarCursosCierre() {
+      const tbody = document.getElementById('tablaCursosCierreBody');
+      if (!tbody) return;
+      try {
+        const res = await fetch('/api/asistencia/cursos-cierre');
+        const rows = await res.json();
+        if (!rows || rows.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="4" class="text-center py-3 text-muted">Sin cursos con fecha de exclusión diferenciada.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = rows.map(r => `
+          <tr>
+            <td class="fw-semibold">${escapeHtml(r.curso)}</td>
+            <td class="font-monospace fw-bold text-primary">${escapeHtml(r.fecha_exclusion_desde)}</td>
+            <td>${escapeHtml(r.motivo || '-')}</td>
+            <td class="text-end"><button type="button" class="btn btn-sm btn-outline-danger py-0 px-1" onclick="eliminarCursoCierre(${r.id})"><i class="bi bi-trash"></i></button></td>
+          </tr>
+        `).join('');
+      } catch (e) {
+        tbody.innerHTML = '<tr><td colspan="4" class="text-center py-2 text-danger">Error cargando reglas</td></tr>';
+      }
+    }
+
+    async function guardarReglaCursosCierre(e) {
+      e.preventDefault();
+      const cursosSel = Array.from(document.querySelectorAll('.chk-curso-cierre:checked')).map(c => c.value);
+      if (cursosSel.length === 0) {
+        return Swal.fire('Atención', 'Selecciona al menos un curso de la lista.', 'warning');
+      }
+      const fecha = document.getElementById('cierreCursoFecha').value;
+      const motivo = document.getElementById('cierreCursoMotivo').value.trim();
+      try {
+        const res = await fetch('/api/asistencia/cursos-cierre', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ cursos: cursosSel, fecha_exclusion_desde: fecha, motivo })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Error guardando exclusión de cursos');
+        document.getElementById('cierreCursoMotivo').value = '';
+        seleccionarGrupoCursosCierre('ninguno');
+        cargarCursosCierre();
+        cargarResumenDiario();
+        cargarTomaCursosEstado();
+        Swal.fire('Aplicado', `Regla guardada para ${cursosSel.length} curso(s) desde ${fecha}.`, 'success');
+      } catch (err) {
+        Swal.fire('Error', err.message, 'error');
+      }
+    }
+
+    async function eliminarCursoCierre(id) {
+      const res = await fetch(`/api/asistencia/cursos-cierre/${id}`, { method: 'DELETE' });
+      if (res.ok) {
+        cargarCursosCierre();
+        cargarResumenDiario();
+        cargarTomaCursosEstado();
+      }
     }
 
     async function guardarConfigNativa(e) {
@@ -2529,11 +2810,13 @@
         ini = iso(firstPrev);
         fin = iso(lastPrev);
       } else if (tipo === 'sem1') {
-        ini = `${anno}-03-01`;
-        fin = `${anno}-07-15`;
+        const cal = infOpcionesCache.calendarioSemestre || {};
+        ini = cal.fecha_inicio_anno || `${anno}-03-01`;
+        fin = cal.cierre_semestre_1 || `${anno}-07-15`;
       } else if (tipo === 'sem2') {
-        ini = `${anno}-07-16`;
-        fin = `${anno}-12-31`;
+        const cal = infOpcionesCache.calendarioSemestre || {};
+        ini = cal.inicio_semestre_2 || `${anno}-07-16`;
+        fin = cal.cierre_semestre_2 || `${anno}-12-31`;
       }
 
       document.getElementById('infFechaIni').value = ini;

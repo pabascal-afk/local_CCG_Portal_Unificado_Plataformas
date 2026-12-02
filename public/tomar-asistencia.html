@@ -347,6 +347,19 @@
         return false;
       }
 
+      if (estadosCursos.length === 0) {
+        renderChips();
+        document.getElementById('loader').classList.add('hidden');
+        document.getElementById('main-content').classList.remove('hidden');
+        document.getElementById('aviso-curso-actual').innerText = 'Sin cursos activos';
+        document.getElementById('fecha-hoy').textContent = (pkg.dia_info ? pkg.dia_info.fechaLegible : pkg.fecha) || '';
+        document.getElementById('count-presentes').innerText = '0';
+        document.getElementById('count-ausentes').innerText = '0';
+        document.getElementById('lista-estudiantes').innerHTML = `<div style="padding:40px 20px;color:#64748b;"><h3>${escapeHtml((pkg.dia_info && pkg.dia_info.motivo) || 'Semestre cerrado / Sin cursos habilitados')}</h3><p>No hay cursos contabilizados para tomar asistencia hoy.</p></div>`;
+        document.getElementById('btn-guardar').style.display = 'none';
+        return true;
+      }
+
       if (estadosCursos.length > 0 && !estadosCursos.some(c => c.curso === cursoActual)) {
         cursoActual = estadosCursos[0].curso;
       }
@@ -409,13 +422,18 @@
 
     function renderChips() {
       const cont = document.getElementById('chips-cursos');
+      if (!estadosCursos || estadosCursos.length === 0) {
+        cont.innerHTML = '<span class="small" style="color:#64748b;">Sin cursos habilitados hoy</span>';
+        return;
+      }
+      const exclCount = (paqueteOfflineActual && Array.isArray(paqueteOfflineActual.cursos_excluidos)) ? paqueteOfflineActual.cursos_excluidos.length : 0;
       cont.innerHTML = estadosCursos.map(c => {
         const activeClass = c.curso === cursoActual ? 'active' : '';
         const pendClass = c.pendiente_sync ? 'pendiente-sync' : '';
         const tomadaClass = (!c.pendiente_sync && c.tomada) ? 'tomada' : '';
         const checkTxt = c.pendiente_sync ? '⏳ ' : (c.tomada ? '✓ ' : '');
         return `<button type="button" class="chip ${tomadaClass} ${pendClass} ${activeClass}" onclick="cambiarCurso('${escapeHtml(c.curso)}')">${checkTxt}${escapeHtml(c.curso)}</button>`;
-      }).join('');
+      }).join('') + (exclCount > 0 ? `<span class="chip" style="opacity:0.65; cursor:default;" title="Cursos excluidos o con término anticipado">${exclCount} finalizado(s)</span>` : '');
     }
 
     async function cambiarCurso(nuevoCurso) {

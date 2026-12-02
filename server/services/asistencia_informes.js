@@ -79,6 +79,8 @@ async function obtenerOpcionesInforme({ anno = null, curso = null, incluirRetira
     sqlEst += " ORDER BY curso_normalizado ASC, orden ASC, nombre ASC";
     const estudiantes = await queryAll(sqlEst, paramsEst);
 
+    const cfgAsis = await asistenciaService.obtenerConfiguracion();
+
     return {
         annoActivo,
         annosDisponibles: Array.from(annosSet).sort((a, b) => b - a),
@@ -86,7 +88,13 @@ async function obtenerOpcionesInforme({ anno = null, curso = null, incluirRetira
         fechaMaxima: fechasMax[fechasMax.length - 1] || asistenciaService.obtenerFechaHoraChile().fecha,
         totalDiasRegistrados: rangoDiaria ? (rangoDiaria.total_dias || 0) : 0,
         cursos: asistenciaService.CURSOS_OFICIALES,
-        estudiantes
+        estudiantes,
+        calendarioSemestre: {
+            fecha_inicio_anno: cfgAsis.anno_escolar_sugerido ? (cfgAsis.anno_escolar_sugerido.fecha_inicio || `${annoActivo}-03-01`) : `${annoActivo}-03-01`,
+            cierre_semestre_1: cfgAsis.cierre_semestre_1 || '',
+            inicio_semestre_2: cfgAsis.inicio_semestre_2 || '',
+            cierre_semestre_2: cfgAsis.cierre_semestre_2 || ''
+        }
     };
 }
 
@@ -160,6 +168,23 @@ async function generarDatosInforme({
         cursoLegible = asistenciaService.formatearCursoLegible(cursoNorm);
     }
 
+    // 0. Contexto de exclusión por cierre de semestre o término anticipado/extendido por curso
+    const extrasRows = await queryAll(
+        "SELECT fecha FROM asistencia_dias_especiales WHERE tipo = 'CLASE_EXTRA' AND fecha >= ? AND fecha <= ?",
+        [fIni, fFin]
+    );
+    const extrasSet = new Set(extrasRows.map(r => r.fecha));
+    const ctxPorAnno = new Map();
+    async function estaExcluidoCursoFecha(cNorm, fStr) {
+        if (!fStr || extrasSet.has(fStr)) return false;
+        const y = parseInt(String(fStr).slice(0, 4), 10) || annoNum;
+        if (!ctxPorAnno.has(y)) {
+            ctxPorAnno.set(y, await asistenciaService.obtenerContextoCierreAsistencia(y));
+        }
+        const ctx = ctxPorAnno.get(y);
+        return asistenciaService.evaluarExclusionCursoEnFecha(cNorm, fStr, ctx).excluido;
+    }
+
     // 1. Obtener días efectivamente tomados en el rango
     let sqlDiaria = "SELECT * FROM asistencia_diaria WHERE tomada = 1 AND fecha >= ? AND fecha <= ?";
     const paramsDiaria = [fIni, fFin];
@@ -168,7 +193,13 @@ async function generarDatosInforme({
         paramsDiaria.push(cursoNorm);
     }
     sqlDiaria += " ORDER BY fecha ASC, curso_normalizado ASC";
-    const diarias = await queryAll(sqlDiaria, paramsDiaria);
+    const diariasRaw = await queryAll(sqlDiaria, paramsDiaria);
+    const diarias = [];
+    for (const d of diariasRaw) {
+        if (!(await estaExcluidoCursoFecha(d.curso_normalizado, d.fecha))) {
+            diarias.push(d);
+        }
+    }
 
     // Mapa de fechas tomadas por curso
     const fechasPorCurso = new Map();
@@ -221,7 +252,13 @@ async function generarDatosInforme({
         paramsReg.push(cursoNorm);
     }
     sqlReg += " ORDER BY fecha ASC";
-    const registros = await queryAll(sqlReg, paramsReg);
+    const registrosRaw = await queryAll(sqlReg, paramsReg);
+    const registros = [];
+    for (const r of registrosRaw) {
+        if (!(await estaExcluidoCursoFecha(r.curso_normalizado, r.fecha))) {
+            registros.push(r);
+        }
+    }
 
     // Indexar registros por estudiante y fecha
     const regPorEst = new Map();
