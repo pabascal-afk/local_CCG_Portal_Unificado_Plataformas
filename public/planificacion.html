@@ -13489,27 +13489,103 @@ Elabora una **Propuesta de Adecuación Curricular y Estrategias DUA** para **${a
       if (countEl) countEl.textContent = String(prompt.length);
     }
 
+    async function copiarTextoAlPortapapelesRobusto(texto, modalSelector = null, previewElId = null) {
+      if (!texto) return false;
+
+      const intentarExecCommandCopy = () => {
+        // Insertar el textarea DENTRO del modal activo para evitar que FocusTrap de Bootstrap 5 robe el foco
+        const cont = (modalSelector && document.querySelector(modalSelector))
+          || document.querySelector('.modal.show .modal-content')
+          || document.querySelector('.modal.show')
+          || document.body;
+
+        const prevActive = document.activeElement;
+        let copiado = false;
+
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = texto;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.left = '0';
+          ta.style.top = '0';
+          ta.style.width = '1px';
+          ta.style.height = '1px';
+          ta.style.opacity = '0.01';
+          ta.style.border = '0';
+          ta.style.padding = '0';
+          cont.appendChild(ta);
+
+          if (typeof ta.focus === 'function') {
+            try { ta.focus({ preventScroll: true }); } catch (_) { ta.focus(); }
+          }
+          ta.select();
+          if (typeof ta.setSelectionRange === 'function') {
+            ta.setSelectionRange(0, texto.length);
+          }
+          copiado = document.execCommand('copy');
+          cont.removeChild(ta);
+        } catch (_) {
+          copiado = false;
+        }
+
+        if (!copiado && previewElId) {
+          const pre = document.getElementById(previewElId);
+          if (pre && typeof document.createRange === 'function' && window.getSelection) {
+            try {
+              const range = document.createRange();
+              range.selectNodeContents(pre);
+              const sel = window.getSelection();
+              sel.removeAllRanges();
+              sel.addRange(range);
+              copiado = document.execCommand('copy');
+              if (copiado) sel.removeAllRanges();
+            } catch (_) {}
+          }
+        }
+
+        if (copiado && prevActive && typeof prevActive.focus === 'function') {
+          try { prevActive.focus({ preventScroll: true }); } catch (_) {}
+        }
+        return copiado;
+      };
+
+      // En contextos HTTP LAN (!window.isSecureContext), ejecutar execCommand de forma síncrona sin await previo
+      if (window.isSecureContext && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        try {
+          await navigator.clipboard.writeText(texto);
+          return true;
+        } catch (_) {
+          return intentarExecCommandCopy();
+        }
+      }
+
+      return intentarExecCommandCopy();
+    }
+
     async function copiarPromptIA() {
       const txt = document.getElementById('promptIA_preview')?.textContent || '';
       if (!txt) return;
-      try {
-        await navigator.clipboard.writeText(txt);
-      } catch (e) {
-        const ta = document.createElement('textarea');
-        ta.value = txt;
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        document.body.removeChild(ta);
-      }
+      const copiado = await copiarTextoAlPortapapelesRobusto(txt, '#modalGeneradorPromptIA .modal-content', 'promptIA_preview');
       const btnTop = document.getElementById('btnCopiarPromptIA_top');
       const btnBot = document.getElementById('btnCopiarPromptIA_bottom');
-      if (btnTop) btnTop.innerHTML = '<i class="bi bi-check2 me-1"></i>¡Copiado!';
-      if (btnBot) btnBot.innerHTML = '<i class="bi bi-check2-circle me-1"></i>¡Prompt Copiado al Portapapeles!';
-      setTimeout(() => {
-        if (btnTop) btnTop.innerHTML = '<i class="bi bi-clipboard me-1"></i>Copiar Prompt';
-        if (btnBot) btnBot.innerHTML = '<i class="bi bi-clipboard-check me-1"></i>Copiar Prompt para Agente IA';
-      }, 2200);
+      if (copiado) {
+        if (btnTop) btnTop.innerHTML = '<i class="bi bi-check2 me-1"></i>¡Copiado!';
+        if (btnBot) btnBot.innerHTML = '<i class="bi bi-check2-circle me-1"></i>¡Prompt Copiado al Portapapeles!';
+        setTimeout(() => {
+          if (btnTop) btnTop.innerHTML = '<i class="bi bi-clipboard me-1"></i>Copiar Prompt';
+          if (btnBot) btnBot.innerHTML = '<i class="bi bi-clipboard-check me-1"></i>Copiar Prompt para Agente IA';
+        }, 2200);
+      } else if (window.Swal) {
+        Swal.fire({
+          toast: true,
+          position: 'top-end',
+          icon: 'info',
+          title: 'Texto seleccionado: presiona Ctrl+C para copiar',
+          showConfirmButton: false,
+          timer: 3200
+        });
+      }
     }
 
     function descargarPlantillaDesdePromptIA() {
@@ -14019,24 +14095,36 @@ Elabora una **Propuesta de Adecuación Curricular y Estrategias DUA** para **${a
     async function copiarPromptWizardSesion() {
       const txt = construirTextoPromptSesion();
       if (!txt) return;
-      try {
-        await navigator.clipboard.writeText(txt);
-      } catch (e) {
-        const ta = document.createElement('textarea');
-        ta.value = txt;
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        document.body.removeChild(ta);
-      }
+      const copiado = await copiarTextoAlPortapapelesRobusto(txt, '#modalWizardPromptSesion .modal-content', 'wizPromptPreview');
       const btnTop = document.getElementById('btnCopiarWizTop');
       const btnFoot = document.getElementById('btnWizCopiarFooter');
-      if (btnTop) btnTop.innerHTML = '<i class="bi bi-check2 me-1"></i>¡Copiado!';
-      if (btnFoot) btnFoot.innerHTML = '<i class="bi bi-check2-circle me-1"></i>¡Copiado!';
-      setTimeout(() => {
-        if (btnTop) btnTop.innerHTML = '<i class="bi bi-clipboard me-1"></i>Copiar Prompt';
-        if (btnFoot) btnFoot.innerHTML = '<i class="bi bi-clipboard-check me-1"></i>Copiar Prompt';
-      }, 2200);
+      if (copiado) {
+        if (btnTop) btnTop.innerHTML = '<i class="bi bi-check2 me-1"></i>¡Copiado!';
+        if (btnFoot) btnFoot.innerHTML = '<i class="bi bi-check2-circle me-1"></i>¡Copiado!';
+        if (window.Swal) {
+          Swal.fire({
+            toast: true,
+            position: 'top-end',
+            icon: 'success',
+            title: 'Prompt copiado al portapapeles',
+            showConfirmButton: false,
+            timer: 1800
+          });
+        }
+        setTimeout(() => {
+          if (btnTop) btnTop.innerHTML = '<i class="bi bi-clipboard me-1"></i>Copiar Prompt';
+          if (btnFoot) btnFoot.innerHTML = '<i class="bi bi-clipboard-check me-1"></i>Copiar Prompt';
+        }, 2200);
+      } else if (window.Swal) {
+        Swal.fire({
+          toast: true,
+          position: 'top-end',
+          icon: 'info',
+          title: 'Texto seleccionado: presiona Ctrl+C para copiar',
+          showConfirmButton: false,
+          timer: 3200
+        });
+      }
     }
 
     function insertarRespuestaIAEnSesion(modo = 'reemplazar') {
