@@ -4190,6 +4190,7 @@ async function obtenerPlanificadorSemanalDocente(usuario = {}, fechaStr = '', an
             unidadIndex: uIdx,
             unidadNumero: unidadActiva.numero_unidad,
             unidadNombre: unidadActiva.nombre_unidad,
+            unidadActitudes: unidadActiva.actitudes || '',
             semanaIndex: sIdx,
             semanaNumero: semanaActiva.semana || (sIdx + 1),
             semanaFechaInicio: semanaActiva.fecha_inicio || fechaLunes,

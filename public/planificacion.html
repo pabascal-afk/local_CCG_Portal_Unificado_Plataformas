@@ -2670,6 +2670,304 @@
     </div>
   </div>
 
+  <!-- MODAL: MINI-WIZARD PROMPT IA PARA ACTIVIDADES DE LA SESIÓN -->
+  <div class="modal fade" id="modalWizardPromptSesion" tabindex="-1" aria-hidden="true" style="z-index: 1085;">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content border-0 shadow-lg overflow-hidden">
+        <!-- Cabecera compacta -->
+        <div class="modal-header text-white py-2 px-3" style="background: linear-gradient(135deg, #4338ca, #7c3aed);">
+          <div class="d-flex align-items-center gap-2">
+            <span class="bg-white bg-opacity-25 rounded-circle d-inline-flex align-items-center justify-content-center" style="width:32px;height:32px;">
+              <i class="bi bi-stars"></i>
+            </span>
+            <div>
+              <h6 class="modal-title fw-bold mb-0">Asistente de Prompt IA para la Clase</h6>
+              <div class="small text-white-50" id="wizPromptSubtitulo" style="font-size: 0.74rem;">Preparando contexto de sesión...</div>
+            </div>
+          </div>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+
+        <!-- Navegación 3 pasos -->
+        <div class="bg-light border-bottom px-3 py-2 d-flex align-items-center justify-content-between gap-2 flex-wrap">
+          <div class="btn-group btn-group-sm w-100" role="group">
+            <button type="button" id="wizTabBtn1" class="btn btn-primary fw-semibold" onclick="irAPasoWizardPrompt(1)">
+              1. Contexto y Continuidad
+            </button>
+            <button type="button" id="wizTabBtn2" class="btn btn-outline-secondary fw-semibold" onclick="irAPasoWizardPrompt(2)">
+              2. Enfoque y Metodología
+            </button>
+            <button type="button" id="wizTabBtn3" class="btn btn-outline-secondary fw-semibold" onclick="irAPasoWizardPrompt(3)">
+              3. Criterios y Prompt
+            </button>
+          </div>
+        </div>
+
+        <div class="modal-body p-3">
+          <!-- PASO 1: CONTEXTO Y CONTINUIDAD -->
+          <div id="wizPromptPaso1">
+            <div class="card border mb-3">
+              <div class="card-header bg-white py-2 px-3 d-flex justify-content-between align-items-center">
+                <span class="fw-bold small text-dark"><i class="bi bi-layers text-primary me-1"></i>Insumos detectados en la sesión (marca qué enviar como contexto a la IA)</span>
+              </div>
+              <div class="card-body p-3">
+                <div id="wizResumenContexto" class="small text-secondary mb-2"></div>
+                <div class="d-flex flex-wrap gap-3 small">
+                  <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="wizIncOAs" checked onchange="actualizarPreviewWizardSiVisible()">
+                    <label class="form-check-label fw-semibold" for="wizIncOAs">OAs (con descripción)</label>
+                  </div>
+                  <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="wizIncHabilidades" checked onchange="actualizarPreviewWizardSiVisible()">
+                    <label class="form-check-label fw-semibold" for="wizIncHabilidades">Habilidades</label>
+                  </div>
+                  <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="wizIncIndicadores" checked onchange="actualizarPreviewWizardSiVisible()">
+                    <label class="form-check-label fw-semibold" for="wizIncIndicadores">Indicadores</label>
+                  </div>
+                  <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="wizIncRecursos" checked onchange="actualizarPreviewWizardSiVisible()">
+                    <label class="form-check-label fw-semibold" for="wizIncRecursos">Recursos</label>
+                  </div>
+                  <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="wizIncDUA" checked onchange="actualizarPreviewWizardSiVisible()">
+                    <label class="form-check-label fw-semibold" for="wizIncDUA">DUA &amp; Adecuaciones</label>
+                  </div>
+                  <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="wizIncActitudes" checked onchange="actualizarPreviewWizardSiVisible()">
+                    <label class="form-check-label fw-semibold" for="wizIncActitudes">Actitudes / OAT</label>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card border">
+              <div class="card-header bg-white py-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div class="form-check form-switch mb-0">
+                  <input class="form-check-input" type="checkbox" id="wizContinuarAnterior" onchange="onToggleContinuidadWizard()">
+                  <label class="form-check-label fw-bold small text-dark" for="wizContinuarAnterior">
+                    Continuar desde la clase anterior
+                  </label>
+                </div>
+                <span id="wizAnteriorBadge" class="badge bg-light text-secondary border" style="font-size:0.72rem;">Sin clase previa detectada</span>
+              </div>
+              <div class="card-body p-3 d-none" id="wizContinuidadDetalle">
+                <div class="mb-2">
+                  <label class="form-label small fw-semibold mb-1" for="wizTipoContinuidad">¿Cómo quieres continuar?</label>
+                  <select id="wizTipoContinuidad" class="form-select form-select-sm" onchange="actualizarPreviewWizardSiVisible()">
+                    <option value="retomar">Retomar exactamente donde quedó la clase anterior</option>
+                    <option value="profundizar">Profundizar y ejercitar lo trabajado la clase anterior</option>
+                    <option value="aplicar">Aplicar lo visto en un taller, caso o producto práctico</option>
+                    <option value="evaluar">Repasar y evaluar formativamente los aprendizajes previos</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="form-label small fw-semibold mb-1" for="wizTextoAnterior">¿Qué se alcanzó a ver o quedó pendiente en la clase anterior? <span class="text-muted fw-normal">(editable)</span></label>
+                  <textarea id="wizTextoAnterior" rows="3" class="form-control form-control-sm" placeholder="Resume brevemente lo realizado en la clase anterior o lo que quedó pendiente por cerrar..." oninput="actualizarPreviewWizardSiVisible()"></textarea>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- PASO 2: ENFOQUE Y METODOLOGÍA -->
+          <div id="wizPromptPaso2" class="d-none">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label small fw-bold mb-1" for="wizProposito"><i class="bi bi-signpost-split text-primary me-1"></i>Momento / Propósito de la clase</label>
+                <select id="wizProposito" class="form-select form-select-sm" onchange="actualizarPreviewWizardSiVisible()">
+                  <option value="Introducción y activación de conocimientos previos">Introducción / Activación de conocimientos previos</option>
+                  <option value="Desarrollo y práctica guiada" selected>Desarrollo y práctica guiada</option>
+                  <option value="Taller de aplicación práctica">Taller / Aplicación práctica</option>
+                  <option value="Síntesis y repaso">Síntesis y repaso</option>
+                  <option value="Preparación para evaluación">Preparación de evaluación</option>
+                  <option value="Cierre de proyecto o producto final">Cierre de proyecto / producto final</option>
+                </select>
+              </div>
+
+              <div class="col-md-6">
+                <label class="form-label small fw-bold mb-1" for="wizMetodologia"><i class="bi bi-diagram-3 text-success me-1"></i>Metodología específica</label>
+                <select id="wizMetodologia" class="form-select form-select-sm" onchange="onCambiarMetodologiaWizard()">
+                  <option value="Práctica guiada / Modelamiento gradual (I-We-You)">Práctica guiada / Modelamiento gradual (I-We-You)</option>
+                  <option value="Aprendizaje Basado en Proyectos (ABP)">Aprendizaje Basado en Proyectos (ABP)</option>
+                  <option value="Indagación guiada / científica">Indagación guiada / científica</option>
+                  <option value="Estaciones de aprendizaje">Estaciones de aprendizaje</option>
+                  <option value="Taller práctico / Resolución de casos">Taller práctico / Resolución de casos</option>
+                  <option value="Aprendizaje Colaborativo">Aprendizaje Colaborativo</option>
+                  <option value="Debate / Seminario socrático">Debate / Seminario socrático</option>
+                  <option value="Resolución de problemas">Resolución de problemas</option>
+                  <option value="Gamificación">Gamificación</option>
+                  <option value="Clase Invertida (Flipped Classroom)">Clase Invertida (Flipped Classroom)</option>
+                  <option value="DUA Integral (Múltiples vías de representación y expresión)">DUA Integral (Múltiples vías)</option>
+                  <option value="OTRA">Otra metodología específica...</option>
+                </select>
+                <input type="text" id="wizMetodologiaOtra" class="form-control form-control-sm mt-1 d-none" placeholder="Escribe la metodología buscada..." oninput="actualizarPreviewWizardSiVisible()">
+              </div>
+
+              <div class="col-12">
+                <div class="p-3 bg-light rounded border">
+                  <div class="d-flex justify-content-between align-items-center mb-1 flex-wrap gap-1">
+                    <label class="form-label small fw-bold mb-0" for="wizBalanceRange"><i class="bi bi-sliders2 text-primary me-1"></i>Enfoque Teórico ↔ Práctico</label>
+                    <span id="wizBalanceBadge" class="badge bg-primary" style="font-size:0.74rem;">30% Teórica / 70% Práctica</span>
+                  </div>
+                  <input type="range" class="form-range" id="wizBalanceRange" min="1" max="5" step="1" value="4" oninput="actualizarBalanceWizardPrompt(this.value)">
+                  <div class="d-flex justify-content-between text-muted" style="font-size:0.7rem;">
+                    <span class="cursor-pointer" onclick="actualizarBalanceWizardPrompt(1)">Muy teórica (80/20)</span>
+                    <span class="cursor-pointer" onclick="actualizarBalanceWizardPrompt(2)">Más teórica (65/35)</span>
+                    <span class="cursor-pointer" onclick="actualizarBalanceWizardPrompt(3)">Equilibrada (50/50)</span>
+                    <span class="cursor-pointer fw-bold text-primary" onclick="actualizarBalanceWizardPrompt(4)">Más práctica (30/70)</span>
+                    <span class="cursor-pointer" onclick="actualizarBalanceWizardPrompt(5)">Full taller (15/85)</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="col-12">
+                <label class="form-label small fw-bold mb-1" for="wizInstrucciones"><i class="bi bi-chat-square-text text-secondary me-1"></i>Instrucciones claras y foco adicional para la IA <span class="text-muted fw-normal">(opcional)</span></label>
+                <div class="d-flex flex-wrap gap-1 mb-2">
+                  <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2" style="font-size:0.71rem;" onclick="agregarChipInstruccionWizard('Trabajo en parejas o grupos pequeños')">+ Trabajo en parejas/grupos</button>
+                  <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2" style="font-size:0.71rem;" onclick="agregarChipInstruccionWizard('Usar ejemplos de la vida cotidiana local')">+ Ejemplos cotidianos</button>
+                  <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2" style="font-size:0.71rem;" onclick="agregarChipInstruccionWizard('Explicaciones breves con lenguaje muy simple y concreto')">+ Lenguaje muy simple</button>
+                  <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2" style="font-size:0.71rem;" onclick="agregarChipInstruccionWizard('Sin guías impresas ni fotocopias')">+ Sin guías impresas</button>
+                </div>
+                <textarea id="wizInstrucciones" rows="3" class="form-control form-control-sm" placeholder="Ej: Quiero partir con un dilema cercano al curso, evitar definiciones largas, y dejar espacio para retroalimentar en duplas..." oninput="actualizarPreviewWizardSiVisible()"></textarea>
+              </div>
+            </div>
+          </div>
+
+          <!-- PASO 3: CRITERIOS + PROMPT + INSERCIÓN DIRECTA -->
+          <div id="wizPromptPaso3" class="d-none">
+            <div class="card border mb-3">
+              <div class="card-header bg-white py-2 px-3 d-flex justify-content-between align-items-center">
+                <span class="fw-bold small text-dark"><i class="bi bi-check2-square text-success me-1"></i>Criterios de Brevedad, Rúbrica Destacada e Institucionales</span>
+              </div>
+              <div class="card-body p-2 px-3">
+                <div class="row g-1 small" style="font-size:0.78rem;">
+                  <div class="col-md-6">
+                    <div class="form-check">
+                      <input class="form-check-input" type="checkbox" id="wizCritBreve" checked onchange="construirTextoPromptSesion()">
+                      <label class="form-check-label fw-semibold" for="wizCritBreve">Breve y sin redundancia (no repetir OAs/Hab/Rec)</label>
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <div class="form-check">
+                      <input class="form-check-input" type="checkbox" id="wizCritSoloActividad" checked onchange="onToggleEstructuraWizard('solo')">
+                      <label class="form-check-label fw-semibold" for="wizCritSoloActividad">Solo actividad (sin Inicio / Desarrollo / Cierre)</label>
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <div class="form-check">
+                      <input class="form-check-input" type="checkbox" id="wizCritObjetivoDestacado" checked onchange="construirTextoPromptSesion()">
+                      <label class="form-check-label" for="wizCritObjetivoDestacado">Objetivo Destacado (Conoc. + Hab. + Actitud/OAT)</label>
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <div class="form-check">
+                      <input class="form-check-input" type="checkbox" id="wizCritContextualizada" checked onchange="construirTextoPromptSesion()">
+                      <label class="form-check-label" for="wizCritContextualizada">Actividad contextualizada a situación real</label>
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <div class="form-check">
+                      <input class="form-check-input" type="checkbox" id="wizCritDuaMonitoreo" checked onchange="construirTextoPromptSesion()">
+                      <label class="form-check-label" for="wizCritDuaMonitoreo">DUA flexible + monitoreo formativo integrados</label>
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <div class="form-check">
+                      <input class="form-check-input" type="checkbox" id="wizCritSinCelulares" checked onchange="construirTextoPromptSesion()">
+                      <label class="form-check-label" for="wizCritSinCelulares">Prohibido uso de celulares (dentro y fuera del aula)</label>
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <div class="form-check">
+                      <input class="form-check-input" type="checkbox" id="wizCritPocosMateriales" checked onchange="construirTextoPromptSesion()">
+                      <label class="form-check-label" for="wizCritPocosMateriales">Pocos o ningún material extra</label>
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <div class="form-check">
+                      <input class="form-check-input" type="checkbox" id="wizOptIDC" onchange="onToggleEstructuraWizard('idc')">
+                      <label class="form-check-label text-muted" for="wizOptIDC">Desglosar en Inicio / Desarrollo / Cierre</label>
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <div class="form-check">
+                      <input class="form-check-input" type="checkbox" id="wizOptTicket" onchange="construirTextoPromptSesion()">
+                      <label class="form-check-label text-muted" for="wizOptTicket">Incluir Ticket de Salida breve</label>
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <div class="form-check">
+                      <input class="form-check-input" type="checkbox" id="wizOptPreguntas" onchange="construirTextoPromptSesion()">
+                      <label class="form-check-label text-muted" for="wizOptPreguntas">Incluir 3 preguntas mediadoras graduadas</label>
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <div class="form-check">
+                      <input class="form-check-input" type="checkbox" id="wizOptCotejo" onchange="construirTextoPromptSesion()">
+                      <label class="form-check-label text-muted" for="wizOptCotejo">Incluir lista de cotejo breve</label>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Terminal Prompt Preview -->
+            <div class="rounded-3 overflow-hidden border border-secondary-subtle shadow-sm mb-3" style="background-color: #0f172a;">
+              <div class="px-3 py-2 d-flex align-items-center justify-content-between flex-wrap gap-2 border-bottom border-secondary border-opacity-25" style="background-color: #020617;">
+                <span class="font-monospace text-light small"><i class="bi bi-terminal text-info me-1"></i>Prompt listo para IA</span>
+                <div class="d-flex align-items-center gap-1 flex-wrap">
+                  <a href="https://chatgpt.com/" target="_blank" rel="noopener" class="btn btn-xs btn-outline-light py-0 px-2" style="font-size:0.7rem;">ChatGPT</a>
+                  <a href="https://gemini.google.com/" target="_blank" rel="noopener" class="btn btn-xs btn-outline-light py-0 px-2" style="font-size:0.7rem;">Gemini</a>
+                  <a href="https://claude.ai/" target="_blank" rel="noopener" class="btn btn-xs btn-outline-light py-0 px-2" style="font-size:0.7rem;">Claude</a>
+                  <button type="button" id="btnCopiarWizTop" class="btn btn-xs btn-primary fw-bold py-0 px-2 ms-1" style="font-size:0.72rem;" onclick="copiarPromptWizardSesion()">
+                    <i class="bi bi-clipboard me-1"></i>Copiar Prompt
+                  </button>
+                </div>
+              </div>
+              <pre id="wizPromptPreview" class="p-3 m-0 text-light font-monospace" style="font-size: 0.74rem; line-height: 1.48; white-space: pre-wrap; max-height: 215px; overflow-y: auto; user-select: all;"></pre>
+              <div class="px-3 py-1 border-top border-secondary border-opacity-25 d-flex justify-content-between align-items-center" style="background-color: #020617; font-size:0.68rem;">
+                <span class="text-secondary"><span id="wizPromptCharCount">0</span> caracteres</span>
+                <span class="text-info">Sin relleno ni campos duplicados</span>
+              </div>
+            </div>
+
+            <!-- Pegar respuesta de IA directo a Actividades -->
+            <div class="border rounded p-2 px-3 bg-light">
+              <label class="form-label small fw-bold text-dark mb-1" for="wizRespuestaIA">
+                <i class="bi bi-arrow-return-left text-primary me-1"></i>Pegar respuesta de la IA e insertar en Actividades de la Sesión <span class="text-muted fw-normal">(opcional)</span>
+              </label>
+              <textarea id="wizRespuestaIA" rows="2" class="form-control form-control-sm mb-2" placeholder="Pega aquí la propuesta que generó la IA para guardarla directo en la sesión..."></textarea>
+              <div class="d-flex gap-2 justify-content-end">
+                <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" onclick="insertarRespuestaIAEnSesion('anexar')">
+                  <i class="bi bi-plus-circle me-1"></i>Anexar al final
+                </button>
+                <button type="button" class="btn btn-success btn-sm py-0 px-3 fw-semibold" onclick="insertarRespuestaIAEnSesion('reemplazar')">
+                  <i class="bi bi-check2-circle me-1"></i>Reemplazar Actividades
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer bg-light py-2 px-3 d-flex justify-content-between align-items-center">
+          <button type="button" id="btnWizPrev" class="btn btn-sm btn-outline-secondary d-none" onclick="irAPasoWizardPrompt(wizPromptPasoActual - 1)">
+            <i class="bi bi-arrow-left me-1"></i>Anterior
+          </button>
+          <span class="small text-muted" id="wizFooterStepLabel">Paso 1 de 3</span>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cerrar</button>
+            <button type="button" id="btnWizNext" class="btn btn-sm btn-primary fw-semibold px-3" onclick="irAPasoWizardPrompt(wizPromptPasoActual + 1)">
+              Siguiente<i class="bi bi-arrow-right ms-1"></i>
+            </button>
+            <button type="button" id="btnWizCopiarFooter" class="btn btn-sm text-white fw-bold px-3 d-none" style="background: linear-gradient(135deg, #4338ca, #7c3aed);" onclick="copiarPromptWizardSesion()">
+              <i class="bi bi-clipboard-check me-1"></i>Copiar Prompt
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: DETALLE DE EVALUACIONES DE LA SEMANA (SEMÁFORO) -->
   <div class="modal fade" id="modalDetalleEvaluacionesSemana" tabindex="-1" aria-hidden="true" style="z-index: 1070;">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
@@ -4955,7 +5253,16 @@
 
                                               <!-- 3. ACTIVIDADES, RECURSOS Y DUA DE LA SESIÓN -->
                                               <div class="mb-2">
-                                                <label class="form-label text-muted fw-semibold mb-0" style="font-size: 0.7rem;">Actividades de la Sesión</label>
+                                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                                  <label class="form-label text-muted fw-semibold mb-0" style="font-size: 0.7rem;">Actividades de la Sesión</label>
+                                                  <button type="button"
+                                                          class="btn btn-xs py-0 px-2 fw-semibold text-white shadow-xs d-inline-flex align-items-center gap-1"
+                                                          style="font-size: 0.68rem; background: linear-gradient(135deg, #4f46e5, #7c3aed); border: none;"
+                                                          onclick="abrirWizardPromptSesion('editor', ${idx}, ${sIdx}, ${cIdx})"
+                                                          title="Asistente paso a paso para generar un prompt IA con el contexto de esta clase">
+                                                    <i class="bi bi-stars"></i><span>Prompt IA</span>
+                                                  </button>
+                                                </div>
                                                 <textarea class="form-control form-control-sm" rows="2" placeholder="Experiencias de aprendizaje de la sesión..." oninput="actualizarCampoClase(${idx}, ${sIdx}, ${cIdx}, 'actividades', this.value)" onchange="actualizarCampoClase(${idx}, ${sIdx}, ${cIdx}, 'actividades', this.value)">${escapeHtml(clase.actividades || '')}</textarea>
                                               </div>
                                               <div class="row g-2 mt-1">
@@ -11656,7 +11963,16 @@
 
           <!-- 3. ACTIVIDADES, RECURSOS Y DUA DE LA SESIÓN -->
           <div class="mb-2">
-            <label class="form-label text-muted fw-semibold mb-0" style="font-size: 0.72rem;">Actividades de la Sesión</label>
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <label class="form-label text-muted fw-semibold mb-0" style="font-size: 0.72rem;">Actividades de la Sesión</label>
+              <button type="button"
+                      class="btn btn-xs py-0 px-2 fw-semibold text-white shadow-xs d-inline-flex align-items-center gap-1"
+                      style="font-size: 0.69rem; background: linear-gradient(135deg, #4f46e5, #7c3aed); border: none;"
+                      onclick="abrirWizardPromptSesion('semanal', '${escapeHtml(cKey)}', ${cIdx})"
+                      title="Asistente paso a paso para generar un prompt IA con el contexto de esta sesión">
+                <i class="bi bi-stars"></i><span>Prompt IA</span>
+              </button>
+            </div>
             <textarea class="form-control form-control-sm" rows="2" placeholder="Describe las experiencias de aprendizaje de esta sesión..."
                       oninput="actualizarCampoTextoSesionPlanificador('${escapeHtml(cKey)}', ${cIdx}, 'actividades', this.value)">${escapeHtml(sesionObj.actividades || '')}</textarea>
           </div>
@@ -12920,7 +13236,8 @@
         'modalClonarVincular',
         'modalNuevaPlan',
         'modalPlanificarSemana',
-        'modalGeneradorPromptIA'
+        'modalGeneradorPromptIA',
+        'modalWizardPromptSesion'
       ];
       submodalesIds.forEach(mId => {
         const el = document.getElementById(mId);
@@ -13013,29 +13330,7 @@
     }
 
     function abrirModalPromptIASesion(cKey, cIdx) {
-      try {
-        const cursoObj = (planificadorSemanalData?.cursos || []).find(c => c.key === cKey);
-        const sesionObj = cursoObj ? (cursoObj.sesiones || []).find(s => Number(s.claseIndex) === Number(cIdx)) : null;
-        if (!cursoObj || !sesionObj) return abrirModalPromptIA('CLASE_SEMANAL');
-
-        const oasClase = Array.isArray(sesionObj.oas_tags) && sesionObj.oas_tags.length > 0
-          ? sesionObj.oas_tags
-          : (Array.isArray(cursoObj.oasSemana) ? cursoObj.oasSemana : []);
-
-        const dur = Number(sesionObj.duracion) >= 120 ? 135 : (Number(sesionObj.duracion) >= 75 ? 90 : 45);
-        const tema = [cursoObj.unidadNombre, sesionObj.tema].filter(Boolean).join(' — ');
-
-        abrirModalPromptIA('CLASE_SEMANAL', {
-          nivel: cursoObj.curso,
-          curso: cursoObj.curso,
-          asignatura: cursoObj.asignatura,
-          duracion: dur,
-          tema: tema,
-          oas: oasClase.join(', ')
-        });
-      } catch (e) {
-        abrirModalPromptIA('CLASE_SEMANAL');
-      }
+      abrirWizardPromptSesion('semanal', cKey, cIdx);
     }
 
     function abrirModalPromptIACobertura() {
@@ -13223,6 +13518,560 @@ Elabora una **Propuesta de Adecuación Curricular y Estrategias DUA** para **${a
       } else {
         descargarPlantillaPlanificaciones();
       }
+    }
+
+    // =========================================================================
+    // MINI-WIZARD DE PROMPT IA PARA ACTIVIDADES DE LA SESIÓN
+    // =========================================================================
+    let modalWizardPromptObj = null;
+    let wizPromptPasoActual = 1;
+    let wizPromptCtx = null;
+
+    const WIZ_BALANCE_MAP = {
+      1: {
+        badge: '80% Teórica / 20% Práctica',
+        prompt: '80% Teórica / 20% Práctica (predominio expositivo/conceptual con breve aplicación)'
+      },
+      2: {
+        badge: '65% Teórica / 35% Práctica',
+        prompt: '65% Teórica / 35% Práctica (enfoque conceptual apoyado con ejemplos guiados)'
+      },
+      3: {
+        badge: '50% Teórica / 50% Práctica',
+        prompt: '50% Teórica / 50% Práctica (equilibrada entre conceptualización y ejercitación)'
+      },
+      4: {
+        badge: '30% Teórica / 70% Práctica',
+        prompt: '30% Teórica / 70% Práctica (priorizando clase didáctica, activa y práctica)'
+      },
+      5: {
+        badge: '15% Teórica / 85% Práctica',
+        prompt: '15% Teórica / 85% Práctica (full taller práctico / resolución activa)'
+      }
+    };
+
+    function dedupListaWizard(arr) {
+      const res = [];
+      const vistos = new Set();
+      (arr || []).forEach(v => {
+        const clean = String(v || '').trim();
+        if (!clean) return;
+        const k = normalizarClaveTagClase(clean);
+        if (!vistos.has(k)) {
+          vistos.add(k);
+          res.push(clean);
+        }
+      });
+      return res;
+    }
+
+    function resumirSesionPreviaWizard(cl, fallbackTema = '', fallbackAct = '') {
+      if (!cl) {
+        const partes = [];
+        if (fallbackTema) partes.push(`Tema: ${fallbackTema}`);
+        if (fallbackAct) partes.push(fallbackAct);
+        return partes.join('. ');
+      }
+      const partes = [];
+      const oasPrev = Array.isArray(cl.oas_tags) ? cl.oas_tags : [];
+      if (oasPrev.length > 0) partes.push(`OAs: ${oasPrev.join(', ')}`);
+      if (cl.actividades && cl.actividades.trim()) {
+        partes.push(`Actividades: ${cl.actividades.trim()}`);
+      } else if (fallbackTema) {
+        partes.push(`Tema semanal: ${fallbackTema}`);
+      } else if (fallbackAct) {
+        partes.push(fallbackAct);
+      }
+      return partes.join(' | ');
+    }
+
+    function extraerContextoSesionWizard(origen, arg1, arg2, arg3) {
+      if (origen === 'editor') {
+        const uIdx = Number(arg1);
+        const sIdx = Number(arg2);
+        const cIdx = Number(arg3);
+        const u = planActivo?.unidades?.[uIdx];
+        const s = u?.desglose_semanal?.[sIdx];
+        const clase = s?.clases?.[cIdx];
+        if (!u || !s || !clase) return null;
+
+        const oasUnidad = obtenerOAsDeUnidad(uIdx);
+        const oasSemana = obtenerCodigosOAsSemana(uIdx, sIdx);
+        const cods = (Array.isArray(clase.oas_tags) && clase.oas_tags.length > 0)
+          ? clase.oas_tags
+          : (oasSemana.length > 0 ? oasSemana : oasUnidad.map(o => o.codigo));
+
+        const oasDetallados = cods.map(cod => {
+          const match = oasUnidad.find(x => String(x.codigo).trim().toUpperCase() === String(cod).trim().toUpperCase());
+          return {
+            codigo: cod,
+            categoria: match?.categoria || 'Basal',
+            descripcion: match?.descripcion || ''
+          };
+        });
+
+        const habilidades = (Array.isArray(clase.habilidades_tags) ? clase.habilidades_tags : [])
+          .map(h => typeof h === 'object' ? (h.fullText || h.label) : String(h))
+          .filter(Boolean);
+        const indicadores = Array.isArray(clase.indicadores_tags) ? [...clase.indicadores_tags] : [];
+        const recursos = dedupListaWizard([
+          ...(Array.isArray(clase.recursos_tags) ? clase.recursos_tags : []),
+          ...extraerRecursosComoTags(clase.recursos || '')
+        ]);
+        const dua = dedupListaWizard([
+          ...(Array.isArray(clase.dua_tags) ? clase.dua_tags : []),
+          ...extraerDuaComoTags(clase.dua || '')
+        ]);
+
+        // Detectar clase inmediatamente anterior
+        let claseAnterior = { detectada: false, etiqueta: 'Sin clase previa registrada', resumen: '' };
+        if (cIdx > 0 && s.clases[cIdx - 1]) {
+          const prevC = s.clases[cIdx - 1];
+          claseAnterior = {
+            detectada: true,
+            etiqueta: `Semana ${s.semana || (sIdx + 1)} • ${prevC.label || ('Clase ' + cIdx)}`,
+            resumen: resumirSesionPreviaWizard(prevC, s.tema || '', s.actividades_formativas || '')
+          };
+        } else if (sIdx > 0 && u.desglose_semanal[sIdx - 1]) {
+          const prevS = u.desglose_semanal[sIdx - 1];
+          const prevC = (Array.isArray(prevS.clases) && prevS.clases.length > 0) ? prevS.clases[prevS.clases.length - 1] : null;
+          claseAnterior = {
+            detectada: true,
+            etiqueta: prevC ? `Semana ${prevS.semana || sIdx} • ${prevC.label || 'Última sesión'}` : `Semana ${prevS.semana || sIdx}`,
+            resumen: resumirSesionPreviaWizard(prevC, prevS.tema || '', prevS.actividades_formativas || '')
+          };
+        } else if (uIdx > 0 && Array.isArray(planActivo.unidades[uIdx - 1]?.desglose_semanal) && planActivo.unidades[uIdx - 1].desglose_semanal.length > 0) {
+          const prevU = planActivo.unidades[uIdx - 1];
+          const prevS = prevU.desglose_semanal[prevU.desglose_semanal.length - 1];
+          const prevC = (Array.isArray(prevS.clases) && prevS.clases.length > 0) ? prevS.clases[prevS.clases.length - 1] : null;
+          claseAnterior = {
+            detectada: true,
+            etiqueta: `U${prevU.numero_unidad || uIdx} • Sem ${prevS.semana || ''}`,
+            resumen: resumirSesionPreviaWizard(prevC, prevS.tema || '', prevS.actividades_formativas || '')
+          };
+        }
+
+        return {
+          origen: 'editor',
+          uIdx, sIdx, cIdx,
+          curso: planActivo.curso || '',
+          asignatura: planActivo.asignatura || '',
+          unidadNumero: u.numero_unidad || (uIdx + 1),
+          unidadNombre: u.nombre_unidad || `Unidad ${uIdx + 1}`,
+          semanaNumero: s.semana || (sIdx + 1),
+          sesionLabel: clase.label || `Clase ${cIdx + 1}`,
+          duracion: Number(clase.duracion) || 90,
+          tema: s.tema || '',
+          oas: oasDetallados,
+          habilidades,
+          indicadores,
+          recursos,
+          dua,
+          actitudes: (u.actitudes || '').trim(),
+          claseAnterior
+        };
+      }
+
+      // Modo Planificador Semanal
+      const cursoKey = String(arg1);
+      const claseIdx = Number(arg2);
+      const c = encontrarCursoPlanificador(cursoKey);
+      const ses = (c && Array.isArray(c.sesiones)) ? c.sesiones[claseIdx] : null;
+      if (!c || !ses) return null;
+
+      const oasUnidad = Array.isArray(c.oasUnidad) ? c.oasUnidad : [];
+      const oasSem = Array.isArray(c.oasSemana) ? c.oasSemana : [];
+      const cods = (Array.isArray(ses.oas_tags) && ses.oas_tags.length > 0) ? ses.oas_tags : oasSem;
+      const oasDetallados = cods.map(cod => {
+        const match = oasUnidad.find(x => String(x.codigo).trim().toUpperCase() === String(cod).trim().toUpperCase());
+        return {
+          codigo: cod,
+          categoria: match?.categoria || 'Basal',
+          descripcion: match?.descripcion || ''
+        };
+      });
+
+      const habilidades = (Array.isArray(ses.habilidades_tags) ? ses.habilidades_tags : [])
+        .map(h => typeof h === 'object' ? (h.fullText || h.label) : String(h))
+        .filter(Boolean);
+      const indicadores = Array.isArray(ses.indicadores_tags) ? [...ses.indicadores_tags] : [];
+      const recursos = dedupListaWizard([
+        ...(Array.isArray(ses.recursos_tags) ? ses.recursos_tags : []),
+        ...extraerRecursosComoTags(ses.recursos || '')
+      ]);
+      const dua = dedupListaWizard([
+        ...(Array.isArray(ses.dua_tags) ? ses.dua_tags : []),
+        ...extraerDuaComoTags(ses.dua || '')
+      ]);
+
+      let claseAnterior = { detectada: false, etiqueta: 'Sin clase previa registrada', resumen: '' };
+      if (claseIdx > 0 && c.sesiones[claseIdx - 1]) {
+        const prevSes = c.sesiones[claseIdx - 1];
+        claseAnterior = {
+          detectada: true,
+          etiqueta: `Esta semana • ${prevSes.label || ('Clase ' + claseIdx)}`,
+          resumen: resumirSesionPreviaWizard(prevSes, c.semanaTema || '', '')
+        };
+      } else if (ses.semanaAnterior) {
+        claseAnterior = {
+          detectada: true,
+          etiqueta: `Semana ${ses.semanaAnterior.semanaNumero || 'anterior'}`,
+          resumen: resumirSesionPreviaWizard(ses.semanaAnterior, '', '')
+        };
+      }
+
+      return {
+        origen: 'semanal',
+        cursoKey,
+        claseIdx,
+        curso: c.curso || '',
+        asignatura: c.asignatura || '',
+        unidadNumero: c.unidadNumero || 1,
+        unidadNombre: c.unidadNombre || `Unidad ${c.unidadNumero || 1}`,
+        semanaNumero: c.semanaNumero || 1,
+        sesionLabel: ses.label || `Clase ${ses.numero || (claseIdx + 1)}`,
+        duracion: Number(ses.duracion) || 90,
+        tema: c.semanaTema || '',
+        oas: oasDetallados,
+        habilidades,
+        indicadores,
+        recursos,
+        dua,
+        actitudes: (c.unidadActitudes || '').trim(),
+        claseAnterior
+      };
+    }
+
+    function inferirMetodologiaDesdeTags(duaList) {
+      const txt = (duaList || []).join(' ').toLowerCase();
+      if (!txt) return 'Práctica guiada / Modelamiento gradual (I-We-You)';
+      if (txt.includes('abp') || txt.includes('proyecto')) return 'Aprendizaje Basado en Proyectos (ABP)';
+      if (txt.includes('invertida')) return 'Clase Invertida (Flipped Classroom)';
+      if (txt.includes('gamific')) return 'Gamificación';
+      if (txt.includes('colaborativ')) return 'Aprendizaje Colaborativo';
+      if (txt.includes('indagaci')) return 'Indagación guiada / científica';
+      if (txt.includes('estacion')) return 'Estaciones de aprendizaje';
+      if (txt.includes('debate')) return 'Debate / Seminario socrático';
+      return 'Práctica guiada / Modelamiento gradual (I-We-You)';
+    }
+
+    function abrirWizardPromptSesion(origen, arg1, arg2, arg3) {
+      const ctx = extraerContextoSesionWizard(origen, arg1, arg2, arg3);
+      if (!ctx) {
+        return Swal.fire('Sin sesión seleccionada', 'Activa o selecciona una sesión válida para generar su prompt.', 'info');
+      }
+      wizPromptCtx = ctx;
+
+      if (!modalWizardPromptObj) {
+        const el = document.getElementById('modalWizardPromptSesion');
+        if (el) modalWizardPromptObj = new bootstrap.Modal(el);
+      }
+
+      const sub = document.getElementById('wizPromptSubtitulo');
+      if (sub) {
+        sub.textContent = `${ctx.curso} • ${ctx.asignatura} • U${ctx.unidadNumero}: ${ctx.unidadNombre} • ${ctx.sesionLabel} (${ctx.duracion} min)`;
+      }
+
+      const badges = [];
+      badges.push(`<span class="badge bg-primary-subtle text-primary border me-1">OAs: ${ctx.oas.length}</span>`);
+      badges.push(`<span class="badge bg-warning-subtle text-dark border me-1">Habilidades: ${ctx.habilidades.length}</span>`);
+      badges.push(`<span class="badge bg-success-subtle text-success border me-1">Indicadores: ${ctx.indicadores.length}</span>`);
+      badges.push(`<span class="badge bg-light text-dark border me-1">Recursos: ${ctx.recursos.length}</span>`);
+      badges.push(`<span class="badge bg-info-subtle text-dark border me-1">DUA: ${ctx.dua.length}</span>`);
+      if (ctx.actitudes) badges.push(`<span class="badge bg-secondary-subtle text-dark border me-1">OAT/Actitud: Sí</span>`);
+      const resEl = document.getElementById('wizResumenContexto');
+      if (resEl) resEl.innerHTML = badges.join('');
+
+      document.getElementById('wizIncOAs').checked = ctx.oas.length > 0;
+      document.getElementById('wizIncHabilidades').checked = ctx.habilidades.length > 0;
+      document.getElementById('wizIncIndicadores').checked = ctx.indicadores.length > 0;
+      document.getElementById('wizIncRecursos').checked = ctx.recursos.length > 0;
+      document.getElementById('wizIncDUA').checked = ctx.dua.length > 0;
+      document.getElementById('wizIncActitudes').checked = Boolean(ctx.actitudes);
+
+      const antBadge = document.getElementById('wizAnteriorBadge');
+      if (antBadge) {
+        antBadge.textContent = ctx.claseAnterior.etiqueta;
+        antBadge.className = ctx.claseAnterior.detectada
+          ? 'badge bg-success-subtle text-success border border-success-subtle'
+          : 'badge bg-light text-secondary border';
+      }
+      const chkCont = document.getElementById('wizContinuarAnterior');
+      const txtAnt = document.getElementById('wizTextoAnterior');
+      const tieneContenidoPrevio = Boolean(ctx.claseAnterior.detectada && ctx.claseAnterior.resumen);
+      chkCont.checked = tieneContenidoPrevio;
+      txtAnt.value = ctx.claseAnterior.resumen || '';
+      onToggleContinuidadWizard();
+
+      // Preseleccionar metodología desde los tags si coincide
+      const selMet = document.getElementById('wizMetodologia');
+      const metSugerida = inferirMetodologiaDesdeTags(ctx.dua);
+      if (selMet) selMet.value = metSugerida;
+      document.getElementById('wizMetodologiaOtra').value = '';
+      onCambiarMetodologiaWizard();
+
+      actualizarBalanceWizardPrompt(4);
+      document.getElementById('wizInstrucciones').value = '';
+      document.getElementById('wizRespuestaIA').value = '';
+
+      irAPasoWizardPrompt(1);
+      construirTextoPromptSesion();
+      if (modalWizardPromptObj) modalWizardPromptObj.show();
+    }
+
+    function irAPasoWizardPrompt(paso) {
+      wizPromptPasoActual = Math.max(1, Math.min(3, Number(paso) || 1));
+      [1, 2, 3].forEach(p => {
+        const panel = document.getElementById(`wizPromptPaso${p}`);
+        const btn = document.getElementById(`wizTabBtn${p}`);
+        if (panel) panel.classList.toggle('d-none', p !== wizPromptPasoActual);
+        if (btn) {
+          btn.classList.toggle('btn-primary', p === wizPromptPasoActual);
+          btn.classList.toggle('btn-outline-secondary', p !== wizPromptPasoActual);
+        }
+      });
+
+      document.getElementById('btnWizPrev').classList.toggle('d-none', wizPromptPasoActual === 1);
+      document.getElementById('btnWizNext').classList.toggle('d-none', wizPromptPasoActual === 3);
+      document.getElementById('btnWizCopiarFooter').classList.toggle('d-none', wizPromptPasoActual !== 3);
+      document.getElementById('wizFooterStepLabel').textContent = `Paso ${wizPromptPasoActual} de 3`;
+
+      if (wizPromptPasoActual === 3) {
+        construirTextoPromptSesion();
+      }
+    }
+
+    function onToggleContinuidadWizard() {
+      const activo = document.getElementById('wizContinuarAnterior').checked;
+      document.getElementById('wizContinuidadDetalle').classList.toggle('d-none', !activo);
+      actualizarPreviewWizardSiVisible();
+    }
+
+    function actualizarBalanceWizardPrompt(val) {
+      const num = Math.max(1, Math.min(5, parseInt(val, 10) || 4));
+      const range = document.getElementById('wizBalanceRange');
+      if (range && String(range.value) !== String(num)) range.value = String(num);
+      const badge = document.getElementById('wizBalanceBadge');
+      if (badge && WIZ_BALANCE_MAP[num]) badge.textContent = WIZ_BALANCE_MAP[num].badge;
+      actualizarPreviewWizardSiVisible();
+    }
+
+    function onCambiarMetodologiaWizard() {
+      const val = document.getElementById('wizMetodologia').value;
+      document.getElementById('wizMetodologiaOtra').classList.toggle('d-none', val !== 'OTRA');
+      actualizarPreviewWizardSiVisible();
+    }
+
+    function agregarChipInstruccionWizard(texto) {
+      const ta = document.getElementById('wizInstrucciones');
+      if (!ta) return;
+      const cur = (ta.value || '').trim();
+      ta.value = cur ? `${cur}. ${texto}` : texto;
+      actualizarPreviewWizardSiVisible();
+    }
+
+    function onToggleEstructuraWizard(quien) {
+      const chkSolo = document.getElementById('wizCritSoloActividad');
+      const chkIdc = document.getElementById('wizOptIDC');
+      if (quien === 'idc' && chkIdc.checked) chkSolo.checked = false;
+      if (quien === 'solo' && chkSolo.checked) chkIdc.checked = false;
+      construirTextoPromptSesion();
+    }
+
+    function actualizarPreviewWizardSiVisible() {
+      if (wizPromptCtx && wizPromptPasoActual === 3) {
+        construirTextoPromptSesion();
+      }
+    }
+
+    function construirTextoPromptSesion() {
+      if (!wizPromptCtx) return '';
+      const ctx = wizPromptCtx;
+
+      const incOAs = document.getElementById('wizIncOAs')?.checked;
+      const incHab = document.getElementById('wizIncHabilidades')?.checked;
+      const incInd = document.getElementById('wizIncIndicadores')?.checked;
+      const incRec = document.getElementById('wizIncRecursos')?.checked;
+      const incDua = document.getElementById('wizIncDUA')?.checked;
+      const incAct = document.getElementById('wizIncActitudes')?.checked;
+
+      const usarCont = document.getElementById('wizContinuarAnterior')?.checked;
+      const tipoCont = document.getElementById('wizTipoContinuidad')?.value || 'retomar';
+      const txtAnt = (document.getElementById('wizTextoAnterior')?.value || '').trim();
+
+      const proposito = document.getElementById('wizProposito')?.value || 'Desarrollo y práctica guiada';
+      const balVal = parseInt(document.getElementById('wizBalanceRange')?.value || '4', 10) || 4;
+      const balDesc = (WIZ_BALANCE_MAP[balVal] || WIZ_BALANCE_MAP[4]).prompt;
+
+      const metSel = document.getElementById('wizMetodologia')?.value || 'Práctica guiada / Modelamiento gradual (I-We-You)';
+      const metOtra = (document.getElementById('wizMetodologiaOtra')?.value || '').trim();
+      const metodologia = metSel === 'OTRA' ? (metOtra || 'Metodología activa centrada en el estudiante') : metSel;
+      const instrucciones = (document.getElementById('wizInstrucciones')?.value || '').trim();
+
+      const critBreve = document.getElementById('wizCritBreve')?.checked;
+      const critSoloAct = document.getElementById('wizCritSoloActividad')?.checked;
+      const critObjDest = document.getElementById('wizCritObjetivoDestacado')?.checked;
+      const critContext = document.getElementById('wizCritContextualizada')?.checked;
+      const critDuaMon = document.getElementById('wizCritDuaMonitoreo')?.checked;
+      const critSinCel = document.getElementById('wizCritSinCelulares')?.checked;
+      const critPocosMat = document.getElementById('wizCritPocosMateriales')?.checked;
+
+      const optIDC = document.getElementById('wizOptIDC')?.checked;
+      const optTicket = document.getElementById('wizOptTicket')?.checked;
+      const optPreguntas = document.getElementById('wizOptPreguntas')?.checked;
+      const optCotejo = document.getElementById('wizOptCotejo')?.checked;
+
+      const lineas = [];
+      lineas.push(`Eres un planificador experto de clases según el Currículum Nacional chileno vigente (Educación Científico-Humanista MINEDUC). Usa un lenguaje simple aunque técnico, y prioriza clases didácticas y prácticas.`);
+      lineas.push('');
+      lineas.push(`Diseña la actividad de aula para una sesión de ${ctx.duracion} minutos:`);
+      lineas.push(`- Curso y Asignatura: ${ctx.curso} — ${ctx.asignatura}`);
+      lineas.push(`- Unidad ${ctx.unidadNumero}: ${ctx.unidadNombre} (Semana ${ctx.semanaNumero}${ctx.tema ? ` · Tema: ${ctx.tema}` : ''})`);
+
+      if (incOAs && ctx.oas.length > 0) {
+        const oasStr = ctx.oas.map(o => `${o.codigo}${o.descripcion ? ': ' + o.descripcion : ''}`).join(' | ');
+        lineas.push(`- OA(s) a trabajar: ${oasStr}`);
+      }
+      if (incHab && ctx.habilidades.length > 0) {
+        lineas.push(`- Habilidades: ${ctx.habilidades.join('; ')}`);
+      }
+      if (incInd && ctx.indicadores.length > 0) {
+        lineas.push(`- Indicadores de Evaluación: ${ctx.indicadores.join(' | ')}`);
+      }
+      if (incAct && ctx.actitudes) {
+        lineas.push(`- Actitudes / OAT de la Unidad: ${ctx.actitudes}`);
+      }
+      if (incRec && ctx.recursos.length > 0) {
+        lineas.push(`- Recursos ya considerados: ${ctx.recursos.join(', ')}`);
+      }
+      if (incDua && ctx.dua.length > 0) {
+        lineas.push(`- Enfoque DUA contemplado: ${ctx.dua.join(', ')}`);
+      }
+
+      if (usarCont) {
+        const mapContTxt = {
+          retomar: 'Retomar exactamente donde quedó la clase anterior y avanzar sin repetir lo ya logrado',
+          profundizar: 'Profundizar y ejercitar con mayor complejidad lo trabajado la clase anterior',
+          aplicar: 'Aplicar lo aprendido en la clase anterior mediante un taller, caso o producto concreto',
+          evaluar: 'Repasar brevemente y verificar formativamente lo aprendido la clase anterior antes de avanzar'
+        };
+        lineas.push('');
+        lineas.push('### CONTINUIDAD CON LA CLASE ANTERIOR:');
+        lineas.push(`- Tipo de continuidad buscada: ${mapContTxt[tipoCont] || mapContTxt.retomar}.`);
+        if (txtAnt) {
+          lineas.push(`- Avance previo / pendiente (${ctx.claseAnterior.etiqueta}): ${txtAnt}`);
+        }
+      }
+
+      lineas.push('');
+      lineas.push('### ENFOQUE DIDÁCTICO SOLICITADO:');
+      lineas.push(`- Momento / Propósito: ${proposito}.`);
+      lineas.push(`- Proporción Teoría ↔ Práctica: ${balDesc}.`);
+      lineas.push(`- Metodología específica: ${metodologia}.`);
+      if (instrucciones) {
+        lineas.push(`- Instrucciones adicionales del docente: ${instrucciones}`);
+      }
+
+      lineas.push('');
+      lineas.push('### CRITERIOS OBLIGATORIOS DE RESPUESTA:');
+      let reglaNum = 1;
+      if (critBreve) {
+        lineas.push(`${reglaNum++}. **Brevedad y cero redundancia**: NO repitas ni transcribas las descripciones de los OAs, listas de Habilidades, Indicadores ni apartados administrativos/recursos que ya están cargados en la plataforma. Entrega directamente el Objetivo de la clase y la(s) actividad(es) en formato conciso.`);
+      }
+      if (critObjDest) {
+        lineas.push(`${reglaNum++}. **Objetivo de clase (Nivel Destacado)**: integra las 3 dimensiones (Conocimiento + Habilidad + Actitud/OAT) usando la fórmula: [Habilidad / Verbo activo en presente] + [Contenido específico] + [Procedimiento o acción concreta de los estudiantes] + [Actitud / OAT integrado].`);
+      }
+      if (optIDC) {
+        lineas.push(`${reglaNum++}. **Estructura con tiempos (${ctx.duracion} min)**: organiza la experiencia en Inicio, Desarrollo y Cierre con tiempos aproximados.`);
+      } else if (critSoloAct) {
+        lineas.push(`${reglaNum++}. **Solo la actividad**: NO planifiques bloques separados de Inicio, Desarrollo y Cierre; describe directamente la actividad de aprendizaje para que sea clara y accionable.`);
+      }
+      if (critContext) {
+        lineas.push(`${reglaNum++}. **Actividad Contextualizada (Nivel Destacado)**: incorpora al menos una tarea o problema situado en la vida cotidiana o entorno sociocultural de los estudiantes, evidenciando la utilidad práctica de ${ctx.asignatura || 'la asignatura'}.`);
+      }
+      if (critDuaMon) {
+        lineas.push(`${reglaNum++}. **Diversidad (DUA) y Monitoreo integrados**: incluye en la misma descripción estrategias flexibles (tiempos, agrupamientos, múltiples formas de representación/expresión) y acciones claras de monitoreo formativo (preguntas mediadoras y retroalimentación en tiempo real).`);
+      }
+      if (critSinCel) {
+        lineas.push(`${reglaNum++}. **Restricción institucional**: está estrictamente PROHIBIDO incluir o sugerir el uso de dispositivos móviles personales (celulares) dentro o fuera del aula.`);
+      }
+      if (critPocosMat) {
+        lineas.push(`${reglaNum++}. **Mínimo de materiales**: prioriza actividades que requieran pocos o ningún material extra${(incRec && ctx.recursos.length > 0) ? ` más allá de (${ctx.recursos.join(', ')})` : ''}, salvo indicación explícita.`);
+      }
+      if (optTicket) {
+        lineas.push(`${reglaNum++}. Incluye al final un **Ticket de Salida** muy breve (1 pregunta o ejercicio).`);
+      }
+      if (optPreguntas) {
+        lineas.push(`${reglaNum++}. Incluye **3 preguntas mediadoras graduadas** para guiar la reflexión durante la actividad.`);
+      }
+      if (optCotejo) {
+        lineas.push(`${reglaNum++}. Incluye una **lista de cotejo breve** (3 criterios observables).`);
+      }
+
+      const texto = lineas.join('\n');
+      const prevEl = document.getElementById('wizPromptPreview');
+      const cntEl = document.getElementById('wizPromptCharCount');
+      if (prevEl) prevEl.textContent = texto;
+      if (cntEl) cntEl.textContent = String(texto.length);
+      return texto;
+    }
+
+    async function copiarPromptWizardSesion() {
+      const txt = construirTextoPromptSesion();
+      if (!txt) return;
+      try {
+        await navigator.clipboard.writeText(txt);
+      } catch (e) {
+        const ta = document.createElement('textarea');
+        ta.value = txt;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      const btnTop = document.getElementById('btnCopiarWizTop');
+      const btnFoot = document.getElementById('btnWizCopiarFooter');
+      if (btnTop) btnTop.innerHTML = '<i class="bi bi-check2 me-1"></i>¡Copiado!';
+      if (btnFoot) btnFoot.innerHTML = '<i class="bi bi-check2-circle me-1"></i>¡Copiado!';
+      setTimeout(() => {
+        if (btnTop) btnTop.innerHTML = '<i class="bi bi-clipboard me-1"></i>Copiar Prompt';
+        if (btnFoot) btnFoot.innerHTML = '<i class="bi bi-clipboard-check me-1"></i>Copiar Prompt';
+      }, 2200);
+    }
+
+    function insertarRespuestaIAEnSesion(modo = 'reemplazar') {
+      const txt = (document.getElementById('wizRespuestaIA')?.value || '').trim();
+      if (!txt) {
+        return Swal.fire('Campo vacío', 'Pega primero la respuesta generada por la IA en el cuadro inferior.', 'warning');
+      }
+      if (!wizPromptCtx) return;
+
+      if (wizPromptCtx.origen === 'editor') {
+        const cl = planActivo?.unidades?.[wizPromptCtx.uIdx]?.desglose_semanal?.[wizPromptCtx.sIdx]?.clases?.[wizPromptCtx.cIdx];
+        if (!cl) return;
+        const previo = (cl.actividades || '').trim();
+        cl.actividades = (modo === 'anexar' && previo) ? `${previo}\n\n${txt}` : txt;
+        renderizarUnidadesAcordeon();
+        guardarBorradorActual(false);
+      } else {
+        const c = encontrarCursoPlanificador(wizPromptCtx.cursoKey);
+        const ses = c?.sesiones?.[wizPromptCtx.claseIdx];
+        if (!ses) return;
+        const previo = (ses.actividades || '').trim();
+        ses.actividades = (modo === 'anexar' && previo) ? `${previo}\n\n${txt}` : txt;
+        renderizarModalPlanificadorSemanal();
+        programarAutoGuardadoCursoSemanal(wizPromptCtx.cursoKey);
+      }
+
+      if (modalWizardPromptObj) modalWizardPromptObj.hide();
+      Swal.fire({
+        toast: true,
+        position: 'top-end',
+        icon: 'success',
+        title: 'Actividades de la Sesión actualizadas',
+        showConfirmButton: false,
+        timer: 2000
+      });
     }
   </script>
 </body>
