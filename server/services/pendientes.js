@@ -391,6 +391,53 @@ async function usuarioTieneAccesoModulo(user) {
     return permitidas.length > 0;
 }
 
+const CLAVE_REVISORES_CONFIG = 'pendientes_revisores_config';
+
+async function obtenerConfigRevisores() {
+    try {
+        const row = await dbGet("SELECT valor FROM config_global WHERE clave = ?", [CLAVE_REVISORES_CONFIG]);
+        const parsed = safeJsonParse(row && row.valor, { roles: [], emails: [] });
+        return {
+            roles: Array.isArray(parsed.roles) ? parsed.roles.map(r => String(r).trim()).filter(Boolean) : [],
+            emails: Array.isArray(parsed.emails) ? parsed.emails.map(e => String(e).trim().toLowerCase()).filter(Boolean) : []
+        };
+    } catch (e) {
+        return { roles: [], emails: [] };
+    }
+}
+
+async function guardarConfigRevisores({ roles, emails }) {
+    const rolesArr = Array.isArray(roles)
+        ? roles.map(r => String(r).trim()).filter(Boolean)
+        : String(roles || '').split(/[,;\n]+/).map(r => r.trim()).filter(Boolean);
+    const emailsArr = Array.isArray(emails)
+        ? emails.map(e => String(e).trim().toLowerCase()).filter(Boolean)
+        : String(emails || '').split(/[,;\n]+/).map(e => e.trim().toLowerCase()).filter(Boolean);
+
+    const payload = JSON.stringify({ roles: rolesArr, emails: emailsArr });
+    await dbRun(
+        `INSERT INTO config_global (clave, valor) VALUES (?, ?)
+         ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor`,
+        [CLAVE_REVISORES_CONFIG, payload]
+    );
+    return { ok: true, roles: rolesArr, emails: emailsArr };
+}
+
+async function usuarioTieneAccesoRevision(user) {
+    if (!user || user.esVisitanteInstitucional) return false;
+    if (await usuarioTieneAccesoModulo(user)) return true;
+
+    const cfg = await obtenerConfigRevisores();
+    const emailUser = String(user.email || '').toLowerCase().trim();
+    if (emailUser && cfg.emails.includes(emailUser)) {
+        return true;
+    }
+
+    const rolUser = normalizarTexto(user.rol);
+    if (!rolUser) return false;
+    return cfg.roles.some(r => normalizarTexto(r) === rolUser);
+}
+
 // ============================================================================
 // INICIALIZACIÓN Y AUTO-HEALING DE TABLAS
 // ============================================================================
@@ -1046,11 +1093,109 @@ async function obtenerDetalleEstudiante(estudiante_id, anno, user) {
     return { estudiante: est, config, campos: detalleCampos, historial };
 }
 
+// ============================================================================
+// VISTA DE REVISIÓN DE BLOQUEOS (SOLO CASOS BLOQUEADOS, SIN DETALLE INTERNO)
+// ============================================================================
+async function obtenerRevisionBloqueos({ anno, curso, busqueda }) {
+    const annoNum = parseInt(anno, 10) || await obtenerAnnoActivo();
+    const cursos = await listarCursosDisponibles(annoNum);
+
+    const areasRaw = await dbAll("SELECT id, clave, nombre, color, icono, emails_coordinadores, orden FROM pendientes_areas WHERE activo = 1 ORDER BY orden ASC, id ASC");
+    const areas = areasRaw.map(a => ({
+        ...a,
+        emails_coordinadores: safeJsonParse(a.emails_coordinadores, [])
+            .map(e => String(e).trim())
+            .filter(Boolean)
+    }));
+    const areaById = new Map(areas.map(a => [a.id, a]));
+
+    const camposBloqueantes = await dbAll(`
+        SELECT c.id, c.area_id, c.tipo, c.es_bloqueante
+        FROM pendientes_campos c
+        JOIN pendientes_areas a ON a.id = c.area_id
+        WHERE c.activo = 1 AND a.activo = 1 AND c.es_bloqueante = 1
+    `);
+
+    let estudiantes = await listarEstudiantesAsistencia(annoNum, curso);
+    estudiantes = estudiantes.filter(e => !e.retirado);
+    if (busqueda && busqueda.trim()) {
+        const q = normalizarTexto(busqueda);
+        estudiantes = estudiantes.filter(e =>
+            normalizarTexto(e.nombre_normalizado || e.nombre).includes(q) ||
+            normalizarTexto(e.curso_normalizado || e.curso).includes(q)
+        );
+    }
+
+    const estIds = estudiantes.map(e => e.id);
+    const campoIds = camposBloqueantes.map(c => c.id);
+
+    const regMap = new Map();
+    if (estIds.length > 0 && campoIds.length > 0) {
+        const estPh = estIds.map(() => '?').join(',');
+        const cmpPh = campoIds.map(() => '?').join(',');
+        const registros = await dbAll(
+            `SELECT estudiante_id, campo_id, estado, valor
+             FROM pendientes_registros
+             WHERE anno = ? AND estudiante_id IN (${estPh}) AND campo_id IN (${cmpPh})`,
+            [annoNum, ...estIds, ...campoIds]
+        );
+        registros.forEach(r => {
+            regMap.set(`${r.estudiante_id}_${r.campo_id}`, r);
+        });
+    }
+
+    const resultado = [];
+    for (const est of estudiantes) {
+        const areasBloqSet = new Set();
+        for (const campo of camposBloqueantes) {
+            const reg = regMap.get(`${est.id}_${campo.id}`) || null;
+            if (evaluarSiPendiente(campo, reg)) {
+                areasBloqSet.add(campo.area_id);
+            }
+        }
+
+        if (areasBloqSet.size === 0) continue;
+
+        const bloqueos = [];
+        for (const area of areas) {
+            if (!areasBloqSet.has(area.id)) continue;
+            const contacto = area.emails_coordinadores.length > 0
+                ? area.emails_coordinadores.join(', ')
+                : `COORDINACIÓN DE ${area.nombre.toUpperCase()}`;
+            bloqueos.push({
+                area_id: area.id,
+                area_nombre: area.nombre,
+                area_color: area.color || '#dc2626',
+                area_icono: area.icono || 'bi-exclamation-triangle-fill',
+                emails_contacto: area.emails_coordinadores,
+                mensaje: `BLOQUEADO POR ${area.nombre.toUpperCase()}, CONTACTESE CON ${contacto}`
+            });
+        }
+
+        resultado.push({
+            id: est.id,
+            nombre: est.nombre,
+            curso: est.curso,
+            bloqueos
+        });
+    }
+
+    return {
+        anno: annoNum,
+        cursos,
+        total_bloqueados: resultado.length,
+        estudiantes: resultado
+    };
+}
+
 module.exports = {
     esAdminODirectivo,
     usuarioTieneAccesoArea,
     obtenerAreasPermitidas,
     usuarioTieneAccesoModulo,
+    obtenerConfigRevisores,
+    guardarConfigRevisores,
+    usuarioTieneAccesoRevision,
     inicializarTablasPendientes,
     aplicarConfiguracionEstandar,
     obtenerAnnoActivo,
@@ -1065,5 +1210,6 @@ module.exports = {
     eliminarAgrupacion,
     obtenerMatriz,
     actualizarRegistroCheck,
-    obtenerDetalleEstudiante
+    obtenerDetalleEstudiante,
+    obtenerRevisionBloqueos
 };

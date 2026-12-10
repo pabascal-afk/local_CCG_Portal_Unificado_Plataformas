@@ -35,14 +35,36 @@ router.get('/acceso', async (req, res) => {
     try {
         const areas = await pendientesService.obtenerAreasPermitidas(req.user);
         const tieneAcceso = req.esAdmin || areas.length > 0;
+        const tieneAccesoRevision = await pendientesService.usuarioTieneAccesoRevision(req.user);
         res.json({
             tieneAcceso,
+            tieneAccesoRevision,
             esAdmin: req.esAdmin,
             areasCount: areas.length,
             areasNombres: areas.map(a => a.nombre)
         });
     } catch (e) {
-        res.status(500).json({ tieneAcceso: false, error: e.message });
+        res.status(500).json({ tieneAcceso: false, tieneAccesoRevision: false, error: e.message });
+    }
+});
+
+// 0.1 Vista de Revisión de Bloqueos (solo casos bloqueados, sin detalle interno)
+router.get('/revision-bloqueos', async (req, res) => {
+    try {
+        const permitido = await pendientesService.usuarioTieneAccesoRevision(req.user);
+        if (!permitido) {
+            return res.status(403).json({
+                error: 'Acceso denegado: no tienes permisos para la vista de revisión de bloqueos.'
+            });
+        }
+        const data = await pendientesService.obtenerRevisionBloqueos({
+            anno: req.query.anno,
+            curso: req.query.curso,
+            busqueda: req.query.busqueda
+        });
+        res.json(data);
+    } catch (e) {
+        res.status(e.statusCode || 500).json({ error: e.message });
     }
 });
 
@@ -289,6 +311,39 @@ router.post('/config/restaurar-estandar', async (req, res) => {
         res.json(r);
     } catch (e) {
         res.status(500).json({ error: e.message });
+    }
+});
+
+// 10. Configuración de Revisores autorizados (solo Admin/Directivo)
+router.get('/revisores', async (req, res) => {
+    if (!req.esAdmin) return res.status(403).json({ error: 'Solo administradores o directivos pueden ver la configuración de revisores.' });
+    try {
+        const cfg = await pendientesService.obtenerConfigRevisores();
+        res.json(cfg);
+    } catch (e) {
+        res.status(500).json({ error: e.message });
+    }
+});
+
+router.post('/revisores', async (req, res) => {
+    if (!req.esAdmin) return res.status(403).json({ error: 'Solo administradores o directivos pueden configurar revisores.' });
+    try {
+        const r = await pendientesService.guardarConfigRevisores({
+            roles: req.body.roles,
+            emails: req.body.emails
+        });
+        auditoria.registrarAuditoria({
+            req,
+            modulo: 'Control de Pendientes',
+            accion: 'Configurar Revisores de Bloqueos',
+            nivel: 'info',
+            entidad: 'config_global',
+            entidad_id: 'pendientes_revisores_config',
+            descripcion: `Revisores actualizados (${r.roles.length} roles, ${r.emails.length} correos).`
+        });
+        res.json(r);
+    } catch (e) {
+        res.status(400).json({ error: e.message });
     }
 });
 

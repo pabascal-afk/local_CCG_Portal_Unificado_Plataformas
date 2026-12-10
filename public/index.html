@@ -363,6 +363,11 @@
                 <i class="bi bi-ui-checks-grid text-info"></i> <span>Control de Pendientes</span>
               </a>
             </li>
+            <li class="nav-item d-none" id="nav-revision-pendientes-container">
+              <a href="/revisar-pendientes.html" target="_blank" class="nav-link">
+                <i class="bi bi-shield-exclamation text-danger"></i> <span>Revisión de Bloqueos</span>
+              </a>
+            </li>
             <li class="nav-item" id="nav-asistencia-container">
               <a href="#" class="nav-link" onclick="loadApp('asistencia', this)" id="nav-asistencia" data-nav-title="Asistencia Diaria">
                 <i class="bi bi-person-check-fill text-success"></i> <span>Asistencia Diaria</span>
@@ -616,12 +621,15 @@
       
       // Verificar acceso estricto al módulo Control de Pendientes según áreas asignadas
       fetch('/api/pendientes/acceso')
-        .then(r => r.ok ? r.json() : { tieneAcceso: false })
+        .then(r => r.ok ? r.json() : { tieneAcceso: false, tieneAccesoRevision: false })
         .then(acc => {
           const navPend = document.getElementById('nav-pendientes-container');
+          const navRevPend = document.getElementById('nav-revision-pendientes-container');
           const optPend = document.getElementById('opt-pref-pendientes');
           const tiene = !!(acc && acc.tieneAcceso);
+          const tieneRev = !!(acc && acc.tieneAccesoRevision);
           if (navPend) navPend.classList.toggle('d-none', !tiene);
+          if (navRevPend) navRevPend.classList.toggle('d-none', !tieneRev);
           if (optPend) optPend.classList.toggle('d-none', !tiene);
           if (!tiene) {
             const selPref = document.getElementById('selectPrefTab');

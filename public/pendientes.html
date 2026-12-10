@@ -214,6 +214,9 @@
       <span id="badgeRolUsuario" class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2">
         Cargando perfil...
       </span>
+      <button class="btn btn-sm btn-outline-danger fw-semibold" onclick="abrirModalVistaRevision()">
+        <i class="bi bi-shield-exclamation me-1"></i> Vista Revisión (Bloqueos)
+      </button>
       <button class="btn btn-sm btn-outline-success" onclick="exportarExcel()">
         <i class="bi bi-file-earmark-excel"></i> Exportar Excel
       </button>
@@ -352,6 +355,22 @@
             </div>
             <p class="small text-muted">Define qué roles o correos de coordinadores pueden editar los checks de cada área.</p>
             <div id="listaAreas" class="d-flex flex-column gap-2"></div>
+            <hr class="my-3">
+            <div>
+              <h6 class="fw-bold mb-1"><i class="bi bi-eye me-1 text-danger"></i> Revisores de Bloqueos</h6>
+              <p class="small text-muted mb-2">Usuarios autorizados a entrar a <code>/revisar-pendientes.html</code> (solo ven estudiantes bloqueados y el correo del área).</p>
+              <div class="mb-2">
+                <label class="form-label small fw-semibold mb-1">Roles autorizados (separados por coma)</label>
+                <input type="text" id="revisoresRoles" class="form-control form-control-sm" placeholder="Ej: Profesor, Inspectoría">
+              </div>
+              <div class="mb-2">
+                <label class="form-label small fw-semibold mb-1">Correos autorizados (separados por coma)</label>
+                <textarea id="revisoresEmails" class="form-control form-control-sm" rows="2" placeholder="revisor1@colegiocerrogrande.cl, revisor2@..."></textarea>
+              </div>
+              <button class="btn btn-sm btn-outline-danger w-100" onclick="guardarConfigRevisores()">
+                <i class="bi bi-save me-1"></i> Guardar Revisores
+              </button>
+            </div>
           </div>
         </div>
 
@@ -415,6 +434,33 @@
 <!-- ==================================================================== -->
 <!-- MODALES -->
 <!-- ==================================================================== -->
+
+<!-- Modal Acceso a Vista Revisión (Sub-ruta Tablet / Independiente) -->
+<div class="modal fade" id="modalVistaRevision" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header bg-danger-subtle">
+        <h6 class="modal-title fw-bold text-danger">
+          <i class="bi bi-shield-exclamation me-1"></i> Vista de Revisión de Bloqueos
+        </h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p class="small text-muted mb-3">
+          Esta vista independiente (optimizada para tablet y móvil) muestra <strong>únicamente estudiantes con bloqueos activos</strong> y el correo del coordinador responsable, sin exponer detalles internos ni observaciones.
+        </p>
+        <div class="input-group input-group-sm mb-3">
+          <span class="input-group-text bg-light"><i class="bi bi-link-45deg"></i></span>
+          <input type="text" id="inputUrlRevision" class="form-control" readonly>
+          <button class="btn btn-outline-secondary" type="button" onclick="copiarUrlRevision()">Copiar</button>
+        </div>
+        <a href="/revisar-pendientes.html" target="_blank" class="btn btn-danger w-100 fw-semibold">
+          <i class="bi bi-box-arrow-up-right me-1"></i> Abrir Vista Tablet / Independiente
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
 
 <!-- Modal Observación Rápida -->
 <div class="modal fade" id="modalObs" tabindex="-1">
@@ -1298,6 +1344,49 @@
         <button class="btn btn-sm btn-outline-danger py-0 px-2" onclick="eliminarCampo(${c.id})"><i class="bi bi-trash"></i></button>
       </td>
     </tr>`).join('');
+
+    cargarConfigRevisores();
+  }
+
+  function abrirModalVistaRevision() {
+    const url = `${window.location.origin}/revisar-pendientes.html`;
+    document.getElementById('inputUrlRevision').value = url;
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalVistaRevision')).show();
+  }
+
+  function copiarUrlRevision() {
+    const inp = document.getElementById('inputUrlRevision');
+    navigator.clipboard.writeText(inp.value).then(() => {
+      showToast('Enlace copiado al portapapeles', 'success');
+    }).catch(() => {
+      inp.select();
+      document.execCommand('copy');
+      showToast('Enlace copiado', 'success');
+    });
+  }
+
+  async function cargarConfigRevisores() {
+    try {
+      const cfg = await api('/api/pendientes/revisores');
+      document.getElementById('revisoresRoles').value = (cfg.roles || []).join(', ');
+      document.getElementById('revisoresEmails').value = (cfg.emails || []).join(', ');
+    } catch (e) { /* Silencioso si no es admin */ }
+  }
+
+  async function guardarConfigRevisores() {
+    try {
+      await api('/api/pendientes/revisores', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          roles: document.getElementById('revisoresRoles').value,
+          emails: document.getElementById('revisoresEmails').value
+        })
+      });
+      showToast('Revisores autorizados guardados', 'success');
+    } catch (e) {
+      showToast(e.message, 'danger');
+    }
   }
 
   function abrirModalArea(area = null) {
