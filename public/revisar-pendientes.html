@@ -182,7 +182,7 @@
   }
 
   function renderMensajeBloqueo(b) {
-    const areaTxt = `BLOQUEADO POR ${esc(b.area_nombre.toUpperCase())}, CONTACTESE CON `;
+    const areaTxt = `PENDIENTE DE CONTACTO POR ${esc(b.area_nombre.toUpperCase())}, CONTACTESE CON `;
     if (b.emails_contacto && b.emails_contacto.length > 0) {
       const links = b.emails_contacto.map(e => `<a href="mailto:${esc(e)}">${esc(e)}</a>`).join(', ');
       return `${areaTxt}${links}`;

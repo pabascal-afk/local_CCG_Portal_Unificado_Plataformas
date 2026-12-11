@@ -188,7 +188,7 @@ router.get('/exportar-excel', async (req, res) => {
                 Estudiante: est.nombre,
                 Situacion: est.retirado ? 'Retirado' : 'Activo',
                 'Total Pendientes': est.pendientes_count,
-                'Estado General': est.bloqueantes_count > 0 ? 'BLOQUEADO' : (est.pendientes_count > 0 ? 'CON PENDIENTES' : 'AL DÍA')
+                'Estado General': est.bloqueantes_count > 0 ? 'PENDIENTE DE CONTACTO' : (est.pendientes_count > 0 ? 'CON PENDIENTES' : 'AL DÍA')
             };
             data.campos_visibles.forEach(c => {
                 const chk = est.checks[c.id];

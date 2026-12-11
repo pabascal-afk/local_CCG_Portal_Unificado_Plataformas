@@ -1168,7 +1168,7 @@ async function obtenerRevisionBloqueos({ anno, curso, busqueda }) {
                 area_color: area.color || '#dc2626',
                 area_icono: area.icono || 'bi-exclamation-triangle-fill',
                 emails_contacto: area.emails_coordinadores,
-                mensaje: `BLOQUEADO POR ${area.nombre.toUpperCase()}, CONTACTESE CON ${contacto}`
+                mensaje: `PENDIENTE DE CONTACTO POR ${area.nombre.toUpperCase()}, CONTACTESE CON ${contacto}`
             });
         }
 
