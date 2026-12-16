@@ -270,6 +270,133 @@
       font-size: 0.75rem;
     }
 
+    /* Selector visual claro de OAs por semana y sesión */
+    .oa-selector-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.4rem;
+      margin-bottom: 0.35rem;
+    }
+    .oa-selector-label {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: #334155;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+    }
+    .oa-count-pill {
+      font-size: 0.67rem;
+      font-weight: 600;
+      color: #475569;
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      border-radius: 999px;
+      padding: 0.1rem 0.5rem;
+      white-space: nowrap;
+    }
+    .oa-chip-selected {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.26rem 0.55rem;
+      border-radius: 8px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      line-height: 1.2;
+      color: #ffffff;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
+    }
+    .oa-chip-selected.oa-basal {
+      background-color: #2563eb;
+      border: 1px solid #1d4ed8;
+    }
+    .oa-chip-selected.oa-comp {
+      background-color: #7c3aed;
+      border: 1px solid #6d28d9;
+    }
+    .oa-chip-remove {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background-color: #ef4444;
+      color: #ffffff;
+      font-size: 0.7rem;
+      line-height: 1;
+      cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      transition: background-color 0.12s ease, transform 0.12s ease;
+    }
+    .oa-chip-remove:hover {
+      background-color: #dc2626;
+      transform: scale(1.1);
+    }
+    .oa-empty-selected {
+      font-size: 0.71rem;
+      color: #64748b;
+      font-style: italic;
+      background-color: #f8fafc;
+      border: 1px dashed #cbd5e1;
+      border-radius: 8px;
+      padding: 0.3rem 0.55rem;
+    }
+    .oa-pool-box {
+      background-color: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 0.45rem 0.6rem;
+    }
+    .oa-pool-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.4rem;
+    }
+    .oa-pool-title {
+      font-size: 0.68rem;
+      font-weight: 600;
+      color: #475569;
+    }
+    .oa-pool-hint {
+      font-weight: 400;
+      color: #64748b;
+    }
+    .oa-pool-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      font-size: 0.71rem;
+      font-weight: 500;
+      color: #334155;
+      background-color: #ffffff;
+      border: 1px dashed #cbd5e1;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .oa-pool-chip i {
+      font-size: 0.68rem;
+      color: #64748b;
+      transition: color 0.15s ease;
+    }
+    .oa-pool-chip:hover {
+      color: #1d4ed8;
+      background-color: #eff6ff;
+      border-style: solid;
+      border-color: #60a5fa;
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.14);
+      transform: translateY(-1px);
+    }
+    .oa-pool-chip:hover i {
+      color: #2563eb;
+    }
+
     /* Tags Pedagógicas WCAG 2.1 */
     .badge-tag-dua {
       background-color: #f3e8ff;
@@ -4895,24 +5022,38 @@
                                   </td>
                                   <td>
                                     <!-- OAs Seleccionados en la Semana -->
-                                    ${codigosOAsSemana.length > 0 ? `
-                                      <div class="d-flex flex-wrap gap-1 mb-2">
-                                        ${codigosOAsSemana.map(cod => {
-                                          const oaInfo = oasUnidad.find(x => x.codigo === cod) || { codigo: cod, categoria: 'Basal', descripcion: '' };
-                                          const cat = oaInfo.categoria || 'Basal';
-                                          const tip = escapeHtml(`[${cod} • ${cat}]: ${oaInfo.descripcion || 'Objetivo de Aprendizaje'}`);
-                                          return `
-                                            <span class="badge ${cat === 'Basal' ? 'badge-oa-basal' : 'badge-oa-comp'} d-inline-flex align-items-center gap-1 py-1 px-2 shadow-xs"
-                                                  style="font-size: 0.73rem;"
-                                                  data-bs-toggle="tooltip"
-                                                  data-bs-placement="top"
-                                                  title="${tip}">
-                                              <i class="bi bi-bullseye"></i>
-                                              <span>${escapeHtml(cod)}</span>
-                                              <i class="bi bi-x-circle-fill cursor-pointer ms-1 text-danger" onclick="quitarOASemana(${idx}, ${sIdx}, '${escapeHtml(cod)}')" title="Quitar OA de la semana"></i>
-                                            </span>
-                                          `;
-                                        }).join('')}
+                                    ${(oasUnidad.length > 0 || codigosOAsSemana.length > 0) ? `
+                                      <div class="mb-2">
+                                        <div class="oa-selector-header">
+                                          <span class="oa-selector-label">
+                                            <i class="bi bi-check-circle text-primary"></i>
+                                            <span>OAs seleccionados para desarrollar:</span>
+                                          </span>
+                                          ${codigosOAsSemana.length > 0 ? `
+                                            <span class="oa-count-pill">${codigosOAsSemana.length} ${codigosOAsSemana.length === 1 ? 'seleccionado' : 'seleccionados'}</span>
+                                          ` : ''}
+                                        </div>
+                                        ${codigosOAsSemana.length > 0 ? `
+                                          <div class="d-flex flex-wrap gap-1">
+                                            ${codigosOAsSemana.map(cod => {
+                                              const oaInfo = oasUnidad.find(x => x.codigo === cod) || { codigo: cod, categoria: 'Basal', descripcion: '' };
+                                              const cat = oaInfo.categoria || 'Basal';
+                                              const tip = escapeHtml(`[${cod} • ${cat}]: ${oaInfo.descripcion || 'Objetivo de Aprendizaje'}`);
+                                              return `
+                                                <span class="oa-chip-selected ${cat === 'Basal' ? 'oa-basal' : 'oa-comp'}"
+                                                      data-bs-toggle="tooltip"
+                                                      data-bs-placement="top"
+                                                      title="${tip}">
+                                                  <i class="bi bi-bullseye"></i>
+                                                  <span>${escapeHtml(cod)}</span>
+                                                  <span role="button" class="oa-chip-remove" onclick="quitarOASemana(${idx}, ${sIdx}, '${escapeHtml(cod)}')" title="Quitar OA de la semana" aria-label="Quitar ${escapeHtml(cod)}"><i class="bi bi-x"></i></span>
+                                                </span>
+                                              `;
+                                            }).join('')}
+                                          </div>
+                                        ` : `
+                                          <div class="oa-empty-selected">Ningún OA seleccionado aún. Haz clic en los OAs disponibles abajo para agregarlos.</div>
+                                        `}
                                       </div>
                                     ` : ''}
 
@@ -4925,14 +5066,14 @@
                                         </button>
                                       </div>
                                     ` : `
-                                      <div class="p-1 px-2 rounded border" style="background-color: #f8fafc;">
-                                        <div class="d-flex justify-content-between align-items-center mb-1">
-                                          <span class="text-secondary fw-semibold" style="font-size: 0.67rem;">
-                                            <i class="bi bi-collection me-1 text-primary"></i>Pool de OAs de la Unidad:
+                                      <div class="oa-pool-box">
+                                        <div class="oa-pool-header">
+                                          <span class="oa-pool-title">
+                                            <i class="bi bi-collection me-1 text-secondary"></i>Pool de OAs disponibles <span class="oa-pool-hint">(Haz clic para agregar):</span>
                                           </span>
                                           ${oasPoolDisponibles.length > 1 ? `
-                                            <button type="button" class="btn btn-link p-0 text-decoration-none fw-semibold" style="font-size: 0.66rem;" onclick="agregarTodosOAsSemana(${idx}, ${sIdx})">
-                                              + Todos
+                                            <button type="button" class="btn btn-link p-0 text-decoration-none fw-semibold text-nowrap" style="font-size: 0.67rem;" onclick="agregarTodosOAsSemana(${idx}, ${sIdx})">
+                                              + Agregar todos
                                             </button>
                                           ` : ''}
                                         </div>
@@ -4942,14 +5083,13 @@
                                               const tip = escapeHtml(`[${ou.codigo} • ${ou.categoria || 'Basal'}]: ${ou.descripcion || ''}`);
                                               return `
                                                 <button type="button"
-                                                        class="btn btn-xs btn-outline-primary bg-white py-0 px-2 d-inline-flex align-items-center gap-1"
-                                                        style="font-size: 0.7rem; border-style: dashed;"
+                                                        class="oa-pool-chip"
                                                         onclick="agregarOASemana(${idx}, ${sIdx}, '${escapeHtml(ou.codigo)}')"
                                                         data-bs-toggle="tooltip"
                                                         data-bs-placement="top"
                                                         title="${tip}">
                                                   <i class="bi bi-plus-lg"></i>
-                                                  <span class="fw-semibold">${escapeHtml(ou.codigo)}</span>
+                                                  <span>${escapeHtml(ou.codigo)}</span>
                                                 </button>
                                               `;
                                             }).join('')}
@@ -5062,14 +5202,12 @@
 
                                               <!-- 0. OAS EN LA SESIÓN (Pool de Tags según OAs de la semana) -->
                                               <div class="mb-2 p-2 rounded bg-white border">
-                                                <div class="d-flex justify-content-between align-items-center mb-1">
-                                                  <label class="form-label fw-bold text-dark mb-0" style="font-size: 0.72rem;">
-                                                    <i class="bi bi-bullseye text-primary me-1"></i>OAs de la Sesión
+                                                <div class="oa-selector-header">
+                                                  <label class="oa-selector-label mb-0">
+                                                    <i class="bi bi-bullseye text-primary"></i>OAs de la Sesión
                                                   </label>
-                                                  ${oasClaseDisponibles.length > 1 ? `
-                                                    <button type="button" class="btn btn-link p-0 text-decoration-none fw-semibold" style="font-size: 0.66rem;" onclick="agregarTodosOAsClase(${idx}, ${sIdx}, ${cIdx})">
-                                                      + Todos
-                                                    </button>
+                                                  ${oasClaseSeleccionados.length > 0 ? `
+                                                    <span class="oa-count-pill">${oasClaseSeleccionados.length} ${oasClaseSeleccionados.length === 1 ? 'seleccionado' : 'seleccionados'}</span>
                                                   ` : ''}
                                                 </div>
 
@@ -5078,14 +5216,13 @@
                                                     ${oasClaseSeleccionados.map((oaCod, oaIdx) => {
                                                       const oaInfo = oasUnidad.find(x => x.codigo === oaCod) || { codigo: oaCod, categoria: 'Basal', descripcion: '' };
                                                       return `
-                                                        <span class="badge ${oaInfo.categoria === 'Basal' ? 'badge-oa-basal' : 'badge-oa-comp'} d-inline-flex align-items-center gap-1 py-1 px-2"
-                                                              style="font-size: 0.71rem;"
+                                                        <span class="oa-chip-selected ${oaInfo.categoria === 'Basal' ? 'oa-basal' : 'oa-comp'}"
                                                               data-bs-toggle="tooltip"
                                                               data-bs-placement="top"
                                                               title="${escapeHtml(oaInfo.descripcion || oaCod)}">
                                                           <i class="bi bi-bullseye"></i>
                                                           <span>${escapeHtml(oaCod)}</span>
-                                                          <i class="bi bi-x-circle-fill text-danger cursor-pointer ms-1" onclick="quitarOAClase(${idx}, ${sIdx}, ${cIdx}, ${oaIdx})" title="Quitar OA de esta sesión"></i>
+                                                          <span role="button" class="oa-chip-remove" onclick="quitarOAClase(${idx}, ${sIdx}, ${cIdx}, ${oaIdx})" title="Quitar OA de esta sesión" aria-label="Quitar ${escapeHtml(oaCod)}"><i class="bi bi-x"></i></span>
                                                         </span>
                                                       `;
                                                     }).join('')}
@@ -5093,17 +5230,23 @@
                                                 ` : ''}
 
                                                 ${oasClaseDisponibles.length > 0 ? `
-                                                  <div class="p-1 px-2 rounded bg-light border border-dashed">
-                                                    <div class="text-secondary mb-1" style="font-size: 0.65rem;">
-                                                      <i class="bi bi-collection me-1 text-primary"></i>Pool de OAs de la semana (clic para asignar a esta clase):
+                                                  <div class="oa-pool-box">
+                                                    <div class="oa-pool-header">
+                                                      <span class="oa-pool-title">
+                                                        <i class="bi bi-collection me-1 text-secondary"></i>Pool de OAs disponibles <span class="oa-pool-hint">(Haz clic para agregar):</span>
+                                                      </span>
+                                                      ${oasClaseDisponibles.length > 1 ? `
+                                                        <button type="button" class="btn btn-link p-0 text-decoration-none fw-semibold text-nowrap" style="font-size: 0.67rem;" onclick="agregarTodosOAsClase(${idx}, ${sIdx}, ${cIdx})">
+                                                          + Agregar todos
+                                                        </button>
+                                                      ` : ''}
                                                     </div>
                                                     <div class="d-flex flex-wrap gap-1">
                                                       ${oasClaseDisponibles.map(codOA => {
                                                         const oaInfo = oasUnidad.find(x => x.codigo === codOA) || { codigo: codOA };
                                                         return `
                                                           <button type="button"
-                                                                  class="btn btn-xs btn-outline-primary bg-white py-0 px-2 d-inline-flex align-items-center gap-1"
-                                                                  style="font-size: 0.69rem; border-style: dashed;"
+                                                                  class="oa-pool-chip"
                                                                   onclick="agregarOAClase(${idx}, ${sIdx}, ${cIdx}, '${escapeHtml(codOA)}')"
                                                                   data-bs-toggle="tooltip"
                                                                   data-bs-placement="top"
