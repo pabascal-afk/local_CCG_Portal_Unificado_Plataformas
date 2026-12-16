@@ -11,6 +11,7 @@
 
 const sqlite3 = require('sqlite3').verbose();
 const path = require('path');
+const xlsx = require('xlsx');
 
 const dbPath = path.join(__dirname, '..', 'db', 'colegio.db');
 let db = null;
@@ -611,17 +612,27 @@ async function obtenerAnnoActivo() {
     return row && row.valor ? parseInt(row.valor, 10) : new Date().getFullYear();
 }
 
+function normCursoCmp(str) {
+    return normalizarTexto(str).replace(/[º°]/g, '°');
+}
+
 async function listarCursosDisponibles(anno) {
-    const set = new Set();
+    const map = new Map();
+    const agregar = (raw) => {
+        const val = String(raw || '').trim();
+        if (!val) return;
+        const key = normCursoCmp(val);
+        if (!map.has(key)) map.set(key, val);
+    };
     try {
         const asis = await dbAll("SELECT DISTINCT curso FROM asistencia_estudiantes WHERE anno = ? ORDER BY curso", [anno]);
-        asis.forEach(r => { if (r.curso) set.add(r.curso.trim()); });
+        asis.forEach(r => agregar(r.curso));
     } catch (e) {}
     try {
         const topes = await dbAll("SELECT curso FROM config_topes ORDER BY curso");
-        topes.forEach(r => { if (r.curso) set.add(r.curso.trim()); });
+        topes.forEach(r => agregar(r.curso));
     } catch (e) {}
-    return Array.from(set).sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
+    return Array.from(map.values()).sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
 }
 
 async function listarEstudiantesAsistencia(anno, curso = '') {
@@ -630,7 +641,6 @@ async function listarEstudiantesAsistencia(anno, curso = '') {
         [anno]
     );
     if (curso && curso !== 'TODOS') {
-        const normCursoCmp = (s) => normalizarTexto(s).replace(/[º°]/g, '°');
         const target = normCursoCmp(curso);
         return rows.filter(r => normCursoCmp(r.curso_normalizado || r.curso) === target);
     }
@@ -1202,6 +1212,685 @@ async function obtenerRevisionBloqueos({ anno, curso, busqueda }) {
     };
 }
 
+// ============================================================================
+// CARGA MASIVA XLSX (BLOQUEO / DESBLOQUEO Y PLANTILLA PERSONALIZABLE)
+// ============================================================================
+const VALORES_MARCAR_SI = new Set(['si', 's', 'x', '1', 'true', 'ok', 'pendiente', 'bloquear', 'desbloquear', 'marcar', 'aplicar']);
+
+async function obtenerCampoConArea(campo_id) {
+    const idNum = parseInt(campo_id, 10);
+    if (!idNum) return null;
+    return dbGet(
+        `SELECT c.*, a.roles_permitidos, a.emails_coordinadores, a.nombre as area_nombre, a.clave as area_clave
+         FROM pendientes_campos c
+         JOIN pendientes_areas a ON a.id = c.area_id
+         WHERE c.id = ? AND c.activo = 1 AND a.activo = 1`,
+        [idNum]
+    );
+}
+
+function resolverEstadoValorParaAccion(campo, accion, prev = null) {
+    const esBloquear = accion === 'bloquear';
+    if (campo.tipo === 'checkbox') {
+        return esBloquear
+            ? { estado: 'pendiente', valor: '0' }
+            : { estado: 'al_dia', valor: '1' };
+    }
+    if (campo.tipo === 'checkbox_pendiente_si') {
+        return esBloquear
+            ? { estado: 'pendiente', valor: '1' }
+            : { estado: 'al_dia', valor: '0' };
+    }
+    return {
+        estado: esBloquear ? 'pendiente' : 'al_dia',
+        valor: prev ? (prev.valor || '') : ''
+    };
+}
+
+function tokenizarNombre(str) {
+    return normalizarTexto(str)
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .split(/\s+/)
+        .filter(t => t.length >= 2);
+}
+
+function claveTokens(tokens) {
+    return Array.from(new Set(tokens)).sort().join(' ');
+}
+
+function pareceNombreCurso(val) {
+    const n = normalizarTexto(val);
+    if (!n) return false;
+    return /\b(basico|medio|kinder|prekinder|pk|nt1|nt2|1|2|3|4|5|6|7|8)\b/.test(n) && n.length <= 35;
+}
+
+function detectarColumnasXlsx(rowsMatrix) {
+    const maxScan = Math.min(5, rowsMatrix.length);
+    let headerRowIdx = -1;
+    let cols = {
+        nombreIdx: -1,
+        apellidosIdx: -1,
+        paternoIdx: -1,
+        maternoIdx: -1,
+        nombresIdx: -1,
+        cursoIdx: -1,
+        obsIdx: -1,
+        marcarIdx: -1
+    };
+
+    const aliasNombre = new Set(['estudiante', 'nombre', 'nombre completo', 'alumno', 'alumna', 'apellidos y nombres', 'nombres y apellidos', 'nombre estudiante', 'nombre alumno', 'nombre y apellido']);
+    const aliasApellidos = new Set(['apellidos', 'apellido']);
+    const aliasPaterno = new Set(['apellido paterno', 'paterno', 'primer apellido']);
+    const aliasMaterno = new Set(['apellido materno', 'materno', 'segundo apellido']);
+    const aliasNombres = new Set(['nombres', 'primer nombre']);
+    const aliasCurso = new Set(['curso', 'grado', 'nivel', 'seccion', 'curso actual', 'sala']);
+    const aliasObs = new Set(['observacion', 'observaciones', 'motivo', 'detalle', 'comentario', 'comentarios', 'nota', 'glosa']);
+    const aliasMarcar = new Set(['marcar', 'aplicar', 'bloquear', 'seleccionar', 'incluir', 'estado']);
+
+    for (let r = 0; r < maxScan; r++) {
+        const row = rowsMatrix[r] || [];
+        const temp = {
+            nombreIdx: -1, apellidosIdx: -1, paternoIdx: -1, maternoIdx: -1,
+            nombresIdx: -1, cursoIdx: -1, obsIdx: -1, marcarIdx: -1
+        };
+        let score = 0;
+
+        row.forEach((cell, idx) => {
+            const h = normalizarTexto(cell);
+            if (!h) return;
+            if (temp.nombreIdx === -1 && aliasNombre.has(h)) { temp.nombreIdx = idx; score += 2; }
+            else if (temp.paternoIdx === -1 && aliasPaterno.has(h)) { temp.paternoIdx = idx; score += 2; }
+            else if (temp.maternoIdx === -1 && aliasMaterno.has(h)) { temp.maternoIdx = idx; score += 1; }
+            else if (temp.apellidosIdx === -1 && aliasApellidos.has(h)) { temp.apellidosIdx = idx; score += 2; }
+            else if (temp.nombresIdx === -1 && aliasNombres.has(h)) { temp.nombresIdx = idx; score += 2; }
+            else if (temp.cursoIdx === -1 && aliasCurso.has(h)) { temp.cursoIdx = idx; score += 1; }
+            else if (temp.obsIdx === -1 && aliasObs.has(h)) { temp.obsIdx = idx; score += 1; }
+            else if (temp.marcarIdx === -1 && aliasMarcar.has(h)) { temp.marcarIdx = idx; score += 1; }
+        });
+
+        const tieneNombre = temp.nombreIdx !== -1 || temp.nombresIdx !== -1 || temp.apellidosIdx !== -1 || temp.paternoIdx !== -1;
+        if (tieneNombre && score >= 2) {
+            headerRowIdx = r;
+            cols = temp;
+            break;
+        }
+    }
+
+    if (headerRowIdx === -1) {
+        const primeraNoVacia = rowsMatrix.find(r => (r || []).some(c => String(c || '').trim() !== '')) || [];
+        cols.nombreIdx = 0;
+        if (primeraNoVacia.length > 1 && pareceNombreCurso(primeraNoVacia[1])) {
+            cols.cursoIdx = 1;
+            if (primeraNoVacia.length > 2) cols.obsIdx = 2;
+        } else if (primeraNoVacia.length > 1) {
+            cols.obsIdx = 1;
+        }
+    }
+
+    return { headerRowIdx, ...cols };
+}
+
+function emparejarEstudiante(nombreRaw, cursoRaw, estudiantes, indice) {
+    const normQuery = normalizarTexto(nombreRaw);
+    const queryTokens = tokenizarNombre(nombreRaw);
+    if (!normQuery || queryTokens.length === 0) {
+        return { tipo_match: 'no_encontrado', estudiante: null, candidatos: [], curso_distinto: false };
+    }
+
+    const queryTokensKey = claveTokens(queryTokens);
+    const cursoNorm = cursoRaw ? normCursoCmp(cursoRaw) : '';
+    let pool = estudiantes;
+    let cursoDistinto = false;
+
+    if (cursoNorm) {
+        const delCurso = estudiantes.filter(e => normCursoCmp(e.curso_normalizado || e.curso) === cursoNorm);
+        if (delCurso.length > 0) {
+            pool = delCurso;
+        } else {
+            cursoDistinto = true;
+        }
+    }
+
+    const poolIds = new Set(pool.map(e => e.id));
+
+    // 1. Coincidencia exacta normalizada
+    const exactosNorm = (indice.porNombreNorm.get(normQuery) || []).filter(e => poolIds.has(e.id));
+    if (exactosNorm.length === 1) {
+        return {
+            tipo_match: cursoDistinto ? 'sugerido' : 'exacto',
+            estudiante: exactosNorm[0],
+            candidatos: exactosNorm,
+            curso_distinto: cursoDistinto
+        };
+    }
+    if (exactosNorm.length > 1) {
+        return { tipo_match: 'ambiguo', estudiante: null, candidatos: exactosNorm.slice(0, 5), curso_distinto: cursoDistinto };
+    }
+
+    // 2. Coincidencia exacta por conjunto de tokens (ej: NOMBRES APELLIDOS vs APELLIDOS NOMBRES)
+    const exactosTokens = (indice.porTokensKey.get(queryTokensKey) || []).filter(e => poolIds.has(e.id));
+    if (exactosTokens.length === 1) {
+        return {
+            tipo_match: cursoDistinto ? 'sugerido' : 'exacto',
+            estudiante: exactosTokens[0],
+            candidatos: exactosTokens,
+            curso_distinto: cursoDistinto
+        };
+    }
+    if (exactosTokens.length > 1) {
+        return { tipo_match: 'ambiguo', estudiante: null, candidatos: exactosTokens.slice(0, 5), curso_distinto: cursoDistinto };
+    }
+
+    // Si el filtro de curso redujo el pool y no hubo match exacto, intentar exacto en todo el colegio
+    if (cursoNorm && !cursoDistinto) {
+        const globalExact = indice.porNombreNorm.get(normQuery) || indice.porTokensKey.get(queryTokensKey) || [];
+        if (globalExact.length === 1) {
+            return {
+                tipo_match: 'sugerido',
+                estudiante: globalExact[0],
+                candidatos: globalExact,
+                curso_distinto: true
+            };
+        }
+    }
+
+    // 3. Coincidencia parcial o similitud de tokens sobre el pool
+    const evaluarPool = (lista) => {
+        const querySet = new Set(queryTokens);
+        const scored = [];
+        for (const est of lista) {
+            const estTokens = est._tokens;
+            const estSet = est._tokenSet;
+            let inter = 0;
+            for (const t of querySet) {
+                if (estSet.has(t)) inter++;
+            }
+            if (inter === 0) continue;
+
+            const todosContenidos = queryTokens.length >= 2 && inter === querySet.size;
+            const union = new Set([...querySet, ...estSet]).size;
+            const jaccard = union > 0 ? inter / union : 0;
+            const coberturaQuery = inter / querySet.size;
+            const score = todosContenidos ? Math.max(0.8, jaccard) : (0.5 * jaccard + 0.5 * coberturaQuery);
+
+            if (todosContenidos || score >= 0.4) {
+                scored.push({ est, todosContenidos, score });
+            }
+        }
+        scored.sort((a, b) => b.score - a.score);
+        return scored;
+    };
+
+    let scored = evaluarPool(pool);
+    if (scored.length === 0 && cursoNorm && !cursoDistinto) {
+        scored = evaluarPool(estudiantes);
+        if (scored.length > 0) cursoDistinto = true;
+    }
+
+    const todosContenidos = scored.filter(s => s.todosContenidos);
+    if (todosContenidos.length === 1) {
+        return {
+            tipo_match: 'sugerido',
+            estudiante: todosContenidos[0].est,
+            candidatos: scored.slice(0, 5).map(s => s.est),
+            curso_distinto: cursoDistinto
+        };
+    }
+    if (todosContenidos.length > 1) {
+        return {
+            tipo_match: 'ambiguo',
+            estudiante: null,
+            candidatos: todosContenidos.slice(0, 5).map(s => s.est),
+            curso_distinto: cursoDistinto
+        };
+    }
+
+    if (scored.length > 0 && scored[0].score >= 0.75) {
+        const segundo = scored[1];
+        if (!segundo || (scored[0].score - segundo.score) >= 0.15) {
+            return {
+                tipo_match: 'sugerido',
+                estudiante: scored[0].est,
+                candidatos: scored.slice(0, 5).map(s => s.est),
+                curso_distinto: cursoDistinto
+            };
+        }
+        return {
+            tipo_match: 'ambiguo',
+            estudiante: null,
+            candidatos: scored.slice(0, 5).map(s => s.est),
+            curso_distinto: cursoDistinto
+        };
+    }
+
+    if (scored.length > 1 && scored[0].score >= 0.55) {
+        return {
+            tipo_match: 'ambiguo',
+            estudiante: null,
+            candidatos: scored.slice(0, 5).map(s => s.est),
+            curso_distinto: cursoDistinto
+        };
+    }
+
+    return {
+        tipo_match: 'no_encontrado',
+        estudiante: null,
+        candidatos: scored.slice(0, 3).map(s => s.est),
+        curso_distinto: false
+    };
+}
+
+async function generarPlantillaCargaMasiva({ campo_id, anno, curso, modo = 'vacia', incluir_retirados = false, user }) {
+    const annoNum = parseInt(anno, 10) || await obtenerAnnoActivo();
+    let campo = null;
+
+    if (campo_id) {
+        campo = await obtenerCampoConArea(campo_id);
+        if (!campo) throw new Error('Campo o check no encontrado.');
+        if (!usuarioTieneAccesoArea(user, campo)) {
+            const err = new Error(`Acceso denegado: no tienes permisos para el área "${campo.area_nombre}".`);
+            err.statusCode = 403;
+            throw err;
+        }
+    }
+
+    const modoFinal = modo === 'nomina' ? 'nomina' : 'vacia';
+    const wb = xlsx.utils.book_new();
+
+    if (modoFinal === 'nomina') {
+        let estudiantes = await listarEstudiantesAsistencia(annoNum, curso || 'TODOS');
+        if (!incluir_retirados) {
+            estudiantes = estudiantes.filter(e => !e.retirado);
+        }
+        const filas = estudiantes.map(e => ({
+            Estudiante: e.nombre,
+            Curso: e.curso,
+            Marcar: '',
+            Observacion: ''
+        }));
+        const ws = filas.length > 0
+            ? xlsx.utils.json_to_sheet(filas, { header: ['Estudiante', 'Curso', 'Marcar', 'Observacion'] })
+            : xlsx.utils.aoa_to_sheet([['Estudiante', 'Curso', 'Marcar', 'Observacion']]);
+        ws['!cols'] = [{ wch: 38 }, { wch: 18 }, { wch: 12 }, { wch: 40 }];
+        xlsx.utils.book_append_sheet(wb, ws, 'Estudiantes');
+    } else {
+        const ws = xlsx.utils.aoa_to_sheet([['Estudiante', 'Curso', 'Observacion']]);
+        ws['!cols'] = [{ wch: 38 }, { wch: 18 }, { wch: 42 }];
+        xlsx.utils.book_append_sheet(wb, ws, 'Estudiantes');
+    }
+
+    const instrucciones = [
+        ['INSTRUCCIONES DE CARGA MASIVA - CONTROL DE PENDIENTES'],
+        [''],
+        ['Campo vinculado', campo ? `${campo.area_nombre} - ${campo.nombre}` : 'Seleccionar manualmente al subir'],
+        ['Año escolar', String(annoNum)],
+        ['Modo plantilla', modoFinal === 'nomina' ? 'Nómina prellenada (use columna Marcar con SI o X)' : 'Lista vacía (pegue solo los estudiantes a actualizar)'],
+        [''],
+        ['Columnas soportadas:'],
+        ['1. Estudiante (obligatorio)', 'Nombre completo (ej: APELLIDOS NOMBRES o NOMBRES APELLIDOS). También admite columnas separadas Apellidos y Nombres.'],
+        ['2. Curso (opcional)', 'Ayuda a desambiguar alcances de nombre (ej: 1° Básico A).'],
+        ['3. Marcar (opcional)', 'Si está presente, solo se procesarán las filas marcadas con SI, X o 1.'],
+        ['4. Observacion (opcional)', 'Detalle específico para el historial del estudiante.']
+    ];
+    const wsInst = xlsx.utils.aoa_to_sheet(instrucciones);
+    wsInst['!cols'] = [{ wch: 28 }, { wch: 75 }];
+    xlsx.utils.book_append_sheet(wb, wsInst, 'Instrucciones');
+
+    const metaRow = [{
+        campo_id: campo ? campo.id : '',
+        campo_clave: campo ? campo.clave : '',
+        campo_nombre: campo ? campo.nombre : '',
+        area_nombre: campo ? campo.area_nombre : '',
+        anno: annoNum,
+        modo: modoFinal
+    }];
+    const wsMeta = xlsx.utils.json_to_sheet(metaRow);
+    xlsx.utils.book_append_sheet(wb, wsMeta, '_meta');
+
+    const slugCampo = campo ? crearClave(campo.clave || campo.nombre) : 'pendientes';
+    const suffixNomina = modoFinal === 'nomina' ? '_nomina' : '';
+    const filename = `plantilla_${slugCampo}_${annoNum}${suffixNomina}.xlsx`;
+    const buffer = xlsx.write(wb, { type: 'buffer', bookType: 'xlsx' });
+
+    return { buffer, filename };
+}
+
+async function previsualizarCargaMasiva({ buffer, campo_id, anno, accion = 'bloquear', observacion_defecto = '', incluir_retirados = false, user }) {
+    if (!buffer || buffer.length === 0) {
+        throw new Error('Debe adjuntar un archivo Excel (.xlsx, .xls o .csv) válido.');
+    }
+
+    const wb = xlsx.read(buffer, { type: 'buffer', cellDates: false, raw: false });
+    if (!wb.SheetNames || wb.SheetNames.length === 0) {
+        throw new Error('El archivo Excel no contiene hojas legibles.');
+    }
+
+    let metaDetectada = null;
+    if (wb.Sheets['_meta']) {
+        const metaRows = xlsx.utils.sheet_to_json(wb.Sheets['_meta'], { defval: '' });
+        if (metaRows.length > 0) {
+            metaDetectada = metaRows[0];
+        }
+    }
+
+    const campoIdFinal = campo_id || (metaDetectada && metaDetectada.campo_id) || '';
+    const campo = await obtenerCampoConArea(campoIdFinal);
+    if (!campo) {
+        throw new Error('Debe seleccionar un check o campo válido.');
+    }
+    if (!usuarioTieneAccesoArea(user, campo)) {
+        const err = new Error(`Acceso denegado: no tienes permisos para el área "${campo.area_nombre}".`);
+        err.statusCode = 403;
+        throw err;
+    }
+
+    const accionFinal = accion === 'desbloquear' ? 'desbloquear' : 'bloquear';
+    const annoNum = parseInt(anno, 10) || (metaDetectada && parseInt(metaDetectada.anno, 10)) || await obtenerAnnoActivo();
+
+    let sheetName = wb.SheetNames.find(n => normalizarTexto(n) === 'estudiantes');
+    if (!sheetName) {
+        sheetName = wb.SheetNames.find(n => !['_meta', 'instrucciones'].includes(normalizarTexto(n))) || wb.SheetNames[0];
+    }
+    const ws = wb.Sheets[sheetName];
+    const rowsMatrix = xlsx.utils.sheet_to_json(ws, { header: 1, defval: '', blankrows: false });
+
+    const cols = detectarColumnasXlsx(rowsMatrix);
+    const dataStartIdx = cols.headerRowIdx >= 0 ? cols.headerRowIdx + 1 : 0;
+
+    let estudiantes = await listarEstudiantesAsistencia(annoNum, 'TODOS');
+    if (!incluir_retirados) {
+        estudiantes = estudiantes.filter(e => !e.retirado);
+    }
+
+    const indice = {
+        porNombreNorm: new Map(),
+        porTokensKey: new Map()
+    };
+    estudiantes.forEach(est => {
+        const norm = normalizarTexto(est.nombre_normalizado || est.nombre);
+        const tokens = tokenizarNombre(est.nombre);
+        est._tokens = tokens;
+        est._tokenSet = new Set(tokens);
+        const tKey = claveTokens(tokens);
+
+        if (!indice.porNombreNorm.has(norm)) indice.porNombreNorm.set(norm, []);
+        indice.porNombreNorm.get(norm).push(est);
+
+        if (tKey) {
+            if (!indice.porTokensKey.has(tKey)) indice.porTokensKey.set(tKey, []);
+            indice.porTokensKey.get(tKey).push(est);
+        }
+    });
+
+    const registrosCampo = await dbAll(
+        "SELECT estudiante_id, estado, valor, observacion FROM pendientes_registros WHERE campo_id = ? AND anno = ?",
+        [campo.id, annoNum]
+    );
+    const regPorEst = new Map(registrosCampo.map(r => [r.estudiante_id, r]));
+
+    const filas = [];
+    const vistosEstId = new Set();
+    let totalConMarca = 0;
+    let filasNoVacias = 0;
+
+    for (let i = dataStartIdx; i < rowsMatrix.length; i++) {
+        const row = rowsMatrix[i] || [];
+        const hasAny = row.some(c => String(c || '').trim() !== '');
+        if (!hasAny) continue;
+
+        let nombreLeido = '';
+        if (cols.nombreIdx !== -1) {
+            nombreLeido = String(row[cols.nombreIdx] || '').trim();
+        } else {
+            const partes = [
+                cols.paternoIdx !== -1 ? String(row[cols.paternoIdx] || '').trim() : '',
+                cols.maternoIdx !== -1 ? String(row[cols.maternoIdx] || '').trim() : '',
+                cols.apellidosIdx !== -1 ? String(row[cols.apellidosIdx] || '').trim() : '',
+                cols.nombresIdx !== -1 ? String(row[cols.nombresIdx] || '').trim() : ''
+            ].filter(Boolean);
+            nombreLeido = partes.join(' ').trim();
+        }
+
+        const cursoLeido = cols.cursoIdx !== -1 ? String(row[cols.cursoIdx] || '').trim() : '';
+        const obsLeida = cols.obsIdx !== -1 ? String(row[cols.obsIdx] || '').trim() : '';
+
+        if (!nombreLeido) continue;
+        filasNoVacias++;
+
+        if (cols.marcarIdx !== -1) {
+            const valMarcar = normalizarTexto(row[cols.marcarIdx]);
+            if (!VALORES_MARCAR_SI.has(valMarcar)) {
+                continue;
+            }
+            totalConMarca++;
+        }
+
+        const match = emparejarEstudiante(nombreLeido, cursoLeido, estudiantes, indice);
+        let duplicado = false;
+        let estadoActual = null;
+        let esPendienteActual = null;
+        let yaEnEstado = false;
+
+        if (match.estudiante) {
+            if (vistosEstId.has(match.estudiante.id)) {
+                duplicado = true;
+            } else {
+                vistosEstId.add(match.estudiante.id);
+            }
+            const reg = regPorEst.get(match.estudiante.id) || null;
+            esPendienteActual = evaluarSiPendiente(campo, reg);
+            estadoActual = reg ? reg.estado : (campo.tipo === 'checkbox' ? 'pendiente' : 'al_dia');
+            yaEnEstado = accionFinal === 'bloquear' ? esPendienteActual : !esPendienteActual;
+        }
+
+        const nuevoObjetivo = resolverEstadoValorParaAccion(campo, accionFinal);
+        const obsFinal = obsLeida || String(observacion_defecto || '').trim();
+
+        filas.push({
+            fila_excel: i + 1,
+            nombre_leido: nombreLeido,
+            curso_leido: cursoLeido,
+            observacion: obsFinal,
+            tipo_match: match.tipo_match,
+            curso_distinto: match.curso_distinto,
+            duplicado_en_archivo: duplicado,
+            estudiante: match.estudiante ? {
+                id: match.estudiante.id,
+                nombre: match.estudiante.nombre,
+                curso: match.estudiante.curso
+            } : null,
+            candidatos: (match.candidatos || []).map(c => {
+                const regC = regPorEst.get(c.id) || null;
+                const esPendC = evaluarSiPendiente(campo, regC);
+                return {
+                    id: c.id,
+                    nombre: c.nombre,
+                    curso: c.curso,
+                    es_pendiente_actual: esPendC
+                };
+            }),
+            es_pendiente_actual: esPendienteActual,
+            estado_actual: estadoActual,
+            estado_nuevo: nuevoObjetivo.estado,
+            es_pendiente_nuevo: accionFinal === 'bloquear',
+            ya_en_estado: yaEnEstado,
+            seleccionado_por_defecto: match.tipo_match === 'exacto' && !duplicado
+        });
+    }
+
+    let aviso = '';
+    if (cols.marcarIdx !== -1 && filasNoVacias > 0 && totalConMarca === 0) {
+        aviso = 'Se detectó una columna de marcado ("Marcar"/"Aplicar"), pero ninguna fila tiene "SI" o "X". Marca las filas a procesar o elimina esa columna.';
+    } else if (filas.length === 0) {
+        aviso = 'No se encontraron filas válidas de estudiantes en la hoja seleccionada.';
+    }
+
+    const resumen = {
+        total: filas.length,
+        exactos: filas.filter(f => f.tipo_match === 'exacto').length,
+        sugeridos: filas.filter(f => f.tipo_match === 'sugerido').length,
+        ambiguos: filas.filter(f => f.tipo_match === 'ambiguo').length,
+        no_encontrados: filas.filter(f => f.tipo_match === 'no_encontrado').length,
+        duplicados: filas.filter(f => f.duplicado_en_archivo).length,
+        ya_en_estado: filas.filter(f => f.ya_en_estado).length
+    };
+
+    const estudiantesCatalogo = estudiantes.map(e => {
+        const reg = regPorEst.get(e.id) || null;
+        return {
+            id: e.id,
+            nombre: e.nombre,
+            curso: e.curso,
+            es_pendiente_actual: evaluarSiPendiente(campo, reg)
+        };
+    });
+
+    return {
+        ok: true,
+        anno: annoNum,
+        accion: accionFinal,
+        hoja_usada: sheetName,
+        campo: {
+            id: campo.id,
+            nombre: campo.nombre,
+            tipo: campo.tipo,
+            es_bloqueante: campo.es_bloqueante,
+            area_id: campo.area_id,
+            area_nombre: campo.area_nombre
+        },
+        meta_detectada: metaDetectada ? {
+            campo_id: metaDetectada.campo_id || '',
+            campo_nombre: metaDetectada.campo_nombre || ''
+        } : null,
+        columnas_detectadas: {
+            header_row: cols.headerRowIdx >= 0 ? cols.headerRowIdx + 1 : null,
+            tiene_curso: cols.cursoIdx !== -1,
+            tiene_observacion: cols.obsIdx !== -1,
+            tiene_marcar: cols.marcarIdx !== -1,
+            nombre_separado: cols.nombreIdx === -1
+        },
+        aviso,
+        resumen,
+        filas,
+        estudiantes_catalogo: estudiantesCatalogo
+    };
+}
+
+async function aplicarCargaMasiva({ campo_id, anno, accion = 'bloquear', observacion_defecto = '', items = [], user }) {
+    const campo = await obtenerCampoConArea(campo_id);
+    if (!campo) throw new Error('Campo o check no encontrado.');
+    if (!usuarioTieneAccesoArea(user, campo)) {
+        const err = new Error(`Acceso denegado: no tienes permisos para el área "${campo.area_nombre}".`);
+        err.statusCode = 403;
+        throw err;
+    }
+
+    if (!['bloquear', 'desbloquear'].includes(accion)) {
+        throw new Error('Acción inválida. Debe ser "bloquear" o "desbloquear".');
+    }
+    if (!Array.isArray(items) || items.length === 0) {
+        throw new Error('No hay estudiantes seleccionados para actualizar.');
+    }
+
+    const annoNum = parseInt(anno, 10) || await obtenerAnnoActivo();
+    const obsDef = String(observacion_defecto || '').trim();
+
+    // Deduplicar por estudiante_id conservando la última selección
+    const itemsMap = new Map();
+    for (const it of items) {
+        const estId = parseInt(it && it.estudiante_id, 10);
+        if (!estId) continue;
+        itemsMap.set(estId, {
+            estudiante_id: estId,
+            observacion: it.observacion !== undefined ? String(it.observacion).trim() : obsDef
+        });
+    }
+
+    const listaUnica = Array.from(itemsMap.values());
+    if (listaUnica.length === 0) {
+        throw new Error('No se recibieron IDs de estudiantes válidos.');
+    }
+
+    const estIds = listaUnica.map(x => x.estudiante_id);
+    const estPh = estIds.map(() => '?').join(',');
+    const estRows = await dbAll(
+        `SELECT id, nombre, curso FROM asistencia_estudiantes WHERE anno = ? AND id IN (${estPh})`,
+        [annoNum, ...estIds]
+    );
+    const estValidos = new Set(estRows.map(e => e.id));
+
+    const prevRows = await dbAll(
+        `SELECT * FROM pendientes_registros WHERE anno = ? AND campo_id = ? AND estudiante_id IN (${estPh})`,
+        [annoNum, campo.id, ...estIds]
+    );
+    const prevMap = new Map(prevRows.map(r => [r.estudiante_id, r]));
+
+    const emailUser = (user && user.email) ? user.email : 'sistema@colegiocerrogrande.cl';
+    const nombreUser = (user && user.nombre) ? user.nombre : emailUser;
+
+    let aplicados = 0;
+    let sinCambios = 0;
+    let omitidos = 0;
+
+    await dbRun('BEGIN TRANSACTION');
+    try {
+        for (const item of listaUnica) {
+            if (!estValidos.has(item.estudiante_id)) {
+                omitidos++;
+                continue;
+            }
+            const prev = prevMap.get(item.estudiante_id) || null;
+            const { estado: estadoFinal, valor: valorFinal } = resolverEstadoValorParaAccion(campo, accion, prev);
+            const obsFinal = item.observacion || obsDef || (prev ? prev.observacion : '');
+
+            const prevEstado = prev ? prev.estado : '';
+            const prevValor = prev ? (prev.valor || '') : '';
+            const prevObs = prev ? (prev.observacion || '') : '';
+
+            if (prev && prevEstado === estadoFinal && prevValor === valorFinal && prevObs === obsFinal) {
+                sinCambios++;
+                continue;
+            }
+
+            await dbRun(
+                `INSERT INTO pendientes_registros (estudiante_id, campo_id, anno, estado, valor, observacion, actualizado_por_email, actualizado_por_nombre, actualizado_en)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+                 ON CONFLICT(estudiante_id, campo_id, anno) DO UPDATE SET
+                     estado = excluded.estado,
+                     valor = excluded.valor,
+                     observacion = excluded.observacion,
+                     actualizado_por_email = excluded.actualizado_por_email,
+                     actualizado_por_nombre = excluded.actualizado_por_nombre,
+                     actualizado_en = CURRENT_TIMESTAMP`,
+                [item.estudiante_id, campo.id, annoNum, estadoFinal, valorFinal, obsFinal, emailUser, nombreUser]
+            );
+
+            await dbRun(
+                `INSERT INTO pendientes_historial (estudiante_id, campo_id, anno, estado_anterior, estado_nuevo, valor_nuevo, observacion, usuario_email, usuario_nombre)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                [item.estudiante_id, campo.id, annoNum, prevEstado, estadoFinal, valorFinal, obsFinal, emailUser, nombreUser]
+            );
+            aplicados++;
+        }
+        await dbRun('COMMIT');
+    } catch (err) {
+        await dbRun('ROLLBACK').catch(() => {});
+        throw err;
+    }
+
+    return {
+        ok: true,
+        anno: annoNum,
+        campo_id: campo.id,
+        campo_nombre: campo.nombre,
+        area_nombre: campo.area_nombre,
+        accion,
+        aplicados,
+        sin_cambios: sinCambios,
+        omitidos
+    };
+}
+
 module.exports = {
     esAdminODirectivo,
     usuarioTieneAccesoArea,
@@ -1225,5 +1914,8 @@ module.exports = {
     obtenerMatriz,
     actualizarRegistroCheck,
     obtenerDetalleEstudiante,
-    obtenerRevisionBloqueos
+    obtenerRevisionBloqueos,
+    generarPlantillaCargaMasiva,
+    previsualizarCargaMasiva,
+    aplicarCargaMasiva
 };

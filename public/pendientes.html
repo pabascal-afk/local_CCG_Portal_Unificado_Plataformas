@@ -217,6 +217,9 @@
       <button class="btn btn-sm btn-outline-danger fw-semibold" onclick="abrirModalVistaRevision()">
         <i class="bi bi-shield-exclamation me-1"></i> Vista Revisión (Pendientes)
       </button>
+      <button class="btn btn-sm btn-outline-primary fw-semibold" onclick="abrirModalCargaMasiva()">
+        <i class="bi bi-file-earmark-arrow-up me-1"></i> Carga Masiva (XLSX)
+      </button>
       <button class="btn btn-sm btn-outline-success" onclick="exportarExcel()">
         <i class="bi bi-file-earmark-excel"></i> Exportar Excel
       </button>
@@ -716,6 +719,114 @@
   </div>
 </div>
 
+<!-- Modal Carga Masiva XLSX -->
+<div class="modal fade" id="modalCargaMasiva" tabindex="-1">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header bg-light">
+        <div>
+          <h6 class="modal-title fw-bold mb-0"><i class="bi bi-file-earmark-arrow-up text-primary me-1"></i> Carga Masiva de Pendientes / Habilitación (XLSX)</h6>
+          <div class="small text-muted">Actualiza masivamente un check para los estudiantes del archivo sin modificar al resto.</div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <!-- Paso 1: Configuración, plantilla y archivo -->
+        <div class="card border-0 bg-light p-3 mb-3 rounded-3">
+          <div class="row g-2 align-items-end">
+            <div class="col-md-5">
+              <label class="form-label small fw-semibold mb-1">1. Check / Campo a actualizar *</label>
+              <select id="cmCampoId" class="form-select form-select-sm"></select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small fw-semibold mb-1">2. Acción masiva *</label>
+              <select id="cmAccion" class="form-select form-select-sm" onchange="actualizarResumenBotonAplicar()">
+                <option value="bloquear">Bloquear (Marcar como Pendiente)</option>
+                <option value="desbloquear">Desbloquear (Marcar Al Día)</option>
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold mb-1">Observación por defecto (opcional)</label>
+              <input type="text" id="cmObsDefecto" class="form-control form-control-sm" placeholder="Ej: Carga masiva cuotas diciembre">
+            </div>
+          </div>
+
+          <hr class="my-2">
+
+          <div class="row g-2 align-items-end">
+            <div class="col-md-7">
+              <label class="form-label small fw-semibold mb-1">Plantilla personalizable (.xlsx)</label>
+              <div class="d-flex flex-wrap gap-2 align-items-center">
+                <select id="cmPlantillaModo" class="form-select form-select-sm" style="width: auto;" onchange="toggleCursoPlantilla()">
+                  <option value="vacia">Lista vacía (pegar nombres)</option>
+                  <option value="nomina">Nómina prellenada (marcar SI / X)</option>
+                </select>
+                <select id="cmPlantillaCurso" class="form-select form-select-sm d-none" style="width: auto;">
+                  <option value="TODOS">Todos los cursos</option>
+                </select>
+                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="descargarPlantillaCargaMasiva()">
+                  <i class="bi bi-download me-1"></i> Descargar Plantilla
+                </button>
+              </div>
+            </div>
+            <div class="col-md-5">
+              <label class="form-label small fw-semibold mb-1">3. Subir archivo Excel (.xlsx, .xls, .csv)</label>
+              <div class="input-group input-group-sm">
+                <input type="file" id="cmArchivo" class="form-control" accept=".xlsx,.xls,.csv">
+                <button type="button" id="btnAnalizarXlsx" class="btn btn-primary fw-semibold" onclick="analizarArchivoCargaMasiva()">
+                  <i class="bi bi-search me-1"></i> Analizar Archivo
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Paso 2: Previsualización -->
+        <div id="cmPreviewSection" class="d-none">
+          <div id="cmAlertInfo" class="alert alert-info py-2 px-3 small d-none mb-2"></div>
+
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+            <div class="d-flex flex-wrap gap-2 align-items-center" id="cmResumenBadges"></div>
+            <div class="btn-group btn-group-sm" role="group">
+              <button type="button" class="btn btn-outline-secondary active" data-cm-filter="todos" onclick="filtrarPreviewCargaMasiva('todos', this)">Todos</button>
+              <button type="button" class="btn btn-outline-success" data-cm-filter="exactos" onclick="filtrarPreviewCargaMasiva('exactos', this)">Emparejados</button>
+              <button type="button" class="btn btn-outline-warning" data-cm-filter="revisar" onclick="filtrarPreviewCargaMasiva('revisar', this)">Por revisar</button>
+              <button type="button" class="btn btn-outline-danger" data-cm-filter="no_encontrados" onclick="filtrarPreviewCargaMasiva('no_encontrados', this)">No encontrados</button>
+            </div>
+          </div>
+
+          <div class="table-responsive border rounded" style="max-height: 46vh;">
+            <table class="table table-sm table-hover align-middle mb-0" style="font-size: 0.83rem;">
+              <thead class="table-light sticky-top">
+                <tr>
+                  <th style="width: 34px;" class="text-center">
+                    <input type="checkbox" class="form-check-input" id="cmSelectAll" onchange="toggleTodosPreviewCargaMasiva(this.checked)" title="Seleccionar / deseleccionar visibles">
+                  </th>
+                  <th style="width: 55px;">Fila</th>
+                  <th>Leído en Excel</th>
+                  <th style="min-width: 260px;">Estudiante en Nómina</th>
+                  <th style="width: 170px;">Cambio de Estado</th>
+                  <th style="min-width: 180px;">Observación</th>
+                </tr>
+              </thead>
+              <tbody id="cmPreviewBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer justify-content-between">
+        <div class="small text-muted" id="cmFooterHint">Solo se actualizarán los estudiantes marcados en la previsualización.</div>
+        <div class="d-flex gap-2">
+          <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="button" id="btnAplicarCargaMasiva" class="btn btn-sm btn-primary fw-semibold" onclick="aplicarCargaMasiva()" disabled>
+            <i class="bi bi-check2-circle me-1"></i> Aplicar a 0 estudiantes
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- Toast Container -->
 <div class="position-fixed bottom-0 end-0 p-3" style="z-index: 1090">
   <div id="liveToast" class="toast align-items-center text-bg-dark border-0" role="alert">
@@ -1183,6 +1294,340 @@
       busqueda: document.getElementById('filtroBusqueda').value
     });
     window.location.href = '/api/pendientes/exportar-excel?' + params.toString();
+  }
+
+  // ====================================================================
+  // CARGA MASIVA XLSX (BLOQUEO / DESBLOQUEO Y PLANTILLA PERSONALIZABLE)
+  // ====================================================================
+  let cmState = {
+    preview: null,
+    filas: [],
+    filtro: 'todos',
+    catalogoOptionsHtml: ''
+  };
+
+  function abrirModalCargaMasiva() {
+    const selCampo = document.getElementById('cmCampoId');
+    let htmlCampos = '';
+    state.config.areas.forEach(a => {
+      const camposArea = state.config.campos.filter(c => c.area_id === a.id);
+      if (!camposArea.length) return;
+      htmlCampos += `<optgroup label="${esc(a.nombre)}">`;
+      camposArea.forEach(c => {
+        const bloqTxt = c.es_bloqueante ? ' [Bloqueante]' : '';
+        htmlCampos += `<option value="${c.id}">${esc(c.nombre)}${bloqTxt}</option>`;
+      });
+      htmlCampos += `</optgroup>`;
+    });
+    selCampo.innerHTML = htmlCampos || '<option value="">Sin checks disponibles</option>';
+
+    const selCurso = document.getElementById('cmPlantillaCurso');
+    selCurso.innerHTML = '<option value="TODOS">Todos los cursos</option>' +
+      (state.cursos || []).map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+
+    const cursoFiltroActual = document.getElementById('filtroCurso').value;
+    if (cursoFiltroActual && cursoFiltroActual !== 'TODOS') {
+      selCurso.value = cursoFiltroActual;
+    }
+
+    document.getElementById('cmArchivo').value = '';
+    document.getElementById('cmObsDefecto').value = '';
+    document.getElementById('cmAccion').value = 'bloquear';
+    document.getElementById('cmPlantillaModo').value = 'vacia';
+    toggleCursoPlantilla();
+
+    cmState = { preview: null, filas: [], filtro: 'todos', catalogoOptionsHtml: '' };
+    document.getElementById('cmPreviewSection').classList.add('d-none');
+    document.getElementById('cmPreviewBody').innerHTML = '';
+    actualizarResumenBotonAplicar();
+
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCargaMasiva')).show();
+  }
+
+  function toggleCursoPlantilla() {
+    const modo = document.getElementById('cmPlantillaModo').value;
+    const selCurso = document.getElementById('cmPlantillaCurso');
+    selCurso.classList.toggle('d-none', modo !== 'nomina');
+  }
+
+  function descargarPlantillaCargaMasiva() {
+    const campoId = document.getElementById('cmCampoId').value;
+    const modo = document.getElementById('cmPlantillaModo').value;
+    const curso = document.getElementById('cmPlantillaCurso').value || 'TODOS';
+    const params = new URLSearchParams({
+      anno: state.anno,
+      modo,
+      curso
+    });
+    if (campoId) params.set('campo_id', campoId);
+    window.location.href = '/api/pendientes/carga-masiva/plantilla?' + params.toString();
+  }
+
+  async function analizarArchivoCargaMasiva() {
+    const fileInput = document.getElementById('cmArchivo');
+    const campoId = document.getElementById('cmCampoId').value;
+    const accion = document.getElementById('cmAccion').value;
+    const obsDefecto = document.getElementById('cmObsDefecto').value.trim();
+
+    if (!fileInput.files || !fileInput.files[0]) {
+      showToast('Selecciona un archivo .xlsx, .xls o .csv primero', 'warning');
+      return;
+    }
+
+    const btn = document.getElementById('btnAnalizarXlsx');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Analizando...';
+
+    try {
+      const fd = new FormData();
+      fd.append('archivo', fileInput.files[0]);
+      if (campoId) fd.append('campo_id', campoId);
+      fd.append('anno', state.anno);
+      fd.append('accion', accion);
+      fd.append('observacion_defecto', obsDefecto);
+
+      const data = await api('/api/pendientes/carga-masiva/previsualizar', {
+        method: 'POST',
+        body: fd
+      });
+
+      if (data.campo && data.campo.id) {
+        document.getElementById('cmCampoId').value = String(data.campo.id);
+      }
+
+      cmState.preview = data;
+      cmState.filtro = 'todos';
+      cmState.catalogoOptionsHtml = (data.estudiantes_catalogo || [])
+        .map(e => `<option value="${e.id}">${esc(e.nombre)} (${esc(e.curso)})</option>`)
+        .join('');
+
+      cmState.filas = (data.filas || []).map((f, idx) => ({
+        ...f,
+        _idx: idx,
+        incluir: !!f.seleccionado_por_defecto,
+        estudiante_id_sel: f.estudiante ? f.estudiante.id : '',
+        observacion_edit: f.observacion || ''
+      }));
+
+      document.querySelectorAll('[data-cm-filter]').forEach(b => {
+        b.classList.toggle('active', b.getAttribute('data-cm-filter') === 'todos');
+      });
+
+      renderPreviewCargaMasiva();
+      document.getElementById('cmPreviewSection').classList.remove('d-none');
+    } catch (e) {
+      showToast(e.message, 'danger');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="bi bi-search me-1"></i> Analizar Archivo';
+    }
+  }
+
+  function filtrarPreviewCargaMasiva(filtro, btn) {
+    cmState.filtro = filtro;
+    document.querySelectorAll('[data-cm-filter]').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    renderPreviewCargaMasiva();
+  }
+
+  function filaPasaFiltroCM(f) {
+    if (cmState.filtro === 'exactos') return f.tipo_match === 'exacto';
+    if (cmState.filtro === 'revisar') return f.tipo_match === 'sugerido' || f.tipo_match === 'ambiguo';
+    if (cmState.filtro === 'no_encontrados') return f.tipo_match === 'no_encontrado';
+    return true;
+  }
+
+  function renderPreviewCargaMasiva() {
+    const data = cmState.preview;
+    if (!data) return;
+
+    const alertEl = document.getElementById('cmAlertInfo');
+    const msgs = [];
+    if (data.aviso) msgs.push(`<strong>Aviso:</strong> ${esc(data.aviso)}`);
+    if (data.meta_detectada && data.meta_detectada.campo_nombre) {
+      msgs.push(`Plantilla vinculada al check: <strong>${esc(data.campo.area_nombre)} — ${esc(data.campo.nombre)}</strong>.`);
+    }
+    if (msgs.length) {
+      alertEl.className = `alert ${data.aviso ? 'alert-warning' : 'alert-info'} py-2 px-3 small mb-2`;
+      alertEl.innerHTML = msgs.join(' ');
+      alertEl.classList.remove('d-none');
+    } else {
+      alertEl.classList.add('d-none');
+    }
+
+    const r = data.resumen || {};
+    document.getElementById('cmResumenBadges').innerHTML = `
+      <span class="badge bg-secondary-subtle text-dark border">Total: ${r.total || 0}</span>
+      <span class="badge bg-success-subtle text-success border border-success-subtle">Emparejados: ${r.exactos || 0}</span>
+      <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Por revisar: ${(r.sugeridos || 0) + (r.ambiguos || 0)}</span>
+      <span class="badge bg-danger-subtle text-danger border border-danger-subtle">No encontrados: ${r.no_encontrados || 0}</span>
+      ${r.duplicados ? `<span class="badge bg-info-subtle text-info-emphasis border">Duplicados: ${r.duplicados}</span>` : ''}
+      ${r.ya_en_estado ? `<span class="badge bg-light text-muted border">Ya en estado: ${r.ya_en_estado}</span>` : ''}
+    `;
+
+    const visibles = cmState.filas.filter(filaPasaFiltroCM);
+    const tbody = document.getElementById('cmPreviewBody');
+
+    if (!visibles.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted">No hay filas para el filtro seleccionado.</td></tr>';
+      actualizarResumenBotonAplicar();
+      return;
+    }
+
+    const esBloquear = document.getElementById('cmAccion').value === 'bloquear';
+    const badgeNuevo = esBloquear
+      ? '<span class="badge bg-danger-subtle text-danger">Pendiente</span>'
+      : '<span class="badge bg-success-subtle text-success">Al día</span>';
+
+    tbody.innerHTML = visibles.map(f => {
+      let badgeMatch = '';
+      if (f.tipo_match === 'exacto') badgeMatch = '<span class="badge bg-success-subtle text-success">Exacto</span>';
+      else if (f.tipo_match === 'sugerido') badgeMatch = '<span class="badge bg-warning-subtle text-warning-emphasis">Sugerido</span>';
+      else if (f.tipo_match === 'ambiguo') badgeMatch = '<span class="badge bg-warning text-dark">Ambiguo</span>';
+      else badgeMatch = '<span class="badge bg-danger-subtle text-danger">No encontrado</span>';
+
+      if (f.duplicado_en_archivo) {
+        badgeMatch += ' <span class="badge bg-secondary">Duplicado</span>';
+      }
+      if (f.curso_distinto) {
+        badgeMatch += ' <span class="badge bg-info-subtle text-info-emphasis">Otro curso</span>';
+      }
+
+      let celdaEst = '';
+      if (f.tipo_match === 'exacto' && f.estudiante && !f.curso_distinto) {
+        celdaEst = `<div class="fw-semibold">${esc(f.estudiante.nombre)}</div>
+                    <div class="small text-muted">${esc(f.estudiante.curso)}</div>`;
+      } else {
+        const candIds = new Set((f.candidatos || []).map(c => c.id));
+        const optsCand = (f.candidatos || []).map(c =>
+          `<option value="${c.id}" ${String(f.estudiante_id_sel) === String(c.id) ? 'selected' : ''}>★ ${esc(c.nombre)} (${esc(c.curso)})</option>`
+        ).join('');
+        const optsResto = (data.estudiantes_catalogo || [])
+          .filter(c => !candIds.has(c.id))
+          .map(c => `<option value="${c.id}" ${String(f.estudiante_id_sel) === String(c.id) ? 'selected' : ''}>${esc(c.nombre)} (${esc(c.curso)})</option>`)
+          .join('');
+        celdaEst = `
+          <select class="form-select form-select-sm" onchange="seleccionarEstudiantePreview(${f._idx}, this.value)">
+            <option value="">— Seleccionar estudiante (omitir) —</option>
+            ${optsCand ? `<optgroup label="Sugerencias">${optsCand}</optgroup>` : ''}
+            <optgroup label="Toda la nómina">${optsResto}</optgroup>
+          </select>`;
+      }
+
+      const estActualObj = f.estudiante_id_sel
+        ? (data.estudiantes_catalogo || []).find(c => String(c.id) === String(f.estudiante_id_sel))
+        : null;
+      let badgeActual = '<span class="text-muted small">—</span>';
+      if (estActualObj) {
+        badgeActual = estActualObj.es_pendiente_actual
+          ? '<span class="badge bg-danger-subtle text-danger">Pendiente</span>'
+          : '<span class="badge bg-success-subtle text-success">Al día</span>';
+      }
+
+      return `<tr class="${f.duplicado_en_archivo ? 'table-secondary' : ''}">
+        <td class="text-center">
+          <input type="checkbox" class="form-check-input" ${f.incluir ? 'checked' : ''} ${f.estudiante_id_sel ? '' : 'disabled'} onchange="toggleFilaPreview(${f._idx}, this.checked)">
+        </td>
+        <td class="text-muted small">#${f.fila_excel}</td>
+        <td>
+          <div class="fw-semibold">${esc(f.nombre_leido)}</div>
+          <div class="small text-muted">${f.curso_leido ? esc(f.curso_leido) + ' · ' : ''}${badgeMatch}</div>
+        </td>
+        <td>${celdaEst}</td>
+        <td>${badgeActual} <i class="bi bi-arrow-right small text-muted mx-1"></i> ${badgeNuevo}</td>
+        <td>
+          <input type="text" class="form-control form-control-sm" value="${esc(f.observacion_edit)}" placeholder="Observación..." oninput="actualizarObsPreview(${f._idx}, this.value)">
+        </td>
+      </tr>`;
+    }).join('');
+
+    const visiblesSeleccionables = visibles.filter(f => f.estudiante_id_sel);
+    document.getElementById('cmSelectAll').checked =
+      visiblesSeleccionables.length > 0 && visiblesSeleccionables.every(f => f.incluir);
+
+    actualizarResumenBotonAplicar();
+  }
+
+  function toggleFilaPreview(idx, checked) {
+    const f = cmState.filas[idx];
+    if (!f) return;
+    f.incluir = checked && !!f.estudiante_id_sel;
+    actualizarResumenBotonAplicar();
+  }
+
+  function toggleTodosPreviewCargaMasiva(checked) {
+    cmState.filas.filter(filaPasaFiltroCM).forEach(f => {
+      if (f.estudiante_id_sel) f.incluir = checked;
+    });
+    renderPreviewCargaMasiva();
+  }
+
+  function seleccionarEstudiantePreview(idx, estId) {
+    const f = cmState.filas[idx];
+    if (!f) return;
+    f.estudiante_id_sel = estId ? parseInt(estId, 10) : '';
+    f.incluir = !!f.estudiante_id_sel;
+    renderPreviewCargaMasiva();
+  }
+
+  function actualizarObsPreview(idx, val) {
+    const f = cmState.filas[idx];
+    if (f) f.observacion_edit = val;
+  }
+
+  function actualizarResumenBotonAplicar() {
+    const btn = document.getElementById('btnAplicarCargaMasiva');
+    if (!btn) return;
+    const seleccionados = cmState.filas.filter(f => f.incluir && f.estudiante_id_sel);
+    const accion = document.getElementById('cmAccion') ? document.getElementById('cmAccion').value : 'bloquear';
+    const labelAccion = accion === 'bloquear' ? 'Bloquear' : 'Desbloquear';
+    btn.disabled = seleccionados.length === 0;
+    btn.innerHTML = `<i class="bi bi-check2-circle me-1"></i> ${labelAccion} ${seleccionados.length} estudiante(s)`;
+    btn.className = `btn btn-sm fw-semibold ${accion === 'bloquear' ? 'btn-danger' : 'btn-success'}`;
+  }
+
+  async function aplicarCargaMasiva() {
+    if (!cmState.preview) return;
+    const campoId = document.getElementById('cmCampoId').value || cmState.preview.campo.id;
+    const accion = document.getElementById('cmAccion').value;
+    const obsDefecto = document.getElementById('cmObsDefecto').value.trim();
+
+    const items = cmState.filas
+      .filter(f => f.incluir && f.estudiante_id_sel)
+      .map(f => ({
+        estudiante_id: parseInt(f.estudiante_id_sel, 10),
+        observacion: f.observacion_edit
+      }));
+
+    if (!items.length) {
+      showToast('No hay estudiantes seleccionados para aplicar', 'warning');
+      return;
+    }
+
+    const btn = document.getElementById('btnAplicarCargaMasiva');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Aplicando...';
+
+    try {
+      const res = await api('/api/pendientes/carga-masiva/aplicar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          campo_id: campoId,
+          anno: cmState.preview.anno || state.anno,
+          accion,
+          observacion_defecto: obsDefecto,
+          items
+        })
+      });
+
+      bootstrap.Modal.getInstance(document.getElementById('modalCargaMasiva')).hide();
+      showToast(`Listo: ${res.aplicados} actualizado(s), ${res.sin_cambios} sin cambios.`, 'success');
+      await cargarMatriz();
+    } catch (e) {
+      showToast(e.message, 'danger');
+      actualizarResumenBotonAplicar();
+    }
   }
 
   // ====================================================================

@@ -6,8 +6,14 @@
 const express = require('express');
 const router = express.Router();
 const xlsx = require('xlsx');
+const multer = require('multer');
 const pendientesService = require('../services/pendientes');
 const auditoria = require('../services/auditoria');
+
+const uploadXlsx = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 10 * 1024 * 1024 }
+});
 
 function authMiddleware(req, res, next) {
     if (req.isAuthenticated && req.isAuthenticated()) {
@@ -219,6 +225,76 @@ router.get('/exportar-excel', async (req, res) => {
         res.send(buf);
     } catch (e) {
         res.status(e.statusCode || 500).json({ error: e.message });
+    }
+});
+
+// 5.1 Carga masiva XLSX: Descargar plantilla personalizable
+router.get('/carga-masiva/plantilla', async (req, res) => {
+    try {
+        const { buffer, filename } = await pendientesService.generarPlantillaCargaMasiva({
+            campo_id: req.query.campo_id,
+            anno: req.query.anno,
+            curso: req.query.curso,
+            modo: req.query.modo,
+            incluir_retirados: req.query.incluir_retirados === '1',
+            user: req.user
+        });
+        res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        res.send(buffer);
+    } catch (e) {
+        res.status(e.statusCode || 400).json({ error: e.message });
+    }
+});
+
+// 5.2 Carga masiva XLSX: Analizar archivo y previsualizar coincidencias
+router.post('/carga-masiva/previsualizar', uploadXlsx.single('archivo'), async (req, res) => {
+    try {
+        if (!req.file || !req.file.buffer) {
+            return res.status(400).json({ error: 'Debe adjuntar un archivo Excel (.xlsx, .xls o .csv).' });
+        }
+        const data = await pendientesService.previsualizarCargaMasiva({
+            buffer: req.file.buffer,
+            campo_id: req.body.campo_id,
+            anno: req.body.anno,
+            accion: req.body.accion,
+            observacion_defecto: req.body.observacion_defecto,
+            incluir_retirados: req.body.incluir_retirados === '1' || req.body.incluir_retirados === true,
+            user: req.user
+        });
+        res.json(data);
+    } catch (e) {
+        res.status(e.statusCode || 400).json({ error: e.message });
+    }
+});
+
+// 5.3 Carga masiva XLSX: Aplicar actualización confirmada
+router.post('/carga-masiva/aplicar', async (req, res) => {
+    try {
+        const { campo_id, anno, accion, observacion_defecto, items } = req.body;
+        const resultado = await pendientesService.aplicarCargaMasiva({
+            campo_id,
+            anno,
+            accion,
+            observacion_defecto,
+            items,
+            user: req.user
+        });
+
+        auditoria.registrarAuditoria({
+            req,
+            modulo: 'Control de Pendientes',
+            accion: 'Carga Masiva XLSX',
+            nivel: resultado.accion === 'bloquear' ? 'warning' : 'info',
+            entidad: 'pendientes_registros',
+            entidad_id: `campo_${resultado.campo_id}_anno_${resultado.anno}`,
+            descripcion: `Carga masiva (${resultado.accion}) en "${resultado.area_nombre} - ${resultado.campo_nombre}": ${resultado.aplicados} actualizados, ${resultado.sin_cambios} sin cambios.`,
+            detalles: resultado
+        });
+
+        res.json(resultado);
+    } catch (e) {
+        res.status(e.statusCode || 400).json({ error: e.message });
     }
 });
 
