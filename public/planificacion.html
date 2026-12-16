@@ -520,6 +520,56 @@
       box-shadow: var(--shadow-elevated) !important;
     }
 
+    /* Barra lateral de ordenamiento en cabecera de unidad */
+    .unidad-order-strip {
+      background-color: #f8fafc;
+      border-right: 1px solid #e2e8f0;
+      border-top-left-radius: var(--bs-accordion-inner-border-radius, 0.375rem);
+      flex-shrink: 0;
+    }
+    .btn-move-unidad {
+      padding: 0 4px;
+      line-height: 1;
+      font-size: 0.65rem;
+      height: 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 4px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #64748b;
+      transition: all 0.12s ease;
+    }
+    .btn-move-unidad:hover:not(:disabled) {
+      background-color: #e2e8f0;
+      color: #0f172a;
+    }
+    .btn-move-unidad:disabled {
+      opacity: 0.28;
+      cursor: not-allowed;
+    }
+
+    /* Tarjetas seleccionables en Modal de Unidad Extra */
+    .unidad-extra-card {
+      border: 1.5px solid #e2e8f0;
+      border-radius: 12px;
+      background: #ffffff;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      height: 100%;
+    }
+    .unidad-extra-card:hover {
+      border-color: #93c5fd;
+      background: #f8fafc;
+      transform: translateY(-1px);
+    }
+    .unidad-extra-card.selected {
+      border-color: #2563eb;
+      background: #eff6ff;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+    }
+
     .tag-chip {
       display: inline-flex;
       align-items: center;
@@ -3126,6 +3176,154 @@
     </div>
   </div>
 
+  <!-- MODAL: AGREGAR UNIDAD EXTRA / ESPECIAL -->
+  <div class="modal fade" id="modalAgregarUnidadExtra" tabindex="-1" aria-hidden="true" style="z-index: 1065;">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content border-0 shadow-lg">
+        <div class="modal-header bg-primary text-white py-2 px-3">
+          <div>
+            <h6 class="modal-title fw-bold mb-0">
+              <i class="bi bi-layers-half me-2"></i>Agregar Unidad Pedagógica Extra o Especial
+            </h6>
+            <small class="text-white-50" style="font-size: 0.75rem;">
+              Elige una plantilla pedagógica y define en qué parte del año escolar ubicarla.
+            </small>
+          </div>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+
+        <div class="modal-body p-3 bg-light">
+          <div class="row g-2 mb-3" id="gridPlantillasUnidadExtra">
+            <div class="col-md-4 col-sm-6">
+              <div class="unidad-extra-card p-3" data-tipo="diagnostico" onclick="seleccionarPlantillaUnidadExtra('diagnostico')">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <span class="badge fw-bold" style="background-color:#0d9488;color:#fff;">U0</span>
+                  <span id="badgeYaExisteU0" class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle d-none" style="font-size:0.65rem;">Ya existe U0</span>
+                </div>
+                <div class="fw-bold text-dark small mb-1">Unidad 0: Diagnóstico y Reforzamiento</div>
+                <p class="text-muted mb-0" style="font-size:0.72rem;line-height:1.35;">
+                  Evaluación diagnóstica inicial (DIA), activación de saberes previos y nivelación de OAs basales.
+                </p>
+              </div>
+            </div>
+
+            <div class="col-md-4 col-sm-6">
+              <div class="unidad-extra-card p-3" data-tipo="cierre" onclick="seleccionarPlantillaUnidadExtra('cierre')">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <span class="badge fw-bold" style="background-color:#4f46e5;color:#fff;">U5+ · Cierre</span>
+                  <span class="badge bg-light text-secondary border" style="font-size:0.65rem;">Final del año</span>
+                </div>
+                <div class="fw-bold text-dark small mb-1">Unidad Final: Profundización y Retroalimentación</div>
+                <p class="text-muted mb-0" style="font-size:0.72rem;line-height:1.35;">
+                  Conocimiento profundo, retroalimentación formativa, OAs descendidos y síntesis integradora.
+                </p>
+              </div>
+            </div>
+
+            <div class="col-md-4 col-sm-6">
+              <div class="unidad-extra-card p-3" data-tipo="reforzamiento" onclick="seleccionarPlantillaUnidadExtra('reforzamiento')">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <span class="badge fw-bold" style="background-color:#ea580c;color:#fff;">U5+ · Refuerzo</span>
+                  <span class="badge bg-light text-secondary border" style="font-size:0.65rem;">Intermedia</span>
+                </div>
+                <div class="fw-bold text-dark small mb-1">Reforzamiento / Nivelación Intermedia</div>
+                <p class="text-muted mb-0" style="font-size:0.72rem;line-height:1.35;">
+                  Re-enseñanza y recuperación tras monitoreo intermedio (cierre 1° semestre o DIA intermedio).
+                </p>
+              </div>
+            </div>
+
+            <div class="col-md-4 col-sm-6">
+              <div class="unidad-extra-card p-3" data-tipo="simce_paes" onclick="seleccionarPlantillaUnidadExtra('simce_paes')">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <span class="badge fw-bold" style="background-color:#0891b2;color:#fff;">U5+ · SIMCE/PAES</span>
+                  <span class="badge bg-light text-secondary border" style="font-size:0.65rem;">Estandarizada</span>
+                </div>
+                <div class="fw-bold text-dark small mb-1">Preparación SIMCE / PAES / DIA</div>
+                <p class="text-muted mb-0" style="font-size:0.72rem;line-height:1.35;">
+                  Talleres de habilidades cognitivas, estrategias de resolución y ensayos formativos.
+                </p>
+              </div>
+            </div>
+
+            <div class="col-md-4 col-sm-6">
+              <div class="unidad-extra-card p-3" data-tipo="proyecto" onclick="seleccionarPlantillaUnidadExtra('proyecto')">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <span class="badge fw-bold" style="background-color:#059669;color:#fff;">U5+ · ABP</span>
+                  <span class="badge bg-light text-secondary border" style="font-size:0.65rem;">Interdisciplinar</span>
+                </div>
+                <div class="fw-bold text-dark small mb-1">Proyecto Interdisciplinario / ABP</div>
+                <p class="text-muted mb-0" style="font-size:0.72rem;line-height:1.35;">
+                  Articulación con otras asignaturas, STEAM, ferias o producto final institucional.
+                </p>
+              </div>
+            </div>
+
+            <div class="col-md-4 col-sm-6">
+              <div class="unidad-extra-card p-3" data-tipo="personalizada" onclick="seleccionarPlantillaUnidadExtra('personalizada')">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <span class="badge fw-bold" style="background-color:#475569;color:#fff;">U5+ · Libre</span>
+                  <span class="badge bg-light text-secondary border" style="font-size:0.65rem;">Flexible</span>
+                </div>
+                <div class="fw-bold text-dark small mb-1">Unidad Complementaria / Personalizada</div>
+                <p class="text-muted mb-0" style="font-size:0.72rem;line-height:1.35;">
+                  Unidad adicional libre para taller, electivo, profundización temática o módulo propio.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Configuración editable de la unidad a crear -->
+          <div class="card border shadow-xs">
+            <div class="card-body p-3">
+              <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2 pb-2 border-bottom">
+                <span class="small fw-bold text-dark"><i class="bi bi-sliders me-1 text-primary"></i>Configuración de la nueva unidad</span>
+                <div id="previewBadgeUnidadExtra" class="d-flex align-items-center gap-1"></div>
+              </div>
+              <div class="row g-2">
+                <div class="col-md-12">
+                  <label class="form-label small fw-semibold mb-1" for="inputUnidadExtraNombre">Nombre de la Unidad</label>
+                  <input type="text" id="inputUnidadExtraNombre" class="form-control form-control-sm" placeholder="Ej: Unidad 0: Diagnóstico y Reforzamiento Inicial">
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label small fw-semibold mb-1" for="selectUnidadExtraPosicion">Ubicación en el Año Escolar</label>
+                  <select id="selectUnidadExtraPosicion" class="form-select form-select-sm"></select>
+                </div>
+                <div class="col-md-2 col-6">
+                  <label class="form-label small fw-semibold mb-1" for="selectUnidadExtraSemestre">Semestre</label>
+                  <select id="selectUnidadExtraSemestre" class="form-select form-select-sm">
+                    <option value="1">1° Semestre</option>
+                    <option value="2">2° Semestre</option>
+                  </select>
+                </div>
+                <div class="col-md-2 col-3">
+                  <label class="form-label small fw-semibold mb-1" for="inputUnidadExtraHoras">Horas Est.</label>
+                  <input type="number" id="inputUnidadExtraHoras" class="form-control form-control-sm" min="1" max="200" value="16">
+                </div>
+                <div class="col-md-2 col-3">
+                  <label class="form-label small fw-semibold mb-1" for="inputUnidadExtraSemanas">Semanas</label>
+                  <input type="number" id="inputUnidadExtraSemanas" class="form-control form-control-sm" min="1" max="20" value="2">
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer bg-white py-2 px-3 d-flex justify-content-between align-items-center">
+          <span class="small text-muted" style="font-size:0.74rem;">
+            <i class="bi bi-arrows-move me-1 text-primary"></i>Luego podrás reordenar cualquier unidad con arrastrar o las flechas.
+          </span>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+            <button type="button" class="btn btn-sm btn-primary fw-semibold px-3" onclick="confirmarCrearUnidadExtra()">
+              <i class="bi bi-plus-circle me-1"></i>Crear Unidad
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Scripts -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -3157,6 +3355,8 @@
     let modalImportadorExcelObj = null;
     let modalCalendarioUnidadesObj = null;
     let modalPlanificarSemanaObj = null;
+    let modalAgregarUnidadExtraObj = null;
+    let sortableUnidadesInstancia = null;
     let planIdGestionEliminacion = null;
     let hitosColegioCache = [];
     let guiaHitoActivo = null;
@@ -3244,6 +3444,15 @@
       modalIncorporarHitoObj = new bootstrap.Modal(document.getElementById('modalIncorporarHito'));
       modalImportadorExcelObj = new bootstrap.Modal(document.getElementById('modalImportadorExcel'));
       modalCalendarioUnidadesObj = new bootstrap.Modal(document.getElementById('modalCalendarioUnidades'));
+      const elModalUnidadExtra = document.getElementById('modalAgregarUnidadExtra');
+      if (elModalUnidadExtra) {
+        modalAgregarUnidadExtraObj = new bootstrap.Modal(elModalUnidadExtra);
+        elModalUnidadExtra.addEventListener('hidden.bs.modal', () => {
+          if (document.getElementById('modalEditorPlan')?.classList.contains('show')) {
+            document.body.classList.add('modal-open');
+          }
+        });
+      }
       const elModalDetalleEval = document.getElementById('modalDetalleEvaluacionesSemana');
       if (elModalDetalleEval) {
         elModalDetalleEval.addEventListener('hidden.bs.modal', () => {
@@ -4683,19 +4892,138 @@
       `;
     }
 
-    function renderizarUnidadesAcordeon() {
+    const PLANTILLAS_UNIDAD_EXTRA = {
+      diagnostico: {
+        tipo: 'diagnostico',
+        nombre: 'Unidad 0: Diagnóstico y Reforzamiento Inicial',
+        semestre: 1,
+        horas: 16,
+        semanas: 2,
+        posicion: 'inicio',
+        tags: ['Formativa', 'PIE / Adecuación']
+      },
+      cierre: {
+        tipo: 'cierre',
+        nombre: 'Unidad Final: Profundización y Retroalimentación',
+        semestre: 2,
+        horas: 16,
+        semanas: 2,
+        posicion: 'final',
+        tags: ['Formativa', 'Rúbrica']
+      },
+      reforzamiento: {
+        tipo: 'reforzamiento',
+        nombre: 'Unidad de Reforzamiento y Nivelación Intermedia',
+        semestre: 1,
+        horas: 12,
+        semanas: 2,
+        posicion: 'fin_sem1',
+        tags: ['Formativa', 'PIE / Adecuación']
+      },
+      simce_paes: {
+        tipo: 'simce_paes',
+        nombre: 'Unidad de Preparación SIMCE / PAES / DIA',
+        semestre: 2,
+        horas: 16,
+        semanas: 2,
+        posicion: 'final',
+        tags: ['Rutinas de Pensamiento', 'Ticket de Salida']
+      },
+      proyecto: {
+        tipo: 'proyecto',
+        nombre: 'Proyecto Interdisciplinario / ABP',
+        semestre: 2,
+        horas: 20,
+        semanas: 3,
+        posicion: 'final',
+        tags: ['ABP (Proyectos)', 'Aprendizaje Colaborativo']
+      },
+      personalizada: {
+        tipo: 'personalizada',
+        nombre: 'Unidad Complementaria / Personalizada',
+        semestre: 2,
+        horas: 24,
+        semanas: 2,
+        posicion: 'final',
+        tags: []
+      }
+    };
+    let plantillaUnidadExtraActiva = 'diagnostico';
+
+    function obtenerNumeroUnidadSeguro(u, fallback = 1) {
+      if (!u) return fallback;
+      const val = u.numero_unidad;
+      if (val === 0 || val === '0') return 0;
+      if (val === null || val === undefined || val === '') return fallback;
+      const parsed = parseInt(val, 10);
+      return Number.isNaN(parsed) ? fallback : parsed;
+    }
+
+    function obtenerSiguienteNumeroUnidadExtra(unidades) {
+      const nums = (unidades || []).map(u => obtenerNumeroUnidadSeguro(u, 0));
+      const maxNum = nums.reduce((max, n) => (n > max ? n : max), 4);
+      return maxNum + 1;
+    }
+
+    function obtenerMetaTipoUnidad(tipo, numeroUnidad) {
+      const t = tipo || (numeroUnidad === 0 ? 'diagnostico' : 'estandar');
+      const map = {
+        diagnostico: {
+          label: 'Diagnóstico',
+          badgeStyle: 'background-color:#0d9488;color:#fff;',
+          pillStyle: 'background-color:#ccfbf1;color:#115e59;border:1px solid #99f6e4;'
+        },
+        cierre: {
+          label: 'Cierre / Profundización',
+          badgeStyle: 'background-color:#4f46e5;color:#fff;',
+          pillStyle: 'background-color:#e0e7ff;color:#3730a3;border:1px solid #c7d2fe;'
+        },
+        reforzamiento: {
+          label: 'Reforzamiento',
+          badgeStyle: 'background-color:#ea580c;color:#fff;',
+          pillStyle: 'background-color:#ffedd5;color:#9a3412;border:1px solid #fed7aa;'
+        },
+        simce_paes: {
+          label: 'SIMCE / PAES',
+          badgeStyle: 'background-color:#0891b2;color:#fff;',
+          pillStyle: 'background-color:#cffafe;color:#155e75;border:1px solid #a5f3fc;'
+        },
+        proyecto: {
+          label: 'Proyecto ABP',
+          badgeStyle: 'background-color:#059669;color:#fff;',
+          pillStyle: 'background-color:#d1fae5;color:#065f46;border:1px solid #a7f3d0;'
+        },
+        personalizada: {
+          label: 'Complementaria',
+          badgeStyle: 'background-color:#475569;color:#fff;',
+          pillStyle: 'background-color:#f1f5f9;color:#334155;border:1px solid #cbd5e1;'
+        },
+        estandar: {
+          label: null,
+          badgeStyle: 'background-color:var(--bs-primary, #2563eb);color:#fff;',
+          pillStyle: ''
+        }
+      };
+      return map[t] || map.estandar;
+    }
+
+    function renderizarUnidadesAcordeon(openIdxOverride = null) {
       const cont = document.getElementById('unidadesAcordeonContainer');
       const unidades = planActivo.unidades || [];
       const completados = (planActivo && Array.isArray(planActivo.hitos_completados)) ? planActivo.hitos_completados : [];
 
       // Detectar qué unidad estaba desplegada antes de re-renderizar (por defecto 0)
       let openIdx = 0;
-      if (cont) {
+      if (openIdxOverride !== null && openIdxOverride !== undefined && !isNaN(Number(openIdxOverride))) {
+        openIdx = Math.min(Math.max(0, Number(openIdxOverride)), Math.max(0, unidades.length - 1));
+      } else if (cont) {
         const openCollapse = cont.querySelector('.accordion-collapse.show');
         if (openCollapse && openCollapse.id && openCollapse.id.startsWith('collapseUnidad')) {
           const parsed = parseInt(openCollapse.id.replace('collapseUnidad', ''), 10);
           if (!isNaN(parsed)) openIdx = parsed;
         }
+      }
+      if (cont) {
         // Limpiar tooltips activos antes de reemplazar el DOM
         cont.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => {
           const inst = bootstrap.Tooltip.getInstance(el);
@@ -4719,13 +5047,28 @@
           ${unidades.map((u, idx) => {
             const uTags = u.tags || [];
             const subActiva = subtabActivaPorUnidad[idx] || 'semanal';
+            const numU = obtenerNumeroUnidadSeguro(u, idx + 1);
+            const metaTipo = obtenerMetaTipoUnidad(u.tipo_unidad, numU);
+            const esReordenada = (numU > 0 && numU <= 4 && (idx + 1) !== numU);
             return `
             <div class="accordion-item mb-3 border rounded shadow-sm" data-unidad-idx="${idx}">
-              <h2 class="accordion-header d-flex align-items-center">
-                <button class="accordion-button ${idx === openIdx ? '' : 'collapsed'}" type="button" data-bs-toggle="collapse" data-bs-target="#collapseUnidad${idx}">
-                  <span class="drag-handle-unidad me-2" title="Arrastrar para reordenar unidad"><i class="bi bi-grip-vertical fs-5 text-secondary"></i></span>
-                  <span class="badge bg-primary me-2">U${u.numero_unidad}</span>
-                  <span class="fw-bold me-3">${escapeHtml(u.nombre_unidad)}</span>
+              <h2 class="accordion-header d-flex align-items-stretch bg-white rounded-top overflow-hidden">
+                <div class="unidad-order-strip d-flex align-items-center gap-1 px-2">
+                  <span class="drag-handle-unidad px-1" title="Arrastrar para reordenar unidad"><i class="bi bi-grip-vertical fs-5 text-secondary"></i></span>
+                  <div class="d-flex flex-column gap-1">
+                    <button type="button" class="btn-move-unidad" onclick="moverUnidad(${idx}, ${idx - 1})" ${idx === 0 ? 'disabled' : ''} title="Mover arriba">
+                      <i class="bi bi-chevron-up"></i>
+                    </button>
+                    <button type="button" class="btn-move-unidad" onclick="moverUnidad(${idx}, ${idx + 1})" ${idx === unidades.length - 1 ? 'disabled' : ''} title="Mover abajo">
+                      <i class="bi bi-chevron-down"></i>
+                    </button>
+                  </div>
+                </div>
+                <button class="accordion-button flex-grow-1 ${idx === openIdx ? '' : 'collapsed'}" type="button" data-bs-toggle="collapse" data-bs-target="#collapseUnidad${idx}">
+                  <span class="badge me-2" style="${metaTipo.badgeStyle}">U${numU}</span>
+                  ${metaTipo.label ? `<span class="badge me-2" style="${metaTipo.pillStyle}font-size:0.7rem;">${metaTipo.label}</span>` : ''}
+                  <span class="fw-bold me-2">${escapeHtml(u.nombre_unidad)}</span>
+                  ${esReordenada ? `<span class="badge bg-light text-muted border me-2" style="font-size:0.68rem;" title="Ubicación actual en la secuencia anual">Pos. ${idx + 1}°</span>` : ''}
                   <span class="badge bg-light text-secondary border me-2">Semestre ${u.semestre}</span>
                   <span class="small text-muted me-auto">${u.horas_estimadas || 0} hrs</span>
                   
@@ -4762,21 +5105,31 @@
               <div id="collapseUnidad${idx}" class="accordion-collapse collapse ${idx === openIdx ? 'show' : ''}" data-bs-parent="#acordeonUnidades">
                 <div class="accordion-body p-3 p-md-4" style="background-color: var(--bg-app);">
                   
-                  <!-- 1. BARRA PRINCIPAL DE UNIDAD: NOMBRE, SEMESTRE Y FECHAS (RESPIRO VISUAL) -->
+                  <!-- 1. BARRA PRINCIPAL DE UNIDAD: NOMBRE, ORDEN, SEMESTRE Y FECHAS (RESPIRO VISUAL) -->
                   <div class="plan-section-card mb-3 p-3">
                     <div class="row g-3 align-items-end">
-                      <div class="col-lg-5 col-md-6">
+                      <div class="col-lg-4 col-md-6">
                         <label class="form-label small fw-semibold text-dark mb-1">Nombre de la Unidad</label>
                         <input type="text" class="form-control form-control-sm" value="${escapeHtml(u.nombre_unidad)}" onchange="actualizarCampoUnidad(${idx}, 'nombre_unidad', this.value)">
                       </div>
-                      <div class="col-lg-2 col-md-3">
+                      <div class="col-lg-2 col-md-3 col-6">
+                        <label class="form-label small fw-semibold text-dark mb-1">Orden en el año</label>
+                        <select class="form-select form-select-sm" onchange="moverUnidad(${idx}, parseInt(this.value, 10))" title="Mover esta unidad a otra posición del año">
+                          ${unidades.map((uOpt, pIdx) => `
+                            <option value="${pIdx}" ${pIdx === idx ? 'selected' : ''}>
+                              ${pIdx + 1}° ${pIdx === 0 ? '(Inicio)' : (pIdx === unidades.length - 1 ? '(Final)' : '')}
+                            </option>
+                          `).join('')}
+                        </select>
+                      </div>
+                      <div class="col-lg-2 col-md-3 col-6">
                         <label class="form-label small fw-semibold text-dark mb-1">Semestre</label>
                         <select class="form-select form-select-sm" onchange="actualizarCampoUnidad(${idx}, 'semestre', this.value)">
                           <option value="1" ${u.semestre == 1 ? 'selected' : ''}>1° Semestre</option>
                           <option value="2" ${u.semestre == 2 ? 'selected' : ''}>2° Semestre</option>
                         </select>
                       </div>
-                      <div class="col-lg-5 col-md-3">
+                      <div class="col-lg-4 col-md-12">
                         <div class="mb-1">
                           <label class="form-label small fw-semibold text-dark mb-0">Fechas (Inicio — Término)</label>
                         </div>
@@ -5575,8 +5928,8 @@
                             <button class="btn btn-sm btn-success fw-semibold shadow-xs" onclick="completarBaseUnidadUnClic(${idx})" title="Completa en 1 clic: OAs oficiales + Habilidades + Actitudes + Indicadores + Instrumentos">
                               <i class="bi bi-lightning-charge-fill me-1"></i>Completar Base Unidad (1 Clic)
                             </button>
-                            <button class="btn btn-sm btn-outline-success" onclick="precargarOAsOficialesUnidad(${idx})" title="Asignar automáticamente el título oficial y todos los OAs oficiales de la Unidad ${u.numero_unidad || (idx + 1)}">
-                              <i class="bi bi-magic me-1"></i> Precargar OAs Oficiales U${u.numero_unidad || (idx + 1)}
+                            <button class="btn btn-sm btn-outline-success" onclick="precargarOAsOficialesUnidad(${idx})" title="Asignar automáticamente el título oficial y todos los OAs oficiales de la Unidad ${numU}">
+                              <i class="bi bi-magic me-1"></i> Precargar OAs Oficiales U${numU}
                             </button>
                             <button class="btn btn-sm btn-outline-primary" onclick="abrirModalSelectorOAs(${idx})">
                               <i class="bi bi-plus-circle me-1"></i> Seleccionar OAs MINEDUC
@@ -5706,8 +6059,12 @@
 
       // 1. Reordenar Unidades
       const contAcordeon = document.getElementById('acordeonUnidades');
+      if (sortableUnidadesInstancia) {
+        try { sortableUnidadesInstancia.destroy(); } catch (e) {}
+        sortableUnidadesInstancia = null;
+      }
       if (contAcordeon) {
-        new Sortable(contAcordeon, {
+        sortableUnidadesInstancia = new Sortable(contAcordeon, {
           handle: '.drag-handle-unidad',
           animation: 180,
           ghostClass: 'sortable-ghost',
@@ -5715,22 +6072,7 @@
           onEnd: function (evt) {
             const { oldIndex, newIndex } = evt;
             if (oldIndex !== undefined && newIndex !== undefined && oldIndex !== newIndex) {
-              const moved = planActivo.unidades.splice(oldIndex, 1)[0];
-              planActivo.unidades.splice(newIndex, 0, moved);
-              planActivo.unidades.forEach((u, i) => {
-                u.orden = i + 1;
-                u.numero_unidad = i + 1;
-              });
-              renderizarUnidadesAcordeon();
-              guardarBorradorActual(false);
-              Swal.fire({
-                toast: true,
-                position: 'top-end',
-                icon: 'success',
-                title: 'Secuencia de unidades actualizada',
-                showConfirmButton: false,
-                timer: 1500
-              });
+              moverUnidad(oldIndex, newIndex, true);
             }
           }
         });
@@ -5934,9 +6276,91 @@
       guardarBorradorActual(false);
     }
 
+    function moverUnidad(fromIdx, toIdx, desdeDrag = false) {
+      if (!planActivo || !Array.isArray(planActivo.unidades)) return;
+      const unidades = planActivo.unidades;
+      if (fromIdx < 0 || fromIdx >= unidades.length || toIdx < 0 || toIdx >= unidades.length || fromIdx === toIdx) {
+        return;
+      }
+
+      // Preservar qué unidad estaba desplegada y su subtab activa siguiendo referencias de objeto
+      const cont = document.getElementById('unidadesAcordeonContainer');
+      let openUnidadRef = unidades[toIdx];
+      if (cont) {
+        const openCollapse = cont.querySelector('.accordion-collapse.show');
+        if (openCollapse && openCollapse.id && openCollapse.id.startsWith('collapseUnidad')) {
+          const parsed = parseInt(openCollapse.id.replace('collapseUnidad', ''), 10);
+          if (!isNaN(parsed) && unidades[parsed]) {
+            openUnidadRef = unidades[parsed];
+          }
+        }
+      }
+      const subtabPorRef = new Map();
+      unidades.forEach((u, i) => {
+        if (subtabActivaPorUnidad[i]) subtabPorRef.set(u, subtabActivaPorUnidad[i]);
+      });
+
+      const moved = unidades.splice(fromIdx, 1)[0];
+      unidades.splice(toIdx, 0, moved);
+
+      // Actualizar SOLO el orden cronológico, conservando numero_unidad (U0, U1, ..., U5)
+      unidades.forEach((u, i) => {
+        u.orden = i + 1;
+      });
+
+      const nuevoMapaSubtabs = {};
+      unidades.forEach((u, i) => {
+        if (subtabPorRef.has(u)) nuevoMapaSubtabs[i] = subtabPorRef.get(u);
+      });
+      subtabActivaPorUnidad = nuevoMapaSubtabs;
+
+      const nuevoOpenIdx = desdeDrag ? toIdx : Math.max(0, unidades.indexOf(openUnidadRef));
+      renderizarUnidadesAcordeon(nuevoOpenIdx);
+      guardarBorradorActual(false);
+
+      const numMoved = obtenerNumeroUnidadSeguro(moved, toIdx + 1);
+      const prevU = toIdx > 0 ? unidades[toIdx - 1] : null;
+      const nextU = toIdx < unidades.length - 1 ? unidades[toIdx + 1] : null;
+      const difSemestre = (prevU && Number(prevU.semestre) !== Number(moved.semestre) && (!nextU || Number(nextU.semestre) !== Number(moved.semestre)))
+        || (nextU && !prevU && Number(nextU.semestre) !== Number(moved.semestre));
+
+      Swal.fire({
+        toast: true,
+        position: 'top-end',
+        icon: 'success',
+        title: `U${numMoved} movida a posición ${toIdx + 1}°`,
+        html: difSemestre
+          ? '<span class="small text-muted">Semestre y fechas se mantuvieron intactos.</span>'
+          : '<span class="small text-muted">Orden guardado. Puedes ajustar fechas si lo necesitas.</span>',
+        showConfirmButton: true,
+        confirmButtonText: '<i class="bi bi-calendar3 me-1"></i>Cambiar fechas',
+        confirmButtonColor: '#2563eb',
+        showCloseButton: true,
+        timer: 6500,
+        timerProgressBar: true
+      }).then((res) => {
+        if (res.isConfirmed && typeof abrirModalCalendarioUnidades === 'function') {
+          abrirModalCalendarioUnidades(toIdx);
+        }
+      });
+    }
+
     function agregarNuevaUnidad() {
-      const unidades = planActivo.unidades || [];
-      const num = unidades.length + 1;
+      if (!planActivo) return;
+      if (!Array.isArray(planActivo.unidades)) planActivo.unidades = [];
+      const unidades = planActivo.unidades;
+
+      // Solo cuando ya existen 4 o más unidades se abre el modal de unidades extra/especiales
+      if (unidades.length >= 4) {
+        abrirModalAgregarUnidadExtra();
+        return;
+      }
+
+      // Con < 4 unidades: agregar directamente la siguiente unidad estándar faltante (1..4)
+      const usados = new Set(unidades.map(u => obtenerNumeroUnidadSeguro(u, 0)));
+      let num = [1, 2, 3, 4].find(n => !usados.has(n));
+      if (num === undefined) num = unidades.length + 1;
+
       const uOficial = (planActivo.unidades_oficiales || []).find(u => Number(u.numero) === num);
       const oasUnidadOficial = (planActivo.oas_disponibles || [])
         .filter(o => o.unidad_sugerida === `Unidad ${num}`)
@@ -5949,6 +6373,8 @@
         }));
       unidades.push({
         numero_unidad: num,
+        tipo_unidad: 'estandar',
+        orden: unidades.length + 1,
         nombre_unidad: uOficial ? uOficial.nombre : `Unidad ${num}`,
         semestre: num <= 2 ? 1 : 2,
         horas_estimadas: 38,
@@ -5963,7 +6389,168 @@
           { semana: 1, tema: '', oas_semana: [], actividades_formativas: '', recursos: '', dua_adecuaciones: '', tags: [], dividir_clases: false, clases: [] }
         ]
       });
-      renderizarUnidadesAcordeon();
+      renderizarUnidadesAcordeon(unidades.length - 1);
+      guardarBorradorActual(false);
+    }
+
+    function abrirModalAgregarUnidadExtra() {
+      if (!planActivo) return;
+      const unidades = planActivo.unidades || [];
+      const yaExisteU0 = unidades.some(u => obtenerNumeroUnidadSeguro(u, -1) === 0);
+
+      const badgeU0 = document.getElementById('badgeYaExisteU0');
+      if (badgeU0) badgeU0.classList.toggle('d-none', !yaExisteU0);
+
+      // Poblar selector de ubicaciones
+      const selPos = document.getElementById('selectUnidadExtraPosicion');
+      if (selPos) {
+        let opts = `<option value="0">Al inicio del año (1ª posición)</option>`;
+        unidades.forEach((u, i) => {
+          const numU = obtenerNumeroUnidadSeguro(u, i + 1);
+          const nomCorto = (u.nombre_unidad || `Unidad ${numU}`).slice(0, 42);
+          opts += `<option value="${i + 1}">Después de U${numU} — ${escapeHtml(nomCorto)}</option>`;
+        });
+        selPos.innerHTML = opts;
+      }
+
+      // Preseleccionar Unidad 0 si no existe aún, o Unidad Final si ya existe U0
+      seleccionarPlantillaUnidadExtra(yaExisteU0 ? 'cierre' : 'diagnostico');
+
+      if (!modalAgregarUnidadExtraObj) {
+        const el = document.getElementById('modalAgregarUnidadExtra');
+        if (el) modalAgregarUnidadExtraObj = new bootstrap.Modal(el);
+      }
+      if (modalAgregarUnidadExtraObj) modalAgregarUnidadExtraObj.show();
+    }
+
+    function seleccionarPlantillaUnidadExtra(tipo) {
+      const tpl = PLANTILLAS_UNIDAD_EXTRA[tipo] || PLANTILLAS_UNIDAD_EXTRA.personalizada;
+      plantillaUnidadExtraActiva = tpl.tipo;
+      const unidades = (planActivo && Array.isArray(planActivo.unidades)) ? planActivo.unidades : [];
+      const yaExisteU0 = unidades.some(u => obtenerNumeroUnidadSeguro(u, -1) === 0);
+
+      document.querySelectorAll('#gridPlantillasUnidadExtra .unidad-extra-card').forEach(card => {
+        card.classList.toggle('selected', card.getAttribute('data-tipo') === tpl.tipo);
+      });
+
+      const esU0 = (tpl.tipo === 'diagnostico' && !yaExisteU0);
+      const numPreview = esU0 ? 0 : obtenerSiguienteNumeroUnidadExtra(unidades);
+      const meta = obtenerMetaTipoUnidad(tpl.tipo, numPreview);
+
+      const previewEl = document.getElementById('previewBadgeUnidadExtra');
+      if (previewEl) {
+        previewEl.innerHTML = `
+          <span class="badge" style="${meta.badgeStyle}">U${numPreview}</span>
+          ${meta.label ? `<span class="badge" style="${meta.pillStyle}font-size:0.7rem;">${meta.label}</span>` : ''}
+        `;
+      }
+
+      const inpNom = document.getElementById('inputUnidadExtraNombre');
+      if (inpNom) {
+        inpNom.value = (tpl.tipo === 'diagnostico' && yaExisteU0)
+          ? `Unidad ${numPreview}: Diagnóstico y Reforzamiento`
+          : tpl.nombre;
+      }
+
+      const selSem = document.getElementById('selectUnidadExtraSemestre');
+      if (selSem) selSem.value = String(tpl.semestre);
+
+      const inpHrs = document.getElementById('inputUnidadExtraHoras');
+      if (inpHrs) inpHrs.value = tpl.horas;
+
+      const inpSem = document.getElementById('inputUnidadExtraSemanas');
+      if (inpSem) inpSem.value = tpl.semanas;
+
+      const selPos = document.getElementById('selectUnidadExtraPosicion');
+      if (selPos) {
+        if (tpl.posicion === 'inicio') {
+          selPos.value = '0';
+        } else if (tpl.posicion === 'fin_sem1') {
+          let idxFinSem1 = -1;
+          unidades.forEach((u, i) => { if (Number(u.semestre) === 1) idxFinSem1 = i; });
+          selPos.value = String(idxFinSem1 >= 0 ? idxFinSem1 + 1 : Math.min(2, unidades.length));
+        } else {
+          selPos.value = String(unidades.length);
+        }
+      }
+    }
+
+    function confirmarCrearUnidadExtra() {
+      if (!planActivo) return;
+      if (!Array.isArray(planActivo.unidades)) planActivo.unidades = [];
+      const unidades = planActivo.unidades;
+      const tpl = PLANTILLAS_UNIDAD_EXTRA[plantillaUnidadExtraActiva] || PLANTILLAS_UNIDAD_EXTRA.personalizada;
+      const yaExisteU0 = unidades.some(u => obtenerNumeroUnidadSeguro(u, -1) === 0);
+
+      const numUnidad = (tpl.tipo === 'diagnostico' && !yaExisteU0)
+        ? 0
+        : obtenerSiguienteNumeroUnidadExtra(unidades);
+
+      const nombre = (document.getElementById('inputUnidadExtraNombre')?.value || '').trim() || tpl.nombre;
+      const posRaw = parseInt(document.getElementById('selectUnidadExtraPosicion')?.value, 10);
+      const posIdx = (!Number.isNaN(posRaw) && posRaw >= 0 && posRaw <= unidades.length) ? posRaw : unidades.length;
+      const semestre = parseInt(document.getElementById('selectUnidadExtraSemestre')?.value, 10) || tpl.semestre;
+      const horas = parseInt(document.getElementById('inputUnidadExtraHoras')?.value, 10) || tpl.horas;
+      const cantSemanas = Math.min(20, Math.max(1, parseInt(document.getElementById('inputUnidadExtraSemanas')?.value, 10) || tpl.semanas));
+
+      const desglose = [];
+      for (let s = 1; s <= cantSemanas; s++) {
+        desglose.push({
+          semana: s,
+          tema: '',
+          oas_semana: [],
+          actividades_formativas: '',
+          recursos: '',
+          dua_adecuaciones: '',
+          tags: [],
+          dividir_clases: false,
+          clases: []
+        });
+      }
+
+      const nuevaUnidad = {
+        numero_unidad: numUnidad,
+        tipo_unidad: tpl.tipo,
+        nombre_unidad: nombre,
+        semestre: semestre,
+        horas_estimadas: horas,
+        oas_seleccionados: [],
+        oats_seleccionados: [],
+        tags: Array.isArray(tpl.tags) ? [...tpl.tags] : [],
+        habilidades: '',
+        actitudes: '',
+        indicadores_evaluacion: '',
+        instrumentos_evaluacion: '',
+        desglose_semanal: desglose,
+        orden: posIdx + 1
+      };
+
+      const subtabPorRef = new Map();
+      unidades.forEach((u, i) => {
+        if (subtabActivaPorUnidad[i]) subtabPorRef.set(u, subtabActivaPorUnidad[i]);
+      });
+
+      unidades.splice(posIdx, 0, nuevaUnidad);
+      unidades.forEach((u, i) => { u.orden = i + 1; });
+
+      const nuevoMapaSubtabs = {};
+      unidades.forEach((u, i) => {
+        if (subtabPorRef.has(u)) nuevoMapaSubtabs[i] = subtabPorRef.get(u);
+      });
+      subtabActivaPorUnidad = nuevoMapaSubtabs;
+
+      if (modalAgregarUnidadExtraObj) modalAgregarUnidadExtraObj.hide();
+      renderizarUnidadesAcordeon(posIdx);
+      guardarBorradorActual(false);
+
+      Swal.fire({
+        toast: true,
+        position: 'top-end',
+        icon: 'success',
+        title: `U${numUnidad} creada en posición ${posIdx + 1}°`,
+        showConfirmButton: false,
+        timer: 2200
+      });
     }
 
     async function cargarUnidadesOficialesPlanActual() {
@@ -6081,7 +6668,10 @@
     function precargarOAsOficialesUnidad(uIdx) {
       if (!planActivo || !planActivo.unidades || !planActivo.unidades[uIdx]) return;
       const u = planActivo.unidades[uIdx];
-      const numU = u.numero_unidad || (uIdx + 1);
+      const numU = obtenerNumeroUnidadSeguro(u, uIdx + 1);
+      if (numU === 0) {
+        return Swal.fire('Unidad 0 (Diagnóstico)', 'La Unidad 0 no tiene OAs MINEDUC predeterminados en el catálogo. Usa "Seleccionar OAs MINEDUC" para vincular los OAs previos o basales a reforzar.', 'info');
+      }
       const uOficial = (planActivo.unidades_oficiales || []).find(uo => Number(uo.numero) === Number(numU));
       const oasUnidad = (planActivo.oas_disponibles || []).filter(o => o.unidad_sugerida === `Unidad ${numU}`);
 
@@ -6136,7 +6726,9 @@
       }).then(r => {
         if (r.isConfirmed) {
           planActivo.unidades.splice(index, 1);
+          planActivo.unidades.forEach((u, i) => { u.orden = i + 1; });
           renderizarUnidadesAcordeon();
+          guardarBorradorActual(false);
         }
       });
     }
@@ -6437,8 +7029,8 @@
         uIdxActiva: idxSeguro,
         unidadesTemp: planActivo.unidades.map((u, idx) => ({
           idx,
-          numero_unidad: u.numero_unidad || (idx + 1),
-          nombre_unidad: u.nombre_unidad || `Unidad ${idx + 1}`,
+          numero_unidad: obtenerNumeroUnidadSeguro(u, idx + 1),
+          nombre_unidad: u.nombre_unidad || `Unidad ${obtenerNumeroUnidadSeguro(u, idx + 1)}`,
           semestre: u.semestre || (idx < 2 ? 1 : 2),
           fecha_inicio: u.fecha_inicio || '',
           fecha_fin: u.fecha_fin || '',
@@ -7288,7 +7880,7 @@
     async function completarBaseUnidadUnClic(uIdx) {
       if (!planActivo || !planActivo.unidades || !planActivo.unidades[uIdx]) return;
       const u = planActivo.unidades[uIdx];
-      const numU = u.numero_unidad || (uIdx + 1);
+      const numU = obtenerNumeroUnidadSeguro(u, uIdx + 1);
 
       // 1. Título oficial y OAs sugeridos de la unidad
       const uOficial = (planActivo.unidades_oficiales || []).find(uo => Number(uo.numero) === Number(numU));
@@ -8308,7 +8900,7 @@
 
       // Auto-seleccionar la unidad correspondiente al número de la unidad editada si existen OAs para ella
       const selUnidad = document.getElementById('filtroUnidadModalOA');
-      const nombreUnidadSugerida = `Unidad ${u.numero_unidad || (uIdx + 1)}`;
+      const nombreUnidadSugerida = `Unidad ${obtenerNumeroUnidadSeguro(u, uIdx + 1)}`;
       const tieneOAsUnidad = oasDisponiblesModal.some(o => o.unidad_sugerida && (o.unidad_sugerida.includes(nombreUnidadSugerida) || o.unidad_sugerida.includes('Transversal') || o.unidad_sugerida.includes('Todas')));
       if (selUnidad) {
         selUnidad.value = tieneOAsUnidad ? nombreUnidadSugerida : 'todas';
@@ -8650,7 +9242,15 @@
           body: JSON.stringify(payload)
         });
 
-        if (!res.ok) throw new Error('Error al guardar borrador.');
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Error al guardar borrador.');
+        if (Array.isArray(data.unidades_ids) && Array.isArray(planActivo.unidades)) {
+          data.unidades_ids.forEach(item => {
+            if (item && planActivo.unidades[item.index]) {
+              planActivo.unidades[item.index].id = item.id;
+            }
+          });
+        }
         if (mostrarToast) {
           Swal.fire({
             toast: true,
@@ -13865,7 +14465,7 @@ Elabora una **Propuesta de Adecuación Curricular y Estrategias DUA** para **${a
           const prevC = (Array.isArray(prevS.clases) && prevS.clases.length > 0) ? prevS.clases[prevS.clases.length - 1] : null;
           claseAnterior = {
             detectada: true,
-            etiqueta: `U${prevU.numero_unidad || uIdx} • Sem ${prevS.semana || ''}`,
+            etiqueta: `U${obtenerNumeroUnidadSeguro(prevU, uIdx)} • Sem ${prevS.semana || ''}`,
             resumen: resumirSesionPreviaWizard(prevC, prevS.tema || '', prevS.actividades_formativas || '')
           };
         }
@@ -13875,8 +14475,8 @@ Elabora una **Propuesta de Adecuación Curricular y Estrategias DUA** para **${a
           uIdx, sIdx, cIdx,
           curso: planActivo.curso || '',
           asignatura: planActivo.asignatura || '',
-          unidadNumero: u.numero_unidad || (uIdx + 1),
-          unidadNombre: u.nombre_unidad || `Unidad ${uIdx + 1}`,
+          unidadNumero: obtenerNumeroUnidadSeguro(u, uIdx + 1),
+          unidadNombre: u.nombre_unidad || `Unidad ${obtenerNumeroUnidadSeguro(u, uIdx + 1)}`,
           semanaNumero: s.semana || (sIdx + 1),
           sesionLabel: clase.label || `Clase ${cIdx + 1}`,
           duracion: Number(clase.duracion) || 90,
@@ -13945,8 +14545,8 @@ Elabora una **Propuesta de Adecuación Curricular y Estrategias DUA** para **${a
         claseIdx,
         curso: c.curso || '',
         asignatura: c.asignatura || '',
-        unidadNumero: c.unidadNumero || 1,
-        unidadNombre: c.unidadNombre || `Unidad ${c.unidadNumero || 1}`,
+        unidadNumero: (c.unidadNumero !== null && c.unidadNumero !== undefined && c.unidadNumero !== '') ? c.unidadNumero : 1,
+        unidadNombre: c.unidadNombre || `Unidad ${(c.unidadNumero !== null && c.unidadNumero !== undefined && c.unidadNumero !== '') ? c.unidadNumero : 1}`,
         semanaNumero: c.semanaNumero || 1,
         sesionLabel: ses.label || `Clase ${ses.numero || (claseIdx + 1)}`,
         duracion: Number(ses.duracion) || 90,

@@ -389,12 +389,12 @@ async function promoverPlanificacionesInteranual(annoOrigen, annoDestino, { plan
         const nuevoPlanId = resIns.lastID;
 
         // Copiar unidades
-        const unidades = await queryAll(`SELECT * FROM planificaciones_unidades WHERE planificacion_id = ? ORDER BY numero_unidad ASC, orden ASC`, [p.id]);
+        const unidades = await queryAll(`SELECT * FROM planificaciones_unidades WHERE planificacion_id = ? ORDER BY (CASE WHEN orden > 0 THEN orden ELSE 999999 END) ASC, numero_unidad ASC, id ASC`, [p.id]);
         for (const u of unidades) {
             await queryRun(`
                 INSERT INTO planificaciones_unidades
-                (planificacion_id, numero_unidad, nombre_unidad, semestre, fecha_inicio, fecha_fin, horas_estimadas, oas_seleccionados, oats_seleccionados, habilidades, actitudes, indicadores_evaluacion, instrumentos_evaluacion, desglose_semanal, tags, orden)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                (planificacion_id, numero_unidad, nombre_unidad, semestre, fecha_inicio, fecha_fin, horas_estimadas, oas_seleccionados, oats_seleccionados, habilidades, actitudes, indicadores_evaluacion, instrumentos_evaluacion, desglose_semanal, tags, hitos_asociados, orden, tipo_unidad)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             `, [
                 nuevoPlanId,
                 u.numero_unidad,
@@ -411,7 +411,9 @@ async function promoverPlanificacionesInteranual(annoOrigen, annoDestino, { plan
                 u.instrumentos_evaluacion,
                 u.desglose_semanal || '[]',
                 u.tags || '[]',
-                u.orden
+                u.hitos_asociados || '[]',
+                u.orden,
+                u.tipo_unidad || 'estandar'
             ]);
         }
 

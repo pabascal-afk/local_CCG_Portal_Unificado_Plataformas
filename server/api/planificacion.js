@@ -1001,6 +1001,7 @@ router.get('/:id/exportar-excel', async (req, res) => {
         // Hoja 2: Unidades de Aprendizaje
         const unidadesData = (plan.unidades || []).map(u => ({
             "N° Unidad": u.numero_unidad,
+            "Tipo Unidad": u.tipo_unidad || 'estandar',
             "Nombre Unidad": u.nombre_unidad,
             "Semestre": u.semestre,
             "Fecha Inicio": u.fecha_inicio || '',

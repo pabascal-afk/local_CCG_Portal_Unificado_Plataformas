@@ -277,6 +277,7 @@ const schemas = [
     instrumentos_evaluacion TEXT,
     desglose_semanal TEXT DEFAULT '[]',
     orden INTEGER DEFAULT 0,
+    tipo_unidad TEXT DEFAULT 'estandar',
     FOREIGN KEY (planificacion_id) REFERENCES planificaciones(id) ON DELETE CASCADE
   )`,
   `CREATE INDEX IF NOT EXISTS idx_plan_unid ON planificaciones_unidades(planificacion_id, numero_unidad)`,
@@ -372,6 +373,7 @@ db.serialize(() => {
     db.run("ALTER TABLE planificaciones ADD COLUMN solicitud_eliminacion_fecha DATETIME", () => {});
     db.run("ALTER TABLE planificaciones_unidades ADD COLUMN tags TEXT DEFAULT '[]'", () => {});
     db.run("ALTER TABLE planificaciones_unidades ADD COLUMN hitos_asociados TEXT DEFAULT '[]'", () => {});
+    db.run("ALTER TABLE planificaciones_unidades ADD COLUMN tipo_unidad TEXT DEFAULT 'estandar'", () => {});
     db.run("ALTER TABLE horarios ADD COLUMN anno INTEGER DEFAULT 2026", () => {});
     db.run("ALTER TABLE usuarios ADD COLUMN activo INTEGER DEFAULT 1", () => {});
     db.run("INSERT OR IGNORE INTO config_global (clave, valor) VALUES ('emails_activados', 'true')", () => {});

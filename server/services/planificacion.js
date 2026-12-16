@@ -21,6 +21,7 @@ function getDb() {
             dbInstance.run("ALTER TABLE planificaciones ADD COLUMN solicitud_eliminacion_por TEXT", () => {});
             dbInstance.run("ALTER TABLE planificaciones ADD COLUMN solicitud_eliminacion_fecha DATETIME", () => {});
             dbInstance.run("ALTER TABLE planificaciones ADD COLUMN hitos_completados TEXT DEFAULT '[]'", () => {});
+            dbInstance.run("ALTER TABLE planificaciones_unidades ADD COLUMN tipo_unidad TEXT DEFAULT 'estandar'", () => {});
             dbInstance.run(`CREATE TABLE IF NOT EXISTS planificaciones_hitos (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 anio INTEGER NOT NULL DEFAULT 2026,
@@ -77,6 +78,14 @@ function queryRun(sql, params = []) {
             else resolve({ lastID: this.lastID, changes: this.changes });
         });
     });
+}
+
+const ORDER_UNIDADES_SQL = `ORDER BY (CASE WHEN orden > 0 THEN orden ELSE 999999 END) ASC, numero_unidad ASC, id ASC`;
+
+function parseNumeroUnidad(valor, fallback = 1) {
+    if (valor === null || valor === undefined || valor === '') return fallback;
+    const n = parseInt(valor, 10);
+    return Number.isNaN(n) ? fallback : n;
 }
 
 /**
@@ -823,10 +832,11 @@ async function obtenerPlanificacionDetalle(id) {
     const unidades = await queryAll(`
         SELECT * FROM planificaciones_unidades 
         WHERE planificacion_id = ? 
-        ORDER BY numero_unidad ASC, orden ASC
+        ${ORDER_UNIDADES_SQL}
     `, [id]);
 
     unidades.forEach(u => {
+        u.tipo_unidad = u.tipo_unidad || 'estandar';
         try { u.oas_seleccionados = JSON.parse(u.oas_seleccionados || '[]'); } catch (e) { u.oas_seleccionados = []; }
         try { u.oats_seleccionados = JSON.parse(u.oats_seleccionados || '[]'); } catch (e) { u.oats_seleccionados = []; }
         try { u.tags = JSON.parse(u.tags || '[]'); } catch (e) { u.tags = []; }
@@ -948,7 +958,7 @@ async function obtenerPlanificacionDetalle(id) {
                     codigo: o,
                     descripcion: fallbackMatch ? fallbackMatch.descripcion : '',
                     categoria: fallbackMatch ? fallbackMatch.categoria : 'Basal',
-                    unidad_sugerida: fallbackMatch ? fallbackMatch.unidad_sugerida : `Unidad ${u.numero_unidad || 1}`
+                    unidad_sugerida: fallbackMatch ? fallbackMatch.unidad_sugerida : `Unidad ${parseNumeroUnidad(u.numero_unidad, 1)}`
                 };
             } else if (typeof o === 'object') {
                 if (!o.descripcion || !o.id) {
@@ -1354,6 +1364,7 @@ async function guardarPlanificacion(id, payload, usuario) {
     ]);
 
     // Sincronizar unidades si vienen en el payload
+    const unidadesIds = [];
     if (Array.isArray(payload.unidades)) {
         // IDs recibidos
         const idsRecibidos = payload.unidades.filter(u => u.id).map(u => u.id);
@@ -1368,7 +1379,7 @@ async function guardarPlanificacion(id, payload, usuario) {
         // Insertar o actualizar cada unidad
         for (let i = 0; i < payload.unidades.length; i++) {
             const u = payload.unidades[i];
-            const numUnidad = parseInt(u.numero_unidad) || (i + 1);
+            const numUnidad = parseNumeroUnidad(u.numero_unidad, i + 1);
             const nombre = (u.nombre_unidad || `Unidad ${numUnidad}`).trim();
             const semestre = parseInt(u.semestre) || 1;
             const fInicio = u.fecha_inicio || null;
@@ -1383,7 +1394,9 @@ async function guardarPlanificacion(id, payload, usuario) {
             const desglose = JSON.stringify(u.desglose_semanal || []);
             const tags = JSON.stringify(u.tags || []);
             const hitosAsociados = JSON.stringify(u.hitos_asociados || []);
-            const orden = parseInt(u.orden) || (i + 1);
+            const ordenParsed = parseInt(u.orden, 10);
+            const orden = (!Number.isNaN(ordenParsed) && ordenParsed > 0) ? ordenParsed : (i + 1);
+            const tipoUnidad = (u.tipo_unidad || 'estandar').toString().trim() || 'estandar';
 
             if (u.id) {
                 await queryRun(`
@@ -1403,20 +1416,23 @@ async function guardarPlanificacion(id, payload, usuario) {
                         desglose_semanal = ?,
                         tags = ?,
                         hitos_asociados = ?,
-                        orden = ?
+                        orden = ?,
+                        tipo_unidad = ?
                     WHERE id = ? AND planificacion_id = ?
-                `, [numUnidad, nombre, semestre, fInicio, fFin, horas, oas, oats, habs, acts, indics, insts, desglose, tags, hitosAsociados, orden, u.id, id]);
+                `, [numUnidad, nombre, semestre, fInicio, fFin, horas, oas, oats, habs, acts, indics, insts, desglose, tags, hitosAsociados, orden, tipoUnidad, u.id, id]);
+                unidadesIds.push({ index: i, id: u.id });
             } else {
-                await queryRun(`
+                const resInsU = await queryRun(`
                     INSERT INTO planificaciones_unidades
-                    (planificacion_id, numero_unidad, nombre_unidad, semestre, fecha_inicio, fecha_fin, horas_estimadas, oas_seleccionados, oats_seleccionados, habilidades, actitudes, indicadores_evaluacion, instrumentos_evaluacion, desglose_semanal, tags, hitos_asociados, orden)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                `, [id, numUnidad, nombre, semestre, fInicio, fFin, horas, oas, oats, habs, acts, indics, insts, desglose, tags, hitosAsociados, orden]);
+                    (planificacion_id, numero_unidad, nombre_unidad, semestre, fecha_inicio, fecha_fin, horas_estimadas, oas_seleccionados, oats_seleccionados, habilidades, actitudes, indicadores_evaluacion, instrumentos_evaluacion, desglose_semanal, tags, hitos_asociados, orden, tipo_unidad)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                `, [id, numUnidad, nombre, semestre, fInicio, fFin, horas, oas, oats, habs, acts, indics, insts, desglose, tags, hitosAsociados, orden, tipoUnidad]);
+                unidadesIds.push({ index: i, id: resInsU.lastID });
             }
         }
     }
 
-    return { mensaje: "Planificación guardada correctamente." };
+    return { mensaje: "Planificación guardada correctamente.", unidades_ids: unidadesIds };
 }
 
 // -------------------------------------------------------------
@@ -1468,12 +1484,12 @@ async function clonarPlanificacion(planId, cursoDestino, usuario) {
     const nuevoPlanId = resIns.lastID;
 
     // Copiar todas las unidades
-    const unidades = await queryAll(`SELECT * FROM planificaciones_unidades WHERE planificacion_id = ? ORDER BY numero_unidad ASC, orden ASC`, [planId]);
+    const unidades = await queryAll(`SELECT * FROM planificaciones_unidades WHERE planificacion_id = ? ${ORDER_UNIDADES_SQL}`, [planId]);
     for (const u of unidades) {
         await queryRun(`
             INSERT INTO planificaciones_unidades
-            (planificacion_id, numero_unidad, nombre_unidad, semestre, fecha_inicio, fecha_fin, horas_estimadas, oas_seleccionados, oats_seleccionados, habilidades, actitudes, indicadores_evaluacion, instrumentos_evaluacion, desglose_semanal, tags, hitos_asociados, orden)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            (planificacion_id, numero_unidad, nombre_unidad, semestre, fecha_inicio, fecha_fin, horas_estimadas, oas_seleccionados, oats_seleccionados, habilidades, actitudes, indicadores_evaluacion, instrumentos_evaluacion, desglose_semanal, tags, hitos_asociados, orden, tipo_unidad)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `, [
             nuevoPlanId,
             u.numero_unidad,
@@ -1491,7 +1507,8 @@ async function clonarPlanificacion(planId, cursoDestino, usuario) {
             u.desglose_semanal,
             u.tags || '[]',
             u.hitos_asociados || '[]',
-            u.orden
+            u.orden,
+            u.tipo_unidad || 'estandar'
         ]);
     }
 
@@ -1674,7 +1691,7 @@ async function crearCheckpointVersion(planificacionId, mensaje, usuario, tipo = 
     const plan = await queryGet(`SELECT * FROM planificaciones WHERE id = ?`, [planificacionId]);
     if (!plan) throw new Error("Planificación no encontrada.");
 
-    const unidades = await queryAll(`SELECT * FROM planificaciones_unidades WHERE planificacion_id = ? ORDER BY numero_unidad ASC`, [planificacionId]);
+    const unidades = await queryAll(`SELECT * FROM planificaciones_unidades WHERE planificacion_id = ? ${ORDER_UNIDADES_SQL}`, [planificacionId]);
 
     // Snapshot completo en formato JSON
     const snapshot = {
@@ -1753,8 +1770,8 @@ async function restaurarVersion(planificacionId, versionId, usuario) {
         for (const un of unidades) {
             await queryRun(`
                 INSERT INTO planificaciones_unidades
-                (planificacion_id, numero_unidad, nombre_unidad, semestre, fecha_inicio, fecha_fin, horas_estimadas, oas_seleccionados, oats_seleccionados, habilidades, actitudes, indicadores_evaluacion, instrumentos_evaluacion, desglose_semanal, tags, hitos_asociados, orden)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                (planificacion_id, numero_unidad, nombre_unidad, semestre, fecha_inicio, fecha_fin, horas_estimadas, oas_seleccionados, oats_seleccionados, habilidades, actitudes, indicadores_evaluacion, instrumentos_evaluacion, desglose_semanal, tags, hitos_asociados, orden, tipo_unidad)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             `, [
                 planificacionId,
                 un.numero_unidad,
@@ -1772,7 +1789,8 @@ async function restaurarVersion(planificacionId, versionId, usuario) {
                 un.desglose_semanal,
                 un.tags || '[]',
                 un.hitos_asociados || '[]',
-                un.orden
+                un.orden,
+                un.tipo_unidad || 'estandar'
             ]);
         }
     }
@@ -2922,7 +2940,7 @@ async function importarUnidadesSemanasExcel(planId, buffer, usuario = {}) {
 
     const mapaSemanasPorUnidad = {};
     for (const sr of semanasRows) {
-        const uNum = parseInt(sr['numero_unidad'] || sr['Unidad'] || 1);
+        const uNum = parseNumeroUnidad(sr['numero_unidad'] ?? sr['Unidad'], 1);
         if (!mapaSemanasPorUnidad[uNum]) mapaSemanasPorUnidad[uNum] = [];
         
         const tagsRaw = (sr['tags_metodologias'] || sr['tags'] || sr['DUA'] || '').toString().trim();
@@ -2951,7 +2969,7 @@ async function importarUnidadesSemanasExcel(planId, buffer, usuario = {}) {
 
     let unidadesCreadas = 0;
     for (const ur of unidadesRows) {
-        const numU = parseInt(ur['numero_unidad'] || ur['Unidad'] || (unidadesCreadas + 1));
+        const numU = parseNumeroUnidad(ur['numero_unidad'] ?? ur['Unidad'], unidadesCreadas + 1);
         const nombreU = (ur['nombre_unidad'] || ur['Nombre'] || `Unidad ${numU}`).toString().trim();
         const semestre = parseInt(ur['semestre'] || ur['Semestre']) || (numU > 2 ? 2 : 1);
         const fInicio = (ur['fecha_inicio'] || ur['Fecha Inicio'] || '').toString().trim();
@@ -2966,17 +2984,18 @@ async function importarUnidadesSemanasExcel(planId, buffer, usuario = {}) {
         const tagsArr = tagsRaw ? tagsRaw.split(',').map(t => t.trim()).filter(Boolean) : [];
 
         const semanasDeEstaUnidad = mapaSemanasPorUnidad[numU] || [];
+        const tipoUnidad = (ur['tipo_unidad'] || ur['Tipo Unidad'] || (numU === 0 ? 'diagnostico' : 'estandar')).toString().trim() || 'estandar';
 
         await queryRun(`
             INSERT INTO planificaciones_unidades (
                 planificacion_id, numero_unidad, nombre_unidad, semestre,
                 fecha_inicio, fecha_fin, horas_estimadas, oas_seleccionados,
-                habilidades, desglose_semanal, orden
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                habilidades, desglose_semanal, orden, tipo_unidad
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `, [
             planId, numU, nombreU, semestre,
             fInicio, fFin, horas, JSON.stringify(oasArr),
-            habs, JSON.stringify(semanasDeEstaUnidad), numU
+            habs, JSON.stringify(semanasDeEstaUnidad), unidadesCreadas + 1, tipoUnidad
         ]);
         unidadesCreadas++;
     }
@@ -3206,7 +3225,7 @@ async function obtenerClasesPlanificadasDocente(usuario = {}, fechaStr, anio = 2
             const unidades = await queryAll(`
                 SELECT * FROM planificaciones_unidades 
                 WHERE planificacion_id = ? 
-                ORDER BY numero_unidad ASC, orden ASC
+                ${ORDER_UNIDADES_SQL}
             `, [planMatch.id]);
 
             unidades.forEach(u => {
@@ -3552,7 +3571,7 @@ async function obtenerClasesPlanificadasDocente(usuario = {}, fechaStr, anio = 2
                 planId: planMatch.id,
                 planTitulo: planMatch.titulo,
                 tienePlan: true,
-                unidadNumero: unidadActiva ? unidadActiva.numero_unidad : 1,
+                unidadNumero: unidadActiva ? parseNumeroUnidad(unidadActiva.numero_unidad, 1) : 1,
                 unidadNombre: unidadActiva ? unidadActiva.nombre_unidad : 'Unidad 1',
                 semanaNumero: semanaNum,
                 semanaRango: semanaRango,
