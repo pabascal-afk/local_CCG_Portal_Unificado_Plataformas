@@ -98,6 +98,8 @@ namespace CCGServerManager
         private List<ManagedService> services = new List<ManagedService>();
         private ManagedService qrService;
         private string configFilePath;
+        private string backupRootDir;
+        private int backupRetentionCount = 20;
         private string localIpAddress = "127.0.0.1";
         private bool allowExit = false;
         private bool initialAutoStart = false;
@@ -126,6 +128,7 @@ namespace CCGServerManager
             this.initialAutoStart = autoStartServers;
             this.localIpAddress = DetectLocalIp();
             this.configFilePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ccg_servers_config.ini");
+            this.backupRootDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "backups_db");
 
             InitializeServicesModel();
             LoadConfig();
@@ -358,6 +361,20 @@ namespace CCGServerManager
                         proxyEnabled = !string.Equals(val, "false", StringComparison.OrdinalIgnoreCase) && val != "0";
                         continue;
                     }
+                    if (string.Equals(key, "BACKUP_DIR", StringComparison.OrdinalIgnoreCase))
+                    {
+                        backupRootDir = val;
+                        continue;
+                    }
+                    if (string.Equals(key, "BACKUP_RETENTION", StringComparison.OrdinalIgnoreCase))
+                    {
+                        int parsedRetention;
+                        if (int.TryParse(val, out parsedRetention) && parsedRetention >= 0)
+                        {
+                            backupRetentionCount = parsedRetention;
+                        }
+                        continue;
+                    }
 
                     bool matchedService = false;
                     foreach (ManagedService s in GetAllManagedServices())
@@ -399,6 +416,8 @@ namespace CCGServerManager
                     sb.AppendLine(s.Id + "_PATH=" + s.FolderPath);
                 }
                 sb.AppendLine("PROXY_ENABLED=" + (proxyEnabled ? "true" : "false"));
+                sb.AppendLine("BACKUP_DIR=" + backupRootDir);
+                sb.AppendLine("BACKUP_RETENTION=" + backupRetentionCount.ToString());
                 foreach (KeyValuePair<string, string> kv in extraIniSettings)
                 {
                     sb.AppendLine(kv.Key + "=" + kv.Value);
@@ -478,9 +497,13 @@ namespace CCGServerManager
             Button btnUpdateAll = CreateStyledButton("⬇️ Actualizar los 4", Color.FromArgb(37, 99, 235), Color.White, 150, 34);
             btnUpdateAll.Click += async (s, e) => await UpdateAllServicesAsync();
 
+            Button btnOpenBackups = CreateStyledButton("📂 Respaldos", Color.FromArgb(71, 85, 105), Color.White, 110, 34);
+            btnOpenBackups.Click += (s, e) => OpenBackupsFolder();
+
             headerActions.Controls.Add(btnStartAll);
             headerActions.Controls.Add(btnStopAll);
             headerActions.Controls.Add(btnUpdateAll);
+            headerActions.Controls.Add(btnOpenBackups);
 
             headerPanel.Controls.Add(headerActions);
             headerPanel.Controls.Add(lblTitle);
@@ -1038,6 +1061,7 @@ namespace CCGServerManager
                 ShowMainWindow();
                 await UpdateAllServicesAsync();
             });
+            trayMenu.MenuItems.Add("📂 Abrir Carpeta de Respaldos DB", (s, e) => OpenBackupsFolder());
             trayMenu.MenuItems.Add("-");
             trayMenu.MenuItems.Add("🌐 Abrir Ensayos SIMCE (:3300)", (s, e) => Process.Start("http://localhost:3300"));
             trayMenu.MenuItems.Add("🌐 Abrir Pruebas CCG (:3600)", (s, e) => Process.Start("http://localhost:3600"));
@@ -1884,8 +1908,10 @@ namespace CCGServerManager
             AppendLog(generalLogBox, string.Format("   Carpeta destino: {0}", srv.FolderPath));
             AppendLog(generalLogBox, "----------------------------------------------------------------------");
 
+            bool backupOk = true;
             bool gitOk = true;
             bool buildOk = true;
+            string backupSummary = "";
             string syncedBranch = !string.IsNullOrEmpty(srv.GitBranch) ? srv.GitBranch : (srv.Id == "PRUEBAS" ? "pruebas-ccg" : "main");
 
             await Task.Run(() =>
@@ -1895,7 +1921,7 @@ namespace CCGServerManager
                     // 1. Stop service ports cleanly
                     srv.BusyText = "DETENIENDO PUERTOS...";
                     this.BeginInvoke((Action)UpdateAllStatuses);
-                    AppendLog(generalLogBox, string.Format("[1/4] Deteniendo procesos previos en puerto :{0}...", srv.MainPort));
+                    AppendLog(generalLogBox, string.Format("[1/5] Deteniendo procesos previos en puerto :{0}...", srv.MainPort));
                     KillServiceProcesses(srv);
                     if (srv.Id == "UNIFIED")
                     {
@@ -1903,7 +1929,18 @@ namespace CCGServerManager
                     }
                     Thread.Sleep(500);
 
-                    // 2. Clone or Pull Git Repository
+                    // 2. Backup database before any Git / migration changes
+                    srv.BusyText = "RESPALDANDO BASE DE DATOS...";
+                    this.BeginInvoke((Action)UpdateAllStatuses);
+                    backupOk = BackupServiceDatabase(srv, out backupSummary);
+                    if (!backupOk)
+                    {
+                        gitOk = false;
+                        AppendLog(generalLogBox, string.Format("❌ [ACTUALIZACIÓN CANCELADA] Se detuvo la actualización de {0} porque falló el respaldo de BD. No se ejecutó git ni migraciones.", srv.Title));
+                        return;
+                    }
+
+                    // 3. Clone or Pull Git Repository
                     srv.BusyText = "DESCARGANDO GITHUB (GIT PULL)...";
                     this.BeginInvoke((Action)UpdateAllStatuses);
 
@@ -1923,7 +1960,7 @@ namespace CCGServerManager
 
                             if (hasExistingFiles)
                             {
-                                AppendLog(generalLogBox, string.Format("[2/4] Carpeta existente sin .git detectada. Vinculando con GitHub (rama {0})...", targetBranch));
+                                AppendLog(generalLogBox, string.Format("[3/5] Carpeta existente sin .git detectada. Vinculando con GitHub (rama {0})...", targetBranch));
                                 RunCommandWithLogs(gitBin, "init", srv.FolderPath, generalLogBox);
                                 int setUrlCode = RunCommandWithLogs(gitBin, string.Format("remote set-url origin \"{0}\"", srv.RepoUrl), srv.FolderPath, generalLogBox);
                                 if (setUrlCode != 0)
@@ -1948,7 +1985,7 @@ namespace CCGServerManager
                             }
                             else
                             {
-                                AppendLog(generalLogBox, string.Format("[2/4] Carpeta no inicializada con Git. Clonando repositorio (rama {0})...", targetBranch));
+                                AppendLog(generalLogBox, string.Format("[3/5] Carpeta no inicializada con Git. Clonando repositorio (rama {0})...", targetBranch));
                                 string parentDir = Path.GetDirectoryName(srv.FolderPath);
                                 if (string.IsNullOrEmpty(parentDir)) parentDir = AppDomain.CurrentDomain.BaseDirectory;
                                 Directory.CreateDirectory(parentDir);
@@ -1959,12 +1996,12 @@ namespace CCGServerManager
                         }
                         else
                         {
-                            AppendLog(generalLogBox, string.Format("[2/4] Verificando instalación local de {0}...", srv.Title));
+                            AppendLog(generalLogBox, string.Format("[3/5] Verificando instalación local de {0}...", srv.Title));
                         }
                     }
                     else
                     {
-                        AppendLog(generalLogBox, string.Format("[2/4] Descargando últimos cambios desde GitHub (origin/{0})...", targetBranch));
+                        AppendLog(generalLogBox, string.Format("[3/5] Descargando últimos cambios desde GitHub (origin/{0})...", targetBranch));
                         UnlockManagerExeBeforeGit(srv.FolderPath);
                         RunCommandWithLogs(gitBin, "config http.sslVerify false", srv.FolderPath, generalLogBox);
                         if (!string.IsNullOrEmpty(srv.RepoUrl))
@@ -2004,13 +2041,13 @@ namespace CCGServerManager
                     // Recargar ícono del Gestor desde disco si se actualizó app.ico
                     this.BeginInvoke((Action)(() => ReloadAppIcon(srv.FolderPath)));
 
-                    // 3. Build & Sync dependencies according to project type
+                    // 4. Build & Sync dependencies according to project type
                     if (srv.Id == "QR")
                     {
                         srv.BusyText = "VERIFICANDO QR EVENTOS...";
                         this.BeginInvoke((Action)UpdateAllStatuses);
-                        AppendLog(generalLogBox, "[3/4] QR Eventos usa Node.js puro (sin dependencias externas).");
-                        AppendLog(generalLogBox, "[4/4] Listo para iniciar en puerto :3800.");
+                        AppendLog(generalLogBox, "[4/5] QR Eventos usa Node.js puro (sin dependencias externas).");
+                        AppendLog(generalLogBox, "[5/5] Listo para iniciar en puerto :3800.");
                     }
                     else if (srv.Id == "LABDESK")
                     {
@@ -2019,8 +2056,8 @@ namespace CCGServerManager
 
                         string serverDir = Directory.Exists(Path.Combine(srv.FolderPath, "server")) ? Path.Combine(srv.FolderPath, "server") : srv.FolderPath;
 
-                        AppendLog(generalLogBox, "[3/4] Verificando entorno LabDesk...");
-                        AppendLog(generalLogBox, "[4/4] Instalando dependencias npm en servidor LabDesk...");
+                        AppendLog(generalLogBox, "[4/5] Verificando entorno LabDesk...");
+                        AppendLog(generalLogBox, "[5/5] Instalando dependencias npm en servidor LabDesk...");
                         RunCommandWithLogs("cmd.exe", "/c npm install --no-audit", serverDir, generalLogBox);
                     }
                     else if (srv.IsNextJs)
@@ -2035,7 +2072,7 @@ namespace CCGServerManager
 
                         srv.BusyText = "SINCRONIZANDO BASE DE DATOS...";
                         this.BeginInvoke((Action)UpdateAllStatuses);
-                        AppendLog(generalLogBox, "[3/4] Sincronizando esquema SQLite con Prisma...");
+                        AppendLog(generalLogBox, "[4/5] Sincronizando esquema SQLite con Prisma...");
 
                         if (!Directory.Exists(Path.Combine(backendDir, "node_modules")))
                         {
@@ -2052,7 +2089,7 @@ namespace CCGServerManager
 
                         srv.BusyText = "COMPILANDO NEXT.JS (BUILD)...";
                         this.BeginInvoke((Action)UpdateAllStatuses);
-                        AppendLog(generalLogBox, string.Format("[4/4] Compilando Frontend Next.js para producción (Puerto :{0})...", srv.MainPort));
+                        AppendLog(generalLogBox, string.Format("[5/5] Compilando Frontend Next.js para producción (Puerto :{0})...", srv.MainPort));
 
                         if (!Directory.Exists(Path.Combine(frontendDir, "node_modules", "qrcode")))
                         {
@@ -2087,13 +2124,13 @@ namespace CCGServerManager
                         // UNIFIED PLATFORM
                         srv.BusyText = "ACTUALIZANDO MÓDULOS Y DB...";
                         this.BeginInvoke((Action)UpdateAllStatuses);
-                        AppendLog(generalLogBox, "[3/4] Verificando dependencias npm en UNIFIED PLATAFORM...");
+                        AppendLog(generalLogBox, "[4/5] Verificando dependencias npm en UNIFIED PLATAFORM...");
                         RunCommandWithLogs("cmd.exe", "/c npm install --no-audit", srv.FolderPath, generalLogBox);
 
                         string initDb = Path.Combine(srv.FolderPath, "server", "db", "init_db.js");
                         if (File.Exists(initDb))
                         {
-                            AppendLog(generalLogBox, "[4/4] Inicializando/verificando esquema de base de datos...");
+                            AppendLog(generalLogBox, "[5/5] Inicializando/verificando esquema de base de datos...");
                             RunCommandWithLogs("node", "\"" + initDb + "\"", srv.FolderPath, generalLogBox);
                         }
 
@@ -2122,7 +2159,11 @@ namespace CCGServerManager
             if (Directory.Exists(srv.FolderPath) && ResolveServiceExecution(srv, out postWorkingDir, out postEntryFull))
             {
                 await StartServiceAsync(srv);
-                if (gitOk && buildOk)
+                if (!backupOk)
+                {
+                    AppendLog(generalLogBox, string.Format("❌ [ACTUALIZACIÓN CANCELADA] {0} no se actualizó por error en el respaldo de BD. El servicio fue reiniciado sin cambios.", srv.Title));
+                }
+                else if (gitOk && buildOk)
                 {
                     AppendLog(generalLogBox, string.Format("✅ [ÉXITO] {0} actualizado (rama {1}) y en línea en http://{2}:{3}", srv.Title, syncedBranch, localIpAddress, srv.MainPort));
                 }
@@ -2135,6 +2176,341 @@ namespace CCGServerManager
             {
                 AppendLog(generalLogBox, string.Format("⚠️ [AVISO] {0} fue actualizado pero no se encontró el script de inicio para arrancarlo automáticamente.", srv.Title));
             }
+        }
+
+        // =========================================================================
+        // DATABASE BACKUP HELPERS
+        // =========================================================================
+
+        private void OpenBackupsFolder()
+        {
+            try
+            {
+                Directory.CreateDirectory(backupRootDir);
+                Process.Start(new ProcessStartInfo("explorer.exe", "\"" + backupRootDir + "\"") { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                AppendLog(generalLogBox, "❌ [BACKUP] No se pudo abrir la carpeta de respaldos: " + ex.Message);
+            }
+        }
+
+        private List<string> ResolveServiceDbFiles(ManagedService srv)
+        {
+            List<string> results = new List<string>();
+            if (srv == null || string.IsNullOrEmpty(srv.FolderPath) || !Directory.Exists(srv.FolderPath))
+            {
+                return results;
+            }
+
+            List<string> candidates = new List<string>();
+            HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            if (string.Equals(srv.Id, "UNIFIED", StringComparison.OrdinalIgnoreCase))
+            {
+                candidates.Add(Path.Combine(srv.FolderPath, "server", "db", "colegio.db"));
+            }
+            else if (string.Equals(srv.Id, "SIMCE", StringComparison.OrdinalIgnoreCase) || string.Equals(srv.Id, "PRUEBAS", StringComparison.OrdinalIgnoreCase))
+            {
+                string backendDir = Path.Combine(srv.FolderPath, "backend");
+                string envPath = Path.Combine(backendDir, ".env");
+                if (File.Exists(envPath))
+                {
+                    try
+                    {
+                        string[] lines = File.ReadAllLines(envPath, Encoding.UTF8);
+                        foreach (string rawLine in lines)
+                        {
+                            string line = rawLine.Trim();
+                            if (string.IsNullOrEmpty(line) || line.StartsWith("#")) continue;
+                            if (line.StartsWith("DATABASE_URL=", StringComparison.OrdinalIgnoreCase))
+                            {
+                                string urlVal = line.Substring("DATABASE_URL=".Length).Trim();
+                                if ((urlVal.StartsWith("\"") && urlVal.EndsWith("\"")) || (urlVal.StartsWith("'") && urlVal.EndsWith("'")))
+                                {
+                                    if (urlVal.Length >= 2) urlVal = urlVal.Substring(1, urlVal.Length - 2).Trim();
+                                }
+                                int qIdx = urlVal.IndexOf('?');
+                                if (qIdx >= 0) urlVal = urlVal.Substring(0, qIdx);
+                                if (urlVal.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
+                                {
+                                    urlVal = urlVal.Substring(5).Replace('/', '\\');
+                                    if (Path.IsPathRooted(urlVal))
+                                    {
+                                        candidates.Add(urlVal);
+                                    }
+                                    else
+                                    {
+                                        candidates.Add(Path.Combine(backendDir, "prisma", urlVal));
+                                        candidates.Add(Path.Combine(backendDir, urlVal));
+                                    }
+                                }
+                                break;
+                            }
+                        }
+                    }
+                    catch { }
+                }
+                candidates.Add(Path.Combine(backendDir, "prisma", "simce.db"));
+            }
+            else if (string.Equals(srv.Id, "LABDESK", StringComparison.OrdinalIgnoreCase))
+            {
+                string serverDb = Path.Combine(srv.FolderPath, "server", "labdesk.db");
+                if (File.Exists(serverDb))
+                {
+                    candidates.Add(serverDb);
+                }
+                else
+                {
+                    candidates.Add(Path.Combine(srv.FolderPath, "labdesk.db"));
+                }
+            }
+            else if (string.Equals(srv.Id, "QR", StringComparison.OrdinalIgnoreCase))
+            {
+                candidates.Add(Path.Combine(srv.FolderPath, "data", "db.json"));
+            }
+
+            List<string> existing = new List<string>();
+            bool hasNonEmpty = false;
+            foreach (string cand in candidates)
+            {
+                if (string.IsNullOrEmpty(cand)) continue;
+                try
+                {
+                    string full = Path.GetFullPath(cand);
+                    if (File.Exists(full) && seen.Add(full))
+                    {
+                        existing.Add(full);
+                        if (new FileInfo(full).Length > 0)
+                        {
+                            hasNonEmpty = true;
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            foreach (string path in existing)
+            {
+                if (hasNonEmpty)
+                {
+                    try
+                    {
+                        if (new FileInfo(path).Length == 0) continue;
+                    }
+                    catch { }
+                }
+                results.Add(path);
+            }
+
+            return results;
+        }
+
+        private string GetShortGitCommitSync(string folderPath)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(folderPath) || !Directory.Exists(Path.Combine(folderPath, ".git")))
+                {
+                    return "nogit";
+                }
+                string gitBin = ResolveGitExecutable();
+                ProcessStartInfo psi = new ProcessStartInfo
+                {
+                    FileName = gitBin,
+                    Arguments = "rev-parse --short HEAD",
+                    WorkingDirectory = folderPath,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardOutput = true,
+                    StandardOutputEncoding = Encoding.UTF8
+                };
+                using (Process p = Process.Start(psi))
+                {
+                    string output = p.StandardOutput.ReadToEnd().Trim();
+                    p.WaitForExit(2000);
+                    string cleaned = Regex.Replace(output, "[^a-zA-Z0-9_-]", "");
+                    if (!string.IsNullOrEmpty(cleaned))
+                    {
+                        return cleaned;
+                    }
+                }
+            }
+            catch { }
+            return "nogit";
+        }
+
+        private bool CopyFileWithVerification(string srcPath, string dstPath, out long copiedBytes, out string errorMsg)
+        {
+            copiedBytes = 0;
+            errorMsg = null;
+            for (int attempt = 1; attempt <= 3; attempt++)
+            {
+                try
+                {
+                    FileInfo srcInfo = new FileInfo(srcPath);
+                    if (!srcInfo.Exists)
+                    {
+                        errorMsg = "El archivo de origen no existe.";
+                        return false;
+                    }
+                    File.Copy(srcPath, dstPath, true);
+                    FileInfo dstInfo = new FileInfo(dstPath);
+                    if (dstInfo.Exists && dstInfo.Length == srcInfo.Length)
+                    {
+                        copiedBytes = dstInfo.Length;
+                        errorMsg = null;
+                        return true;
+                    }
+                    errorMsg = string.Format("Tamaño inconsistente tras copia (origen: {0}, destino: {1}).", srcInfo.Length, dstInfo.Exists ? dstInfo.Length : -1);
+                }
+                catch (Exception ex)
+                {
+                    errorMsg = ex.Message;
+                }
+                if (attempt < 3)
+                {
+                    Thread.Sleep(400);
+                }
+            }
+            return false;
+        }
+
+        private void PruneOldBackups(string serviceBackupDir, int retentionCount)
+        {
+            if (retentionCount <= 0 || !Directory.Exists(serviceBackupDir)) return;
+            try
+            {
+                string[] dirs = Directory.GetDirectories(serviceBackupDir);
+                if (dirs.Length <= retentionCount) return;
+
+                Array.Sort(dirs, delegate(string a, string b)
+                {
+                    return StringComparer.OrdinalIgnoreCase.Compare(Path.GetFileName(b), Path.GetFileName(a));
+                });
+
+                int removed = 0;
+                for (int i = retentionCount; i < dirs.Length; i++)
+                {
+                    try
+                    {
+                        Directory.Delete(dirs[i], true);
+                        removed++;
+                    }
+                    catch (Exception ex)
+                    {
+                        AppendLog(generalLogBox, string.Format("⚠️ [BACKUP ROTACIÓN] No se pudo eliminar '{0}': {1}", dirs[i], ex.Message));
+                    }
+                }
+                if (removed > 0)
+                {
+                    AppendLog(generalLogBox, string.Format("🧹 [BACKUP ROTACIÓN] Se eliminaron {0} respaldo(s) antiguo(s) (retención: {1}).", removed, retentionCount));
+                }
+            }
+            catch { }
+        }
+
+        private bool BackupServiceDatabase(ManagedService srv, out string backupSummary)
+        {
+            backupSummary = "";
+            List<string> dbFiles = ResolveServiceDbFiles(srv);
+            if (dbFiles.Count == 0)
+            {
+                AppendLog(generalLogBox, string.Format("ℹ️ [2/5] No se encontró base de datos previa para {0}; omitiendo respaldo.", srv.Id));
+                backupSummary = "sin BD previa";
+                return true;
+            }
+
+            string serviceBackupDir = Path.Combine(backupRootDir, srv.Id);
+            string timestamp = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss");
+            string shortCommit = GetShortGitCommitSync(srv.FolderPath);
+            string snapshotDir = Path.Combine(serviceBackupDir, timestamp + "_" + shortCommit);
+            if (Directory.Exists(snapshotDir))
+            {
+                snapshotDir = Path.Combine(serviceBackupDir, timestamp + "_" + shortCommit + "_" + DateTime.Now.Ticks.ToString());
+            }
+
+            AppendLog(generalLogBox, string.Format("💾 [2/5] Respaldando base de datos de {0} antes de actualizar...", srv.Id));
+
+            try
+            {
+                Directory.CreateDirectory(snapshotDir);
+            }
+            catch (Exception ex)
+            {
+                AppendLog(generalLogBox, string.Format("❌ [BACKUP ERROR] No se pudo crear carpeta '{0}': {1}", snapshotDir, ex.Message));
+                return false;
+            }
+
+            List<string> filesToCopy = new List<string>();
+            HashSet<string> seenSrc = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string dbPath in dbFiles)
+            {
+                if (seenSrc.Add(dbPath))
+                {
+                    filesToCopy.Add(dbPath);
+                }
+                string ext = Path.GetExtension(dbPath).ToLowerInvariant();
+                if (ext == ".db" || ext == ".sqlite" || ext == ".sqlite3")
+                {
+                    string[] companions = new string[] { dbPath + "-wal", dbPath + "-shm", dbPath + "-journal" };
+                    foreach (string comp in companions)
+                    {
+                        if (File.Exists(comp) && seenSrc.Add(comp))
+                        {
+                            filesToCopy.Add(comp);
+                        }
+                    }
+                }
+            }
+
+            long totalBytes = 0;
+            int copiedCount = 0;
+            HashSet<string> usedDestNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            StringBuilder infoBuilder = new StringBuilder();
+            infoBuilder.AppendLine("Servicio: " + srv.Id + " (" + srv.Title + ")");
+            infoBuilder.AppendLine("Fecha: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+            infoBuilder.AppendLine("Carpeta origen: " + srv.FolderPath);
+            infoBuilder.AppendLine("Rama objetivo: " + (!string.IsNullOrEmpty(srv.GitBranch) ? srv.GitBranch : "main"));
+            infoBuilder.AppendLine("Commit previo: " + shortCommit);
+            infoBuilder.AppendLine("Archivos respaldados:");
+
+            foreach (string srcFile in filesToCopy)
+            {
+                string destName = Path.GetFileName(srcFile);
+                if (!usedDestNames.Add(destName))
+                {
+                    destName = copiedCount.ToString() + "_" + destName;
+                    usedDestNames.Add(destName);
+                }
+                string dstFile = Path.Combine(snapshotDir, destName);
+                long fileBytes;
+                string err;
+                if (!CopyFileWithVerification(srcFile, dstFile, out fileBytes, out err))
+                {
+                    AppendLog(generalLogBox, string.Format("❌ [BACKUP ERROR] No se pudo respaldar '{0}': {1}", srcFile, err));
+                    try { Directory.Delete(snapshotDir, true); } catch { }
+                    return false;
+                }
+                totalBytes += fileBytes;
+                copiedCount++;
+                infoBuilder.AppendLine(string.Format("  - {0} ({1} bytes) <- {2}", destName, fileBytes, srcFile));
+            }
+
+            try
+            {
+                File.WriteAllText(Path.Combine(snapshotDir, "backup_info.txt"), infoBuilder.ToString(), Encoding.UTF8);
+            }
+            catch { }
+
+            PruneOldBackups(serviceBackupDir, backupRetentionCount);
+
+            string sizeText = totalBytes >= 1048576
+                ? string.Format("{0:0.00} MB", totalBytes / 1048576.0)
+                : string.Format("{0:0.0} KB", totalBytes / 1024.0);
+            backupSummary = snapshotDir;
+            AppendLog(generalLogBox, string.Format("✅ [BACKUP OK] {0} archivo(s) respaldado(s) ({1}) -> {2}", copiedCount, sizeText, snapshotDir));
+            return true;
         }
 
         private void UnlockManagerExeBeforeGit(string folderPath)

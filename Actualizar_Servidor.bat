@@ -8,7 +8,7 @@ echo     Actualizador Portal Unificado CCG - Colegio Cerro Grande
 echo ===============================================================
 echo.
 
-echo [1/4] Deteniendo instancias previas en el puerto 9000...
+echo [1/5] Deteniendo instancias previas en el puerto 9000...
 powershell -NoProfile -Command "Get-NetTCPConnection -LocalPort 9000 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess | ForEach-Object { Stop-Process -Id $_ -Force -ErrorAction SilentlyContinue }" >nul 2>&1
 del /F /Q "Gestor_Servidores_CCG.exe.old*" >nul 2>&1
 del /F /Q "ccg.exe.old*" >nul 2>&1
@@ -27,7 +27,17 @@ if exist "Lanzador_Plataforma.exe" (
 )
 
 echo.
-echo [2/4] Descargando ultimos cambios desde GitHub (origin/main)...
+echo [2/5] Respaldando base de datos (colegio.db)...
+powershell -NoProfile -Command "$ErrorActionPreference='Stop'; $db='server\db\colegio.db'; if (-not (Test-Path $db)) { Write-Host '  [AVISO] No existe server\db\colegio.db; omitiendo respaldo.'; exit 0 }; $backupRoot='backups_db'; $retention=20; if (Test-Path 'ccg_servers_config.ini') { foreach($line in Get-Content 'ccg_servers_config.ini' -Encoding UTF8){ if($line -match '^\s*BACKUP_DIR\s*=\s*(.+)$'){ $v=$Matches[1].Trim(); if($v){ $backupRoot=$v } } elseif($line -match '^\s*BACKUP_RETENTION\s*=\s*(\d+)\s*$'){ $retention=[int]$Matches[1] } } }; $ts=Get-Date -Format 'yyyy-MM-dd_HH-mm-ss'; $svcDir=Join-Path $backupRoot 'UNIFIED'; $dstDir=Join-Path $svcDir ($ts+'_manual'); New-Item -ItemType Directory -Force -Path $dstDir | Out-Null; $files=@($db); foreach($s in @('-wal','-shm','-journal')){ $c=$db+$s; if(Test-Path $c){ $files+=$c } }; $info=@('Servicio: UNIFIED (Actualizar_Servidor.bat)','Fecha: '+(Get-Date -Format 'yyyy-MM-dd HH:mm:ss'),'Archivos:'); try { foreach($f in $files){ $src=Get-Item $f; $dst=Join-Path $dstDir $src.Name; Copy-Item -LiteralPath $src.FullName -Destination $dst -Force; $di=Get-Item $dst; if($di.Length -ne $src.Length){ throw ('Tamano inconsistente para '+$src.Name) }; $info+=('  - '+$src.Name+' ('+$di.Length+' bytes)') }; Set-Content -Path (Join-Path $dstDir 'backup_info.txt') -Value $info -Encoding UTF8; if($retention -gt 0 -and (Test-Path $svcDir)){ $old=Get-ChildItem -Path $svcDir -Directory | Sort-Object Name -Descending | Select-Object -Skip $retention; foreach($o in $old){ Remove-Item -LiteralPath $o.FullName -Recurse -Force -ErrorAction SilentlyContinue } }; Write-Host ('  [OK] Respaldo creado en '+$dstDir) } catch { Remove-Item -LiteralPath $dstDir -Recurse -Force -ErrorAction SilentlyContinue; Write-Error $_; exit 1 }"
+IF ERRORLEVEL 1 (
+    color 0C
+    echo [ERROR] Fallo el respaldo de la base de datos. Actualizacion cancelada para proteger los datos.
+    pause
+    exit /b 1
+)
+
+echo.
+echo [3/5] Descargando ultimos cambios desde GitHub (origin/main)...
 git config --global http.sslVerify false >nul 2>&1
 git remote set-url origin https://github.com/pabascal-afk/local_CCG_Portal_Unificado_Plataformas.git >nul 2>&1
 git config remote.origin.fetch "+refs/heads/*:refs/remotes/origin/*" >nul 2>&1
@@ -40,11 +50,11 @@ IF ERRORLEVEL 1 (
 )
 
 echo.
-echo [3/4] Verificando dependencias npm...
+echo [4/5] Verificando dependencias npm...
 call npm install --no-audit
 
 echo.
-echo [4/4] Sincronizando base de datos y catalogo...
+echo [5/5] Sincronizando base de datos y catalogo...
 if exist "server\db\init_db.js" (
     node server/db/init_db.js
 )
