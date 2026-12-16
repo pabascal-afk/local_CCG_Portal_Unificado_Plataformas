@@ -316,7 +316,7 @@ async function clonarHorariosInteranual(annoOrigen, annoDestino, usuario) {
 // -------------------------------------------------------------
 // 7. Promover Planificaciones Aprobadas al Nuevo Año (2026 -> 2027)
 // -------------------------------------------------------------
-async function promoverPlanificacionesInteranual(annoOrigen, annoDestino, { planIds = null, soloVisadas = true } = {}, usuario) {
+async function promoverPlanificacionesInteranual(annoOrigen, annoDestino, { planIds = null, soloVisadas = true, recalcularFechas = false } = {}, usuario) {
     const user = normalizarUsuario(usuario);
     let orig = parseInt(annoOrigen);
     const dest = parseInt(annoDestino);
@@ -341,7 +341,18 @@ async function promoverPlanificacionesInteranual(annoOrigen, annoDestino, { plan
 
     const planesOrigen = await queryAll(sql, params);
     if (planesOrigen.length === 0) {
-        return { promovidas: 0, ignoradas: 0, mensaje: "No se encontraron planificaciones que cumplan los criterios para promover." };
+        return { promovidas: 0, ignoradas: 0, fechas_recalculadas: Boolean(recalcularFechas), advertencias: [], mensaje: "No se encontraron planificaciones que cumplan los criterios para promover." };
+    }
+
+    const planificacionService = require('./planificacion');
+    const advertencias = [];
+    let annoConfigDest = null;
+    if (recalcularFechas) {
+        annoConfigDest = await queryGet(`SELECT * FROM annos_escolares WHERE anno = ?`, [dest]);
+        if (!annoConfigDest || !annoConfigDest.fecha_inicio) {
+            advertencias.push(`El año escolar ${dest} no tiene fechas de calendario configuradas en Años Escolares; las unidades quedaron sin fechas.`);
+            annoConfigDest = null;
+        }
     }
 
     let promovidas = 0;
@@ -389,7 +400,22 @@ async function promoverPlanificacionesInteranual(annoOrigen, annoDestino, { plan
         const nuevoPlanId = resIns.lastID;
 
         // Copiar unidades
-        const unidades = await queryAll(`SELECT * FROM planificaciones_unidades WHERE planificacion_id = ? ORDER BY (CASE WHEN orden > 0 THEN orden ELSE 999999 END) ASC, numero_unidad ASC, id ASC`, [p.id]);
+        let unidades = await queryAll(`SELECT * FROM planificaciones_unidades WHERE planificacion_id = ? ORDER BY (CASE WHEN orden > 0 THEN orden ELSE 999999 END) ASC, numero_unidad ASC, id ASC`, [p.id]);
+        if (recalcularFechas && annoConfigDest && unidades.length > 0) {
+            const hrsRow = await queryGet(`SELECT COUNT(*) as c FROM horarios WHERE anno = ? AND curso = ? AND asignatura = ?`, [dest, p.curso, p.asignatura]);
+            const horasSemanales = (hrsRow && hrsRow.c > 0) ? hrsRow.c : 4;
+            const calc = planificacionService.calcularFechasInteligentesUnidades(unidades, annoConfigDest, {
+                horasSemanales,
+                etiquetaPlan: `${p.curso} - ${p.asignatura}`
+            });
+            unidades = calc.unidadesConFechas;
+            if (Array.isArray(calc.advertencias) && calc.advertencias.length > 0) {
+                advertencias.push(...calc.advertencias);
+            }
+        } else {
+            unidades = unidades.map(u => ({ ...u, fecha_inicio: null, fecha_fin: null }));
+        }
+
         for (const u of unidades) {
             await queryRun(`
                 INSERT INTO planificaciones_unidades
@@ -400,8 +426,8 @@ async function promoverPlanificacionesInteranual(annoOrigen, annoDestino, { plan
                 u.numero_unidad,
                 u.nombre_unidad,
                 u.semestre,
-                null, // Las fechas se ajustan al nuevo calendario
-                null,
+                u.fecha_inicio || null,
+                u.fecha_fin || null,
                 u.horas_estimadas,
                 u.oas_seleccionados,
                 u.oats_seleccionados,
@@ -418,7 +444,6 @@ async function promoverPlanificacionesInteranual(annoOrigen, annoDestino, { plan
         }
 
         // Crear Checkpoint inicial V1.0
-        const planificacionService = require('./planificacion');
         await planificacionService.crearCheckpointVersion(
             nuevoPlanId,
             `V1.0: Promovida desde Año Escolar ${orig} por ${user.nombre}`,
@@ -432,8 +457,8 @@ async function promoverPlanificacionesInteranual(annoOrigen, annoDestino, { plan
     auditoria.registrarAuditoria({
         modulo: 'AÑOS ESCOLARES',
         accion: 'Promover Planificaciones',
-        descripcion: `Promovió ${promovidas} planificaciones desde ${orig} a ${dest} (ignoradas por existir: ${ignoradas})`,
-        detalles: { anno_origen: orig, anno_destino: dest, promovidas, ignoradas },
+        descripcion: `Promovió ${promovidas} planificaciones desde ${orig} a ${dest} (ignoradas por existir: ${ignoradas}, fechas recalculadas: ${Boolean(recalcularFechas)})`,
+        detalles: { anno_origen: orig, anno_destino: dest, promovidas, ignoradas, fechas_recalculadas: Boolean(recalcularFechas), total_advertencias: advertencias.length },
         usuario_email: user.email,
         usuario_nombre: user.nombre,
         rol: user.rol,
@@ -443,6 +468,8 @@ async function promoverPlanificacionesInteranual(annoOrigen, annoDestino, { plan
     return {
         promovidas,
         ignoradas,
+        fechas_recalculadas: Boolean(recalcularFechas && annoConfigDest),
+        advertencias,
         mensaje: `Se promovieron ${promovidas} planificaciones exitosamente a ${dest}.${ignoradas > 0 ? ` (${ignoradas} ya existían).` : ''}`
     };
 }

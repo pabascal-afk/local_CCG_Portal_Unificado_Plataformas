@@ -566,27 +566,52 @@
         html: `
           <div class="text-start small">
             <p>Se buscarán todas las planificaciones con estado <strong>Visada</strong> del año escolar anterior y se crearán versiones borrador (V1.0) para el año ${annoDestino}.</p>
-            <p class="text-muted mb-0">Cada profesor podrá revisar y calendarizar las semanas del nuevo ciclo.</p>
+            <div class="form-check p-2 border rounded bg-light mt-2">
+              <input class="form-check-input ms-0 me-2" type="checkbox" id="chkRecalcularFechasPromo">
+              <label class="form-check-label fw-semibold" for="chkRecalcularFechasPromo">
+                Ordenar y autocompletar fechas de unidades (lunes a viernes) según los semestres de ${annoDestino}
+              </label>
+              <div class="text-muted mt-1" style="font-size: 0.78rem;">
+                Si no lo marcas, las fechas quedarán en blanco para que cada profesor las ingrese manualmente. Si una unidad excede el semestre, se mantendrá su duración y se mostrará un aviso.
+              </div>
+            </div>
           </div>
         `,
         icon: 'info',
         showCancelButton: true,
-        confirmButtonText: 'Promover en Lote'
+        confirmButtonText: 'Promover en Lote',
+        preConfirm: () => {
+          const chk = document.getElementById('chkRecalcularFechasPromo');
+          return { recalcularFechas: Boolean(chk && chk.checked) };
+        }
       });
 
       if (!confirmResult.isConfirmed) return;
+      const recalcularFechas = Boolean(confirmResult.value && confirmResult.value.recalcularFechas);
 
       try {
         Swal.showLoading();
         const res = await fetch(`/api/annos/${annoDestino}/promover-planificaciones`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ anno_origen: annoDestino - 1, solo_visadas: true })
+          body: JSON.stringify({ anno_origen: annoDestino - 1, solo_visadas: true, recalcular_fechas: recalcularFechas })
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error);
 
-        Swal.fire('Promoción Completada', data.mensaje, 'success');
+        const adv = Array.isArray(data.advertencias) ? data.advertencias : [];
+        if (adv.length > 0) {
+          const maxShow = 12;
+          const itemsHtml = adv.slice(0, maxShow).map(a => `<li>${a.replace(/</g, '&lt;')}</li>`).join('');
+          const extraHtml = adv.length > maxShow ? `<li class="text-muted">...y ${adv.length - maxShow} aviso(s) más.</li>` : '';
+          await Swal.fire({
+            title: 'Promoción Completada con Avisos',
+            icon: 'warning',
+            html: `<div class="text-start small"><p>${data.mensaje}</p><p class="fw-bold mb-1">Unidades que exceden los límites del semestre:</p><ul class="mb-0 ps-3">${itemsHtml}${extraHtml}</ul></div>`
+          });
+        } else {
+          await Swal.fire('Promoción Completada', data.mensaje, 'success');
+        }
         await cargarListaAnnos();
       } catch (e) {
         Swal.fire('Error', e.message, 'error');

@@ -112,12 +112,12 @@ router.post('/:anno/promover-planificaciones', async (req, res) => {
         return res.status(403).json({ error: 'Acceso denegado: Solo Administración o Coordinación pueden promover planificaciones.' });
     }
     try {
-        const { anno_origen, plan_ids, solo_visadas } = req.body;
+        const { anno_origen, plan_ids, solo_visadas, recalcular_fechas } = req.body;
         if (!anno_origen) return res.status(400).json({ error: 'Debe especificar el año de origen.' });
         const resultado = await annosService.promoverPlanificacionesInteranual(
             anno_origen,
             req.params.anno,
-            { planIds: plan_ids, soloVisadas: solo_visadas !== false },
+            { planIds: plan_ids, soloVisadas: solo_visadas !== false, recalcularFechas: recalcular_fechas === true },
             req.user
         );
         res.json(resultado);

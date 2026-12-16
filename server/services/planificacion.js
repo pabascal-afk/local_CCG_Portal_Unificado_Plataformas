@@ -4356,6 +4356,140 @@ async function guardarSesionPlanificadorSemanal(usuario = {}, payload = {}) {
     };
 }
 
+function parseYmdUtc(str) {
+    if (!str || typeof str !== 'string') return null;
+    const m = str.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return null;
+    const y = parseInt(m[1], 10);
+    const mo = parseInt(m[2], 10);
+    const d = parseInt(m[3], 10);
+    const dt = new Date(Date.UTC(y, mo - 1, d));
+    if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
+    return dt;
+}
+
+function formatYmdUtc(dt) {
+    const y = dt.getUTCFullYear();
+    const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+    const d = String(dt.getUTCDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+}
+
+function addDaysUtc(dt, days) {
+    return new Date(dt.getTime() + days * 86400000);
+}
+
+function ajustarPrimerDiaHabil(dt) {
+    const day = dt.getUTCDay();
+    if (day === 6) return addDaysUtc(dt, 2); // Sábado -> Lunes
+    if (day === 0) return addDaysUtc(dt, 1); // Domingo -> Lunes
+    return dt;
+}
+
+function estimarSemanasUnidad(u, horasSemanales) {
+    let desglose = u.desglose_semanal;
+    if (typeof desglose === 'string') {
+        try { desglose = JSON.parse(desglose); } catch { desglose = []; }
+    }
+    if (Array.isArray(desglose) && desglose.length > 0) {
+        return desglose.length;
+    }
+    const horas = Number(u.horas_estimadas) || 0;
+    const hrsSem = Number(horasSemanales) > 0 ? Number(horasSemanales) : 4;
+    if (horas > 0) {
+        return Math.max(1, Math.round(horas / hrsSem));
+    }
+    return 4;
+}
+
+/**
+ * Calcula fecha_inicio y fecha_fin continuas (Lunes a Viernes) por semestre
+ * manteniendo la duración fija de cada unidad y emitiendo advertencias si
+ * alguna unidad excede el término del semestre o del año escolar.
+ */
+function calcularFechasInteligentesUnidades(unidades, annoConfig, opts = {}) {
+    const advertencias = [];
+    if (!Array.isArray(unidades) || unidades.length === 0) {
+        return { unidadesConFechas: [], advertencias };
+    }
+    if (!annoConfig || !annoConfig.fecha_inicio) {
+        advertencias.push('El año escolar destino no tiene fecha de inicio configurada; las fechas quedaron vacías.');
+        return {
+            unidadesConFechas: unidades.map(u => ({ ...u, fecha_inicio: null, fecha_fin: null })),
+            advertencias
+        };
+    }
+
+    const horasSemanales = Number(opts.horasSemanales) || 4;
+    const etiquetaPlan = opts.etiquetaPlan ? `${opts.etiquetaPlan}: ` : '';
+
+    const fInicioS1 = parseYmdUtc(annoConfig.fecha_inicio);
+    const fFinS1 = parseYmdUtc(annoConfig.fecha_termino_primer_semestre);
+    const fInicioS2 = parseYmdUtc(annoConfig.fecha_inicio_segundo_semestre)
+        || (fFinS1 ? ajustarPrimerDiaHabil(addDaysUtc(fFinS1, 16)) : null);
+    const fFinAnio = parseYmdUtc(annoConfig.fecha_fin);
+
+    if (!fInicioS1) {
+        advertencias.push(`${etiquetaPlan}Fecha de inicio del año destino inválida (${annoConfig.fecha_inicio}); fechas omitidas.`);
+        return {
+            unidadesConFechas: unidades.map(u => ({ ...u, fecha_inicio: null, fecha_fin: null })),
+            advertencias
+        };
+    }
+
+    const ordenadas = [...unidades].sort((a, b) => {
+        const oa = (Number(a.orden) > 0) ? Number(a.orden) : 999999;
+        const ob = (Number(b.orden) > 0) ? Number(b.orden) : 999999;
+        if (oa !== ob) return oa - ob;
+        const na = Number(a.numero_unidad) || 0;
+        const nb = Number(b.numero_unidad) || 0;
+        if (na !== nb) return na - nb;
+        return (Number(a.id) || 0) - (Number(b.id) || 0);
+    });
+
+    const fechasPorRef = new Map();
+
+    const asignarGrupo = (grupo, inicioBase, limiteFin, nombreSemestre) => {
+        if (grupo.length === 0) return;
+        if (!inicioBase) {
+            advertencias.push(`${etiquetaPlan}Sin fecha de inicio para ${nombreSemestre}; unidades quedaron sin fechas.`);
+            grupo.forEach(u => fechasPorRef.set(u, { fecha_inicio: null, fecha_fin: null }));
+            return;
+        }
+        let cursor = ajustarPrimerDiaHabil(inicioBase);
+        for (const u of grupo) {
+            const semanas = estimarSemanasUnidad(u, horasSemanales);
+            const inicioUnidad = cursor;
+            const diasHastaViernes = 5 - inicioUnidad.getUTCDay();
+            const finUnidad = addDaysUtc(inicioUnidad, diasHastaViernes + (semanas - 1) * 7);
+
+            const fIniStr = formatYmdUtc(inicioUnidad);
+            const fFinStr = formatYmdUtc(finUnidad);
+            fechasPorRef.set(u, { fecha_inicio: fIniStr, fecha_fin: fFinStr });
+
+            if (limiteFin && finUnidad.getTime() > limiteFin.getTime()) {
+                const nomU = u.nombre_unidad || `Unidad ${u.numero_unidad}`;
+                advertencias.push(`${etiquetaPlan}"${nomU}" (${nombreSemestre}, ${semanas} sem.) termina el ${fFinStr}, superando el límite (${formatYmdUtc(limiteFin)}).`);
+            }
+
+            cursor = addDaysUtc(finUnidad, 3);
+        }
+    };
+
+    const s1 = ordenadas.filter(u => Number(u.semestre) !== 2);
+    const s2 = ordenadas.filter(u => Number(u.semestre) === 2);
+
+    asignarGrupo(s1, fInicioS1, fFinS1 || fFinAnio, '1° Semestre');
+    asignarGrupo(s2, fInicioS2, fFinAnio, '2° Semestre');
+
+    const unidadesConFechas = ordenadas.map(u => {
+        const f = fechasPorRef.get(u) || { fecha_inicio: null, fecha_fin: null };
+        return { ...u, fecha_inicio: f.fecha_inicio, fecha_fin: f.fecha_fin };
+    });
+
+    return { unidadesConFechas, advertencias };
+}
+
 module.exports = {
     extraerRecursosComoTags,
     extraerDuaComoTags,
@@ -4403,6 +4537,7 @@ module.exports = {
     importarPlanificacionesMasivasExcel,
     generarPlantillaUnidadesExcel,
     importarUnidadesSemanasExcel,
-    generarPlantillaCurriculoExcel
+    generarPlantillaCurriculoExcel,
+    calcularFechasInteligentesUnidades
 };
 
