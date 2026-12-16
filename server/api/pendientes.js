@@ -54,7 +54,7 @@ router.get('/revision-bloqueos', async (req, res) => {
         const permitido = await pendientesService.usuarioTieneAccesoRevision(req.user);
         if (!permitido) {
             return res.status(403).json({
-                error: 'Acceso denegado: no tienes permisos para la vista de revisión de bloqueos.'
+                error: 'Acceso denegado: no tienes permisos para la vista de revisión de pendientes.'
             });
         }
         const data = await pendientesService.obtenerRevisionBloqueos({
@@ -196,6 +196,7 @@ router.get('/exportar-excel', async (req, res) => {
                 if (chk) {
                     if (chk.estado === 'no_aplica') txt = 'No aplica';
                     else if (c.tipo === 'checkbox') txt = chk.es_pendiente ? 'Pendiente (No)' : 'Entregado (Sí)';
+                    else if (c.tipo === 'checkbox_pendiente_si') txt = chk.es_pendiente ? 'Pendiente (Sí)' : 'Al día (No)';
                     else if (c.tipo === 'texto' || c.tipo === 'fecha' || c.tipo === 'seleccion') {
                         txt = (chk.valor || (chk.es_pendiente ? 'Pendiente' : 'Al día'));
                     } else {
@@ -335,7 +336,7 @@ router.post('/revisores', async (req, res) => {
         auditoria.registrarAuditoria({
             req,
             modulo: 'Control de Pendientes',
-            accion: 'Configurar Revisores de Bloqueos',
+            accion: 'Configurar Revisores de Pendientes',
             nivel: 'info',
             entidad: 'config_global',
             entidad_id: 'pendientes_revisores_config',

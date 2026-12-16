@@ -233,7 +233,7 @@ app.get('/revisar-pendientes.html', async (req, res, next) => {
   try {
     const permitido = await pendientesService.usuarioTieneAccesoRevision(userCheck);
     if (!permitido) {
-      return res.status(403).send('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Acceso restringido</title><link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet"></head><body class="bg-light d-flex align-items-center justify-content-center" style="min-height:100vh;"><div class="card shadow-sm p-4 text-center" style="max-width:460px;"><h5 class="text-danger fw-bold mb-2">Acceso restringido</h5><p class="text-muted small mb-0">No tienes permisos para acceder a la Vista de Revisión de Bloqueos. Solicita acceso a Dirección o Administración.</p></div></body></html>');
+      return res.status(403).send('<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Acceso restringido</title><link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet"></head><body class="bg-light d-flex align-items-center justify-content-center" style="min-height:100vh;"><div class="card shadow-sm p-4 text-center" style="max-width:460px;"><h5 class="text-danger fw-bold mb-2">Acceso restringido</h5><p class="text-muted small mb-0">No tienes permisos para acceder a la Vista de Revisión de Pendientes. Solicita acceso a Dirección o Administración.</p></div></body></html>');
     }
     return next();
   } catch (e) {

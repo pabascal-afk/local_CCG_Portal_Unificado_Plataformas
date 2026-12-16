@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>SGE - Revisión de Bloqueos Estudiantiles</title>
+  <title>SGE - Revisión de Pendientes Estudiantiles</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css" rel="stylesheet">
   <style>
@@ -101,15 +101,15 @@
       <a href="/" class="btn-portal"><i class="bi bi-arrow-left"></i> Portal</a>
       <div>
         <div class="fw-bold" style="font-size:15px;">
-          <i class="bi bi-shield-exclamation text-danger me-1"></i> Revisión de Bloqueos
+          <i class="bi bi-shield-exclamation text-danger me-1"></i> Revisión de Pendientes
         </div>
-        <div class="text-muted" style="font-size:11px;">Solo casos con bloqueos activos</div>
+        <div class="text-muted" style="font-size:11px;">Solo casos con pendientes activos</div>
       </div>
     </div>
 
     <div class="d-flex align-items-center gap-2">
       <span class="badge bg-danger px-3 py-2" id="badgeTotalBloqueados" style="font-size:12px;">
-        0 bloqueados
+        0 con pendientes
       </span>
       <select id="selectAnno" class="form-select form-select-sm" style="width:90px;" onchange="cargarBloqueos()">
       </select>
@@ -134,7 +134,7 @@
 
 <div class="container py-3" style="max-width: 900px;">
   <div id="estadoCarga" class="text-center py-5 text-muted">
-    <div class="spinner-border text-danger spinner-border-sm me-2"></div> Cargando casos bloqueados...
+    <div class="spinner-border text-danger spinner-border-sm me-2"></div> Cargando casos con pendientes...
   </div>
   <div id="listaBloqueados"></div>
 </div>
@@ -203,15 +203,15 @@
       : todosEstudiantes;
 
     document.getElementById('badgeTotalBloqueados').textContent =
-      `${filtrados.length} ${filtrados.length === 1 ? 'bloqueado' : 'bloqueados'}`;
+      `${filtrados.length} ${filtrados.length === 1 ? 'con pendiente' : 'con pendientes'}`;
 
     const cont = document.getElementById('listaBloqueados');
     if (filtrados.length === 0) {
       cont.innerHTML = `
         <div class="text-center py-5 bg-white rounded-4 shadow-sm">
           <i class="bi bi-check-circle-fill text-success" style="font-size: 2.5rem;"></i>
-          <h6 class="fw-bold mt-2 mb-1">Sin casos bloqueados</h6>
-          <p class="text-muted small mb-0">No se encontraron estudiantes con bloqueos activos en este filtro.</p>
+          <h6 class="fw-bold mt-2 mb-1">Sin casos pendientes</h6>
+          <p class="text-muted small mb-0">No se encontraron estudiantes con pendientes activos en este filtro.</p>
         </div>`;
       return;
     }
@@ -224,7 +224,7 @@
             <span class="badge bg-secondary-subtle text-dark border">${esc(est.curso)}</span>
           </div>
           <span class="badge bg-danger-subtle text-danger border border-danger-subtle">
-            ${est.bloqueos.length} ${est.bloqueos.length === 1 ? 'área bloqueante' : 'áreas bloqueantes'}
+            ${est.bloqueos.length} ${est.bloqueos.length === 1 ? 'área pendiente' : 'áreas pendientes'}
           </span>
         </div>
         <div class="d-flex flex-column gap-2">

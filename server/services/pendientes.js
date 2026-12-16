@@ -734,7 +734,7 @@ async function guardarCampo(data) {
     if (!nombre || !nombre.trim()) throw new Error('El nombre del check o campo es obligatorio.');
     if (!area_id) throw new Error('Debe asignar un área responsable.');
 
-    const tiposValidos = ['estado', 'checkbox', 'texto', 'fecha', 'seleccion'];
+    const tiposValidos = ['estado', 'checkbox', 'checkbox_pendiente_si', 'texto', 'fecha', 'seleccion'];
     const tipoFinal = tiposValidos.includes(tipo) ? tipo : 'estado';
     const opcionesArr = Array.isArray(opciones)
         ? opciones.map(o => String(o).trim()).filter(Boolean)
@@ -829,6 +829,9 @@ function evaluarSiPendiente(campo, registro) {
     if (registro.estado === 'no_aplica') return false;
     if (campo.tipo === 'checkbox') {
         return registro.estado === 'pendiente' || (registro.valor !== '1' && registro.estado !== 'al_dia');
+    }
+    if (campo.tipo === 'checkbox_pendiente_si') {
+        return registro.estado === 'pendiente' || registro.valor === '1';
     }
     return registro.estado === 'pendiente';
 }
@@ -1010,6 +1013,17 @@ async function actualizarRegistroCheck({ estudiante_id, campo_id, anno, estado, 
             valorFinal = '1';
         } else {
             estadoFinal = 'pendiente';
+            valorFinal = '0';
+        }
+    } else if (campo.tipo === 'checkbox_pendiente_si') {
+        if (estado === 'no_aplica') {
+            estadoFinal = 'no_aplica';
+            valorFinal = '';
+        } else if (valorFinal === '1' || estadoFinal === 'pendiente') {
+            estadoFinal = 'pendiente';
+            valorFinal = '1';
+        } else {
+            estadoFinal = 'al_dia';
             valorFinal = '0';
         }
     }
