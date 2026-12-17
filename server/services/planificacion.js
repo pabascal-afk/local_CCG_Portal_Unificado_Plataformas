@@ -21,6 +21,7 @@ function getDb() {
             dbInstance.run("ALTER TABLE planificaciones ADD COLUMN solicitud_eliminacion_por TEXT", () => {});
             dbInstance.run("ALTER TABLE planificaciones ADD COLUMN solicitud_eliminacion_fecha DATETIME", () => {});
             dbInstance.run("ALTER TABLE planificaciones ADD COLUMN hitos_completados TEXT DEFAULT '[]'", () => {});
+            dbInstance.run("ALTER TABLE planificaciones ADD COLUMN modo_numeracion_clases TEXT DEFAULT 'semanal'", () => {});
             dbInstance.run("ALTER TABLE planificaciones_unidades ADD COLUMN tipo_unidad TEXT DEFAULT 'estandar'", () => {});
             dbInstance.run(`CREATE TABLE IF NOT EXISTS planificaciones_hitos (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -86,6 +87,32 @@ function parseNumeroUnidad(valor, fallback = 1) {
     if (valor === null || valor === undefined || valor === '') return fallback;
     const n = parseInt(valor, 10);
     return Number.isNaN(n) ? fallback : n;
+}
+
+function calcularEtiquetaClaseUnidad(unidad, semanaIndex, claseIndex, claseObj, modo = 'semanal') {
+    let offset = 0;
+    if (modo === 'correlativo' && unidad && Array.isArray(unidad.desglose_semanal)) {
+        for (let j = 0; j < semanaIndex && j < unidad.desglose_semanal.length; j++) {
+            const sPrev = unidad.desglose_semanal[j];
+            if (sPrev && sPrev.dividir_clases && Array.isArray(sPrev.clases)) {
+                offset += sPrev.clases.length;
+            }
+        }
+    }
+    const numMostrar = offset + claseIndex + 1;
+    const rawLabel = (claseObj && claseObj.label) ? String(claseObj.label).trim() : '';
+    let label = '';
+    if (rawLabel) {
+        if (/^Clase\s+\d+/i.test(rawLabel)) {
+            label = rawLabel.replace(/^Clase\s+\d+/i, `Clase ${numMostrar}`);
+        } else {
+            label = rawLabel;
+        }
+    } else {
+        const dia = (claseObj && claseObj.dia) ? ` (${claseObj.dia})` : '';
+        label = `Clase ${numMostrar}${dia}`;
+    }
+    return { numero: numMostrar, label };
 }
 
 /**
@@ -827,6 +854,7 @@ async function obtenerPlanificacionDetalle(id) {
     } catch (e) {
         plan.hitos_completados = [];
     }
+    plan.modo_numeracion_clases = (plan.modo_numeracion_clases === 'correlativo') ? 'correlativo' : 'semanal';
 
     // Unidades ordenadas
     const unidades = await queryAll(`
@@ -1341,6 +1369,9 @@ async function guardarPlanificacion(id, payload, usuario) {
     if (!plan) throw new Error("Planificación no encontrada.");
 
     // Actualizar cabecera del plan anual
+    const modoNumVal = (payload.modo_numeracion_clases === 'correlativo' || payload.modo_numeracion_clases === 'semanal')
+        ? payload.modo_numeracion_clases
+        : null;
     await queryRun(`
         UPDATE planificaciones SET 
             titulo = COALESCE(?, titulo),
@@ -1350,6 +1381,7 @@ async function guardarPlanificacion(id, payload, usuario) {
             metas_anuales = COALESCE(?, metas_anuales),
             horas_anuales = COALESCE(?, horas_anuales),
             hitos_completados = COALESCE(?, hitos_completados),
+            modo_numeracion_clases = COALESCE(?, modo_numeracion_clases),
             actualizado_en = CURRENT_TIMESTAMP
         WHERE id = ?
     `, [
@@ -1360,6 +1392,7 @@ async function guardarPlanificacion(id, payload, usuario) {
         payload.metas_anuales,
         payload.horas_anuales,
         payload.hitos_completados ? JSON.stringify(payload.hitos_completados) : null,
+        modoNumVal,
         id
     ]);
 
@@ -1466,8 +1499,8 @@ async function clonarPlanificacion(planId, cursoDestino, usuario) {
 
     const resIns = await queryRun(`
         INSERT INTO planificaciones 
-        (anio, curso, asignatura, plan_curricular_id, titulo, docente_responsable, docentes_colaboradores, estado, metas_anuales, horas_anuales, creado_por, cursos_vinculados)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 'En edición', ?, ?, ?, '[]')
+        (anio, curso, asignatura, plan_curricular_id, titulo, docente_responsable, docentes_colaboradores, estado, metas_anuales, horas_anuales, creado_por, cursos_vinculados, modo_numeracion_clases)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 'En edición', ?, ?, ?, '[]', ?)
     `, [
         plan.anio,
         destinoNorm,
@@ -1478,7 +1511,8 @@ async function clonarPlanificacion(planId, cursoDestino, usuario) {
         plan.docentes_colaboradores,
         plan.metas_anuales,
         plan.horas_anuales,
-        userEmail
+        userEmail,
+        plan.modo_numeracion_clases || 'semanal'
     ]);
 
     const nuevoPlanId = resIns.lastID;
@@ -1759,9 +1793,10 @@ async function restaurarVersion(planificacionId, versionId, usuario) {
                 docentes_colaboradores = ?,
                 metas_anuales = ?,
                 horas_anuales = ?,
+                modo_numeracion_clases = COALESCE(?, modo_numeracion_clases),
                 actualizado_en = CURRENT_TIMESTAMP
             WHERE id = ?
-        `, [plan.titulo, plan.docente_responsable, plan.docentes_colaboradores, plan.metas_anuales, plan.horas_anuales, planificacionId]);
+        `, [plan.titulo, plan.docente_responsable, plan.docentes_colaboradores, plan.metas_anuales, plan.horas_anuales, plan.modo_numeracion_clases || null, planificacionId]);
     }
 
     // 2. Restaurar unidades
@@ -3567,6 +3602,16 @@ async function obtenerClasesPlanificadasDocente(usuario = {}, fechaStr, anio = 2
 
             const textoCompletoLibroDigital = seccionesLibro.join('\n\n');
 
+            const sIdxUnidadDia = (unidadActiva && Array.isArray(unidadActiva.desglose_semanal) && semanaActiva)
+                ? Math.max(0, unidadActiva.desglose_semanal.indexOf(semanaActiva))
+                : 0;
+            const cIdxDia = sesionActiva && Array.isArray(clasesSemana) && clasesSemana.indexOf(sesionActiva) >= 0
+                ? clasesSemana.indexOf(sesionActiva)
+                : sesionIndexSemana;
+            const infoSesionDia = sesionActiva
+                ? calcularEtiquetaClaseUnidad(unidadActiva, sIdxUnidadDia, cIdxDia, sesionActiva, planMatch.modo_numeracion_clases || 'semanal')
+                : null;
+
             planData = {
                 planId: planMatch.id,
                 planTitulo: planMatch.titulo,
@@ -3575,8 +3620,8 @@ async function obtenerClasesPlanificadasDocente(usuario = {}, fechaStr, anio = 2
                 unidadNombre: unidadActiva ? unidadActiva.nombre_unidad : 'Unidad 1',
                 semanaNumero: semanaNum,
                 semanaRango: semanaRango,
-                sesionNumero: sesionActiva ? (sesionActiva.numero || 1) : 1,
-                sesionLabel: sesionActiva ? (sesionActiva.label || `Clase ${sesionActiva.numero || 1}`) : c.bloquesTexto,
+                sesionNumero: infoSesionDia ? infoSesionDia.numero : 1,
+                sesionLabel: infoSesionDia ? infoSesionDia.label : c.bloquesTexto,
                 oas: oasFinales,
                 oasCodigos: oaCodigosStr,
                 habilidades: habsLimpias,
@@ -4177,8 +4222,18 @@ async function obtenerPlanificadorSemanalDocente(usuario = {}, fechaStr = '', an
                 dua: (cAntMatch && cAntMatch.dua) ? cAntMatch.dua : (semanaAnterior.dua_adecuaciones || '')
             } : null;
 
+            const infoClasePlan = calcularEtiquetaClaseUnidad(
+                unidadActiva,
+                sIdx,
+                idx,
+                sh,
+                planDet.modo_numeracion_clases || 'semanal'
+            );
+
             return {
                 ...sh,
+                numero: infoClasePlan.numero,
+                label: infoClasePlan.label,
                 claseIndex: idx,
                 tienePlan: true,
                 oas_tags: (cMatch && Array.isArray(cMatch.oas_tags)) ? cMatch.oas_tags : [...oasSemana],
@@ -4205,6 +4260,7 @@ async function obtenerPlanificadorSemanalDocente(usuario = {}, fechaStr = '', an
             tienePlan: true,
             planId: planDet.id,
             planTitulo: planDet.titulo,
+            modoNumeracionClases: planDet.modo_numeracion_clases || 'semanal',
             unidadId: unidadActiva.id,
             unidadIndex: uIdx,
             unidadNumero: unidadActiva.numero_unidad,
@@ -4538,6 +4594,7 @@ module.exports = {
     generarPlantillaUnidadesExcel,
     importarUnidadesSemanasExcel,
     generarPlantillaCurriculoExcel,
-    calcularFechasInteligentesUnidades
+    calcularFechasInteligentesUnidades,
+    calcularEtiquetaClaseUnidad
 };
 

@@ -257,6 +257,7 @@ const schemas = [
     creado_en DATETIME DEFAULT CURRENT_TIMESTAMP,
     actualizado_en DATETIME DEFAULT CURRENT_TIMESTAMP,
     hitos_completados TEXT DEFAULT '[]',
+    modo_numeracion_clases TEXT DEFAULT 'semanal',
     UNIQUE(anio, curso, asignatura)
   )`,
   `CREATE INDEX IF NOT EXISTS idx_plan_curso_asig ON planificaciones(anio, curso, asignatura)`,
@@ -371,6 +372,7 @@ db.serialize(() => {
     db.run("ALTER TABLE planificaciones ADD COLUMN solicitud_eliminacion_motivo TEXT", () => {});
     db.run("ALTER TABLE planificaciones ADD COLUMN solicitud_eliminacion_por TEXT", () => {});
     db.run("ALTER TABLE planificaciones ADD COLUMN solicitud_eliminacion_fecha DATETIME", () => {});
+    db.run("ALTER TABLE planificaciones ADD COLUMN modo_numeracion_clases TEXT DEFAULT 'semanal'", () => {});
     db.run("ALTER TABLE planificaciones_unidades ADD COLUMN tags TEXT DEFAULT '[]'", () => {});
     db.run("ALTER TABLE planificaciones_unidades ADD COLUMN hitos_asociados TEXT DEFAULT '[]'", () => {});
     db.run("ALTER TABLE planificaciones_unidades ADD COLUMN tipo_unidad TEXT DEFAULT 'estandar'", () => {});

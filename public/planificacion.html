@@ -440,8 +440,27 @@
       border: 1px solid var(--border-color);
       border-radius: var(--radius-md);
       background: #ffffff;
-      overflow: hidden;
+      overflow-x: auto;
+      overflow-y: visible;
+      -webkit-overflow-scrolling: touch;
       box-shadow: var(--shadow-subtle);
+    }
+    .table-semanas-card::-webkit-scrollbar {
+      height: 8px;
+    }
+    .table-semanas-card::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 999px;
+    }
+    .table-semanas-card::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 999px;
+    }
+    .table-semanas-card::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    .table-semanas-card > .table {
+      min-width: 980px;
     }
     .table-semanas-card .table {
       margin-bottom: 0;
@@ -527,27 +546,54 @@
       border-top-left-radius: var(--bs-accordion-inner-border-radius, 0.375rem);
       flex-shrink: 0;
     }
-    .btn-move-unidad {
-      padding: 0 4px;
-      line-height: 1;
-      font-size: 0.65rem;
-      height: 16px;
+    .unidad-progress-pill {
       display: inline-flex;
       align-items: center;
-      justify-content: center;
-      border-radius: 4px;
-      border: 1px solid transparent;
-      background: transparent;
-      color: #64748b;
-      transition: all 0.12s ease;
+      gap: 5px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      border: 1px solid #cbd5e1;
+      background-color: #f8fafc;
+      color: #334155;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
     }
-    .btn-move-unidad:hover:not(:disabled) {
+    .unidad-progress-pill:hover {
+      border-color: #93c5fd;
+      background-color: #eff6ff;
+    }
+    .unidad-progress-pill.completa {
+      background-color: #dcfce7;
+      border-color: #86efac;
+      color: #166534;
+    }
+    .unidad-progress-bar {
+      width: 34px;
+      height: 6px;
+      border-radius: 999px;
       background-color: #e2e8f0;
-      color: #0f172a;
+      overflow: hidden;
+      display: inline-block;
     }
-    .btn-move-unidad:disabled {
-      opacity: 0.28;
-      cursor: not-allowed;
+    .unidad-progress-bar > span {
+      display: block;
+      height: 100%;
+      border-radius: 999px;
+      background-color: #2563eb;
+      transition: width 0.2s ease;
+    }
+    .unidad-progress-pill.completa .unidad-progress-bar > span {
+      background-color: #16a34a;
+    }
+    @media (max-width: 992px) {
+      #acordeonUnidades .accordion-button {
+        flex-wrap: wrap;
+        row-gap: 0.35rem;
+        padding: 0.75rem;
+      }
     }
 
     /* Tarjetas seleccionables en Modal de Unidad Extra */
@@ -1272,6 +1318,7 @@
           </div>
 
           <div class="d-flex align-items-center gap-2" id="editorTopToolbar">
+            <span id="estadoGuardadoPlan" class="small text-white-50 d-none d-sm-inline-flex align-items-center gap-1 me-1" style="font-size: 0.75rem;"></span>
             <button id="btnGuiaEnEditor" type="button" class="btn btn-sm btn-warning text-dark fw-bold" onclick="iniciarGuiaPlanificacion('editor')" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Activar asistente paso a paso para completar esta planificación">
               <i class="bi bi-compass-fill me-1"></i><span class="d-none d-md-inline">Guíame en esta planificación</span>
             </button>
@@ -1281,7 +1328,7 @@
             <button class="btn btn-sm btn-outline-info" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Gestionar Paralelos y Clonación" onclick="abrirModalClonarVincularActual()">
               <i class="bi bi-copy"></i>
             </button>
-            <button class="btn btn-sm btn-outline-light" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Guardar Borrador actual" onclick="guardarBorradorActual(false)">
+            <button class="btn btn-sm btn-outline-light" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Guardar Borrador actual" onclick="guardarBorradorActual(true)">
               <i class="bi bi-save"></i>
             </button>
             <button class="btn btn-sm btn-light" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Guardar Versión Hito (Checkpoint)" onclick="abrirModalCheckpoint()">
@@ -1404,22 +1451,35 @@
                   <h6 class="fw-bold text-dark mb-0"><i class="bi bi-stack text-primary me-2"></i>Unidades Pedagógicas y Desglose Semanal</h6>
                   <p class="text-muted small mb-0">Organiza las unidades, OAs MINEDUC, metodologías DUA y el desglose de clases por semana.</p>
                 </div>
-                <div class="d-flex gap-1 align-items-center flex-wrap">
-                  <button type="button" class="btn btn-sm btn-primary d-inline-flex align-items-center justify-content-center" style="width: 34px; height: 34px;" onclick="agregarNuevaUnidad()" data-bs-toggle="tooltip" data-bs-placement="top" title="Agregar Unidad">
-                    <i class="bi bi-plus-lg"></i>
-                  </button>
-                  <button type="button" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center justify-content-center" style="width: 34px; height: 34px;" onclick="abrirModalImportarUnidadesActual()" data-bs-toggle="tooltip" data-bs-placement="top" title="Importar XLS (Unidades y Semanas)">
-                    <i class="bi bi-cloud-arrow-up"></i>
-                  </button>
-                  <button type="button" class="btn btn-sm btn-outline-success d-inline-flex align-items-center justify-content-center" style="width: 34px; height: 34px;" onclick="descargarPlantillaUnidadesActual()" data-bs-toggle="tooltip" data-bs-placement="top" title="Descargar Formato XLS">
-                    <i class="bi bi-file-earmark-excel"></i>
-                  </button>
-                  <button type="button" class="btn btn-sm btn-outline-dark d-inline-flex align-items-center justify-content-center" style="width: 34px; height: 34px;" onclick="cargarUnidadesOficialesPlanActual()" data-bs-toggle="tooltip" data-bs-placement="top" title="Cargar Unidades y OAs Oficiales MINEDUC">
-                    <i class="bi bi-magic text-primary"></i>
-                  </button>
-                  <button type="button" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center justify-content-center" style="width: 34px; height: 34px;" onclick="abrirModalCalendarioUnidades(0)" data-bs-toggle="tooltip" data-bs-placement="top" title="Cronograma en Calendario Escolar">
-                    <i class="bi bi-calendar-range"></i>
-                  </button>
+                <div class="d-flex gap-2 align-items-center flex-wrap">
+                  <div class="input-group input-group-sm" style="width: auto;" title="Elige cómo se numeran las clases en el desglose por sesiones">
+                    <span class="input-group-text bg-white text-secondary small"><i class="bi bi-list-ol me-1"></i>Visión clases</span>
+                    <select id="selectModoNumeracionClases" class="form-select form-select-sm" style="width: auto;" onchange="cambiarModoNumeracionClases(this.value)">
+                      <option value="semanal">1, 2, 3 por semana</option>
+                      <option value="correlativo">Correlativo por unidad</option>
+                    </select>
+                  </div>
+                  <label class="form-check form-switch d-inline-flex align-items-center gap-1 mb-0 px-2 py-1 bg-white border rounded small cursor-pointer" title="Mostrar u ocultar el tick verde cuando una unidad tiene todos sus campos completos">
+                    <input class="form-check-input ms-0" type="checkbox" id="chkMostrarTickProgresoUnidad" checked onchange="toggleMostrarTickProgresoUnidad(this.checked)">
+                    <span class="small text-secondary">Tick al completar</span>
+                  </label>
+                  <div class="d-flex gap-1 align-items-center">
+                    <button type="button" class="btn btn-sm btn-primary d-inline-flex align-items-center justify-content-center" style="width: 34px; height: 34px;" onclick="agregarNuevaUnidad()" data-bs-toggle="tooltip" data-bs-placement="top" title="Agregar Unidad">
+                      <i class="bi bi-plus-lg"></i>
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center justify-content-center" style="width: 34px; height: 34px;" onclick="abrirModalImportarUnidadesActual()" data-bs-toggle="tooltip" data-bs-placement="top" title="Importar XLS (Unidades y Semanas)">
+                      <i class="bi bi-cloud-arrow-up"></i>
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-success d-inline-flex align-items-center justify-content-center" style="width: 34px; height: 34px;" onclick="descargarPlantillaUnidadesActual()" data-bs-toggle="tooltip" data-bs-placement="top" title="Descargar Formato XLS">
+                      <i class="bi bi-file-earmark-excel"></i>
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-dark d-inline-flex align-items-center justify-content-center" style="width: 34px; height: 34px;" onclick="cargarUnidadesOficialesPlanActual()" data-bs-toggle="tooltip" data-bs-placement="top" title="Cargar Unidades y OAs Oficiales MINEDUC">
+                      <i class="bi bi-magic text-primary"></i>
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-primary d-inline-flex align-items-center justify-content-center" style="width: 34px; height: 34px;" onclick="abrirModalCalendarioUnidades(0)" data-bs-toggle="tooltip" data-bs-placement="top" title="Cronograma en Calendario Escolar">
+                      <i class="bi bi-calendar-range"></i>
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -3391,6 +3451,7 @@
         'STEAM'
       ],
       'Evaluación': [
+        'Evaluación Diagnóstica',
         'Formativa',
         'Sumativa',
         'Autoevaluación',
@@ -3411,7 +3472,7 @@
       const t = tag.toUpperCase();
       if (t.includes('DUA')) return 'badge-tag-dua';
       if (t.includes('ABP') || t.includes('AULA INVERTIDA') || t.includes('GAMIFIC') || t.includes('COLABORATIV') || t.includes('RUTINAS') || t.includes('STEAM')) return 'badge-tag-metodologia';
-      if (t.includes('FORMATIVA') || t.includes('SUMATIVA') || t.includes('AUTOEVAL') || t.includes('COEVAL') || t.includes('RUBRICA') || t.includes('TICKET')) return 'badge-tag-evaluacion';
+      if (t.includes('FORMATIVA') || t.includes('SUMATIVA') || t.includes('AUTOEVAL') || t.includes('COEVAL') || t.includes('RUBRICA') || t.includes('TICKET') || t.includes('DIAGN') || t.includes('EVALUACI')) return 'badge-tag-evaluacion';
       if (t.includes('PIE') || t.includes('SOCIOEMOCIONAL') || t.includes('TIC') || t.includes('AMBIENT')) return 'badge-tag-inclusion';
       return 'badge-tag-custom';
     }
@@ -4693,8 +4754,15 @@
           planActivo.hitosVigentes = [];
         }
 
-        // Garantizar array de hitos completados
+        // Garantizar array de hitos completados y preferencias de visualización
         planActivo.hitos_completados = Array.isArray(planActivo.hitos_completados) ? planActivo.hitos_completados : [];
+        planActivo.modo_numeracion_clases = (planActivo.modo_numeracion_clases === 'correlativo') ? 'correlativo' : 'semanal';
+        const selModoClases = document.getElementById('selectModoNumeracionClases');
+        if (selModoClases) selModoClases.value = planActivo.modo_numeracion_clases;
+        const chkTick = document.getElementById('chkMostrarTickProgresoUnidad');
+        if (chkTick) chkTick.checked = obtenerMostrarTickProgresoUnidad();
+        const estGuard = document.getElementById('estadoGuardadoPlan');
+        if (estGuard) estGuard.innerHTML = '';
 
         // Render Banner Hitos Vigentes UTP
         renderizarBannerHitosPlan();
@@ -4900,7 +4968,7 @@
         horas: 16,
         semanas: 2,
         posicion: 'inicio',
-        tags: ['Formativa', 'PIE / Adecuación']
+        tags: ['Evaluación Diagnóstica', 'Formativa', 'PIE / Adecuación']
       },
       cierre: {
         tipo: 'cierre',
@@ -5007,6 +5075,161 @@
       return map[t] || map.estandar;
     }
 
+    function obtenerModoNumeracionClases() {
+      return (planActivo && planActivo.modo_numeracion_clases === 'correlativo') ? 'correlativo' : 'semanal';
+    }
+
+    function cambiarModoNumeracionClases(nuevoModo) {
+      if (!planActivo) return;
+      planActivo.modo_numeracion_clases = (nuevoModo === 'correlativo') ? 'correlativo' : 'semanal';
+      renderizarUnidadesAcordeon();
+      guardarBorradorActual(false);
+      Swal.fire({
+        toast: true,
+        position: 'top-end',
+        icon: 'info',
+        title: planActivo.modo_numeracion_clases === 'correlativo'
+          ? 'Visión de clases: correlativo por unidad'
+          : 'Visión de clases: 1, 2, 3 por semana',
+        showConfirmButton: false,
+        timer: 2200
+      });
+    }
+
+    function obtenerMostrarTickProgresoUnidad() {
+      try {
+        return localStorage.getItem('plan_mostrar_tick_progreso') !== '0';
+      } catch (e) {
+        return true;
+      }
+    }
+
+    function toggleMostrarTickProgresoUnidad(checked) {
+      try {
+        localStorage.setItem('plan_mostrar_tick_progreso', checked ? '1' : '0');
+      } catch (e) {}
+      renderizarUnidadesAcordeon();
+    }
+
+    function obtenerNumeroYEtiquetaClase(u, sIdx, cIdx, claseObj) {
+      let offset = 0;
+      if (obtenerModoNumeracionClases() === 'correlativo' && u && Array.isArray(u.desglose_semanal)) {
+        for (let j = 0; j < sIdx && j < u.desglose_semanal.length; j++) {
+          const sPrev = u.desglose_semanal[j];
+          if (sPrev && sPrev.dividir_clases && Array.isArray(sPrev.clases)) {
+            offset += sPrev.clases.length;
+          }
+        }
+      }
+      const numMostrar = offset + cIdx + 1;
+      const rawLabel = (claseObj && claseObj.label) ? String(claseObj.label).trim() : '';
+      let label = '';
+      if (rawLabel) {
+        if (/^Clase\s+\d+/i.test(rawLabel)) {
+          label = rawLabel.replace(/^Clase\s+\d+/i, `Clase ${numMostrar}`);
+        } else {
+          label = rawLabel;
+        }
+      } else {
+        const dia = (claseObj && claseObj.dia) ? ` (${claseObj.dia})` : '';
+        label = `Clase ${numMostrar}${dia}`;
+      }
+      return { numero: numMostrar, label };
+    }
+
+    function calcularProgresoUnidad(u) {
+      if (!u) return { completados: 0, total: 6, porcentaje: 0, completa: false, items: [] };
+      const tieneDatosBase = Boolean((u.nombre_unidad || '').trim() && Number(u.semestre) > 0 && Number(u.horas_estimadas) > 0);
+      const tieneFechas = Boolean(u.fecha_inicio && u.fecha_fin);
+      const tieneOas = Array.isArray(u.oas_seleccionados) && u.oas_seleccionados.length > 0;
+      const tieneSemanas = Array.isArray(u.desglose_semanal) && u.desglose_semanal.length > 0 && u.desglose_semanal.some(s =>
+        (s.tema && s.tema.trim()) ||
+        (Array.isArray(s.oas_semana) && s.oas_semana.length > 0) ||
+        (s.actividades_formativas && s.actividades_formativas.trim()) ||
+        (s.dividir_clases && Array.isArray(s.clases) && s.clases.some(cl => (cl.actividades && cl.actividades.trim()) || (Array.isArray(cl.oas_tags) && cl.oas_tags.length > 0)))
+      );
+      const tieneCriterios = Boolean(
+        (u.habilidades || '').trim() &&
+        (u.actitudes || '').trim() &&
+        (u.indicadores_evaluacion || '').trim() &&
+        (u.instrumentos_evaluacion || '').trim()
+      );
+      const tieneEtiquetas = (Array.isArray(u.tags) && u.tags.length > 0) ||
+        (Array.isArray(u.desglose_semanal) && u.desglose_semanal.some(s => Array.isArray(s.tags) && s.tags.length > 0));
+
+      const items = [
+        { label: 'Datos base (nombre, semestre y horas)', ok: tieneDatosBase },
+        { label: 'Fechas de inicio y término', ok: tieneFechas },
+        { label: 'OAs asignados a la unidad', ok: tieneOas },
+        { label: 'Desglose semanal con contenido', ok: tieneSemanas },
+        { label: 'Habilidades, actitudes, indicadores e instrumentos', ok: tieneCriterios },
+        { label: 'Etiquetas DUA / Metodologías / Evaluación', ok: tieneEtiquetas }
+      ];
+      const completados = items.filter(i => i.ok).length;
+      const porcentaje = Math.round((completados / items.length) * 100);
+      return { completados, total: items.length, porcentaje, completa: completados === items.length, items };
+    }
+
+    function renderizarHtmlBadgeProgresoUnidad(u, idx) {
+      const prog = calcularProgresoUnidad(u);
+      const mostrarTick = obtenerMostrarTickProgresoUnidad();
+      const faltantes = prog.items.filter(i => !i.ok).map(i => i.label);
+      const tooltipTxt = prog.completa
+        ? 'Unidad completa (6/6 criterios). Haz clic para ver el detalle.'
+        : `Avance ${prog.completados}/${prog.total} (${prog.porcentaje}%). Pendiente: ${faltantes.join(', ')}`;
+      return `
+        <span id="badgeProgresoUnidad_${idx}"
+              role="button"
+              class="unidad-progress-pill ${prog.completa ? 'completa' : ''} me-2"
+              onclick="mostrarDetalleProgresoUnidad(event, ${idx})"
+              title="${escapeHtml(tooltipTxt)}">
+          ${prog.completa && mostrarTick
+            ? `<i class="bi bi-check-circle-fill text-success"></i><span>Completa</span>`
+            : `<span class="unidad-progress-bar"><span style="width:${prog.porcentaje}%;"></span></span><span>${prog.completados}/${prog.total}</span>`
+          }
+        </span>
+      `;
+    }
+
+    function actualizarBadgeProgresoUnidadDOM(uIdx) {
+      if (!planActivo || !planActivo.unidades || !planActivo.unidades[uIdx]) return;
+      const el = document.getElementById(`badgeProgresoUnidad_${uIdx}`);
+      if (el) {
+        const tmp = document.createElement('div');
+        tmp.innerHTML = renderizarHtmlBadgeProgresoUnidad(planActivo.unidades[uIdx], uIdx).trim();
+        if (tmp.firstElementChild) el.replaceWith(tmp.firstElementChild);
+      }
+    }
+
+    function mostrarDetalleProgresoUnidad(event, uIdx) {
+      if (event) event.stopPropagation();
+      if (!planActivo || !planActivo.unidades || !planActivo.unidades[uIdx]) return;
+      const u = planActivo.unidades[uIdx];
+      const numU = obtenerNumeroUnidadSeguro(u, uIdx + 1);
+      const prog = calcularProgresoUnidad(u);
+      const listaHtml = prog.items.map(it => `
+        <div class="d-flex align-items-center gap-2 py-1 border-bottom border-light">
+          <i class="bi ${it.ok ? 'bi-check-circle-fill text-success' : 'bi-circle text-secondary'}"></i>
+          <span class="small ${it.ok ? 'text-dark fw-semibold' : 'text-muted'}">${escapeHtml(it.label)}</span>
+        </div>
+      `).join('');
+
+      Swal.fire({
+        title: `Estado de Avance — U${numU} (${prog.porcentaje}%)`,
+        html: `
+          <div class="text-start">
+            <div class="small text-muted mb-2">${escapeHtml(u.nombre_unidad || '')}</div>
+            <div class="progress mb-3" style="height: 8px;">
+              <div class="progress-bar ${prog.completa ? 'bg-success' : 'bg-primary'}" style="width: ${prog.porcentaje}%"></div>
+            </div>
+            <div>${listaHtml}</div>
+          </div>
+        `,
+        icon: prog.completa ? 'success' : 'info',
+        confirmButtonText: 'Entendido'
+      });
+    }
+
     function renderizarUnidadesAcordeon(openIdxOverride = null) {
       const cont = document.getElementById('unidadesAcordeonContainer');
       const unidades = planActivo.unidades || [];
@@ -5053,16 +5276,8 @@
             return `
             <div class="accordion-item mb-3 border rounded shadow-sm" data-unidad-idx="${idx}">
               <h2 class="accordion-header d-flex align-items-stretch bg-white rounded-top overflow-hidden">
-                <div class="unidad-order-strip d-flex align-items-center gap-1 px-2">
+                <div class="unidad-order-strip d-flex align-items-center px-2">
                   <span class="drag-handle-unidad px-1" title="Arrastrar para reordenar unidad"><i class="bi bi-grip-vertical fs-5 text-secondary"></i></span>
-                  <div class="d-flex flex-column gap-1">
-                    <button type="button" class="btn-move-unidad" onclick="moverUnidad(${idx}, ${idx - 1})" ${idx === 0 ? 'disabled' : ''} title="Mover arriba">
-                      <i class="bi bi-chevron-up"></i>
-                    </button>
-                    <button type="button" class="btn-move-unidad" onclick="moverUnidad(${idx}, ${idx + 1})" ${idx === unidades.length - 1 ? 'disabled' : ''} title="Mover abajo">
-                      <i class="bi bi-chevron-down"></i>
-                    </button>
-                  </div>
                 </div>
                 <button class="accordion-button flex-grow-1 ${idx === openIdx ? '' : 'collapsed'}" type="button" data-bs-toggle="collapse" data-bs-target="#collapseUnidad${idx}">
                   <span class="badge me-2" style="${metaTipo.badgeStyle}">U${numU}</span>
@@ -5070,7 +5285,9 @@
                   <span class="fw-bold me-2">${escapeHtml(u.nombre_unidad)}</span>
                   ${esReordenada ? `<span class="badge bg-light text-muted border me-2" style="font-size:0.68rem;" title="Ubicación actual en la secuencia anual">Pos. ${idx + 1}°</span>` : ''}
                   <span class="badge bg-light text-secondary border me-2">Semestre ${u.semestre}</span>
-                  <span class="small text-muted me-auto">${u.horas_estimadas || 0} hrs</span>
+                  <span id="badgeHorasUnidad_${idx}" class="small text-muted me-2">${u.horas_estimadas || 0} hrs</span>
+                  ${renderizarHtmlBadgeProgresoUnidad(u, idx)}
+                  <span class="me-auto"></span>
                   
                   <!-- Tags en Cabecera de Acordeón -->
                   <div class="d-none d-md-flex gap-1 me-3 flex-wrap">
@@ -5105,14 +5322,18 @@
               <div id="collapseUnidad${idx}" class="accordion-collapse collapse ${idx === openIdx ? 'show' : ''}" data-bs-parent="#acordeonUnidades">
                 <div class="accordion-body p-3 p-md-4" style="background-color: var(--bg-app);">
                   
-                  <!-- 1. BARRA PRINCIPAL DE UNIDAD: NOMBRE, ORDEN, SEMESTRE Y FECHAS (RESPIRO VISUAL) -->
+                  <!-- 1. BARRA PRINCIPAL DE UNIDAD: NOMBRE, HORAS, ORDEN, SEMESTRE Y FECHAS -->
                   <div class="plan-section-card mb-3 p-3">
                     <div class="row g-3 align-items-end">
-                      <div class="col-lg-4 col-md-6">
+                      <div class="col-xl-3 col-md-5">
                         <label class="form-label small fw-semibold text-dark mb-1">Nombre de la Unidad</label>
                         <input type="text" class="form-control form-control-sm" value="${escapeHtml(u.nombre_unidad)}" onchange="actualizarCampoUnidad(${idx}, 'nombre_unidad', this.value)">
                       </div>
-                      <div class="col-lg-2 col-md-3 col-6">
+                      <div class="col-xl-1 col-md-2 col-4" style="min-width: 90px;">
+                        <label class="form-label small fw-semibold text-dark mb-1">Horas Est.</label>
+                        <input type="number" min="0" max="400" class="form-control form-control-sm" value="${u.horas_estimadas || 0}" onchange="actualizarCampoUnidad(${idx}, 'horas_estimadas', this.value)" title="Cantidad de horas pedagógicas estimadas para esta unidad">
+                      </div>
+                      <div class="col-xl-2 col-md-3 col-4">
                         <label class="form-label small fw-semibold text-dark mb-1">Orden en el año</label>
                         <select class="form-select form-select-sm" onchange="moverUnidad(${idx}, parseInt(this.value, 10))" title="Mover esta unidad a otra posición del año">
                           ${unidades.map((uOpt, pIdx) => `
@@ -5122,14 +5343,14 @@
                           `).join('')}
                         </select>
                       </div>
-                      <div class="col-lg-2 col-md-3 col-6">
+                      <div class="col-xl-2 col-md-2 col-4">
                         <label class="form-label small fw-semibold text-dark mb-1">Semestre</label>
                         <select class="form-select form-select-sm" onchange="actualizarCampoUnidad(${idx}, 'semestre', this.value)">
                           <option value="1" ${u.semestre == 1 ? 'selected' : ''}>1° Semestre</option>
                           <option value="2" ${u.semestre == 2 ? 'selected' : ''}>2° Semestre</option>
                         </select>
                       </div>
-                      <div class="col-lg-4 col-md-12">
+                      <div class="col-xl-4 col-md-12">
                         <div class="mb-1">
                           <label class="form-label small fw-semibold text-dark mb-0">Fechas (Inicio — Término)</label>
                         </div>
@@ -5542,7 +5763,7 @@
                                           <div class="col-md-6 col-xl-${s.clases.length === 1 ? '12' : '6'}">
                                             <div class="border rounded p-2 px-3 bg-light-subtle h-100">
                                               <div class="d-flex justify-content-between align-items-center mb-2 pb-1 border-bottom">
-                                                <span class="fw-bold small text-dark"><i class="bi bi-clock me-1 text-primary"></i>${escapeHtml(clase.label || ('Clase ' + (cIdx + 1)))}</span>
+                                                <span class="fw-bold small text-dark"><i class="bi bi-clock me-1 text-primary"></i>${escapeHtml(obtenerNumeroYEtiquetaClase(u, sIdx, cIdx, clase).label)}</span>
                                                 <div class="d-flex align-items-center gap-2">
                                                   <span class="badge bg-secondary-subtle text-secondary" style="font-size: 0.7rem;">${clase.duracion || 90} min</span>
                                                   ${s.clases.length > 1 ? `
@@ -6736,10 +6957,19 @@
     function actualizarCampoUnidad(uIdx, campo, valor) {
       if (planActivo && planActivo.unidades && planActivo.unidades[uIdx]) {
         const u = planActivo.unidades[uIdx];
-        u[campo] = valor;
+        if (campo === 'horas_estimadas') {
+          const hrs = Math.max(0, parseInt(valor, 10) || 0);
+          u.horas_estimadas = hrs;
+          const badgeHrs = document.getElementById(`badgeHorasUnidad_${uIdx}`);
+          if (badgeHrs) badgeHrs.textContent = `${hrs} hrs`;
+        } else {
+          u[campo] = valor;
+        }
+        actualizarBadgeProgresoUnidadDOM(uIdx);
         if ((campo === 'habilidades' || campo === 'indicadores_evaluacion') && Array.isArray(u.desglose_semanal) && u.desglose_semanal.some(s => s.dividir_clases)) {
           renderizarUnidadesAcordeon();
         }
+        programarAutoGuardadoBorrador();
       }
     }
 
@@ -6831,8 +7061,9 @@
           Array.isArray(planActivo.unidades[uIdx].desglose_semanal) &&
           planActivo.unidades[uIdx].desglose_semanal.some(sem => sem && sem.dividir_clases)) {
         renderizarUnidadesAcordeon();
-        programarAutoGuardadoBorrador();
       }
+      actualizarBadgeProgresoUnidadDOM(uIdx);
+      programarAutoGuardadoBorrador();
     }
 
     async function generarSemanasAutomaticas(uIdx) {
@@ -8326,6 +8557,7 @@
       if (!s.clases) s.clases = [];
       if (!s.clases[cIdx]) s.clases[cIdx] = {};
       s.clases[cIdx][campo] = valor;
+      actualizarBadgeProgresoUnidadDOM(uIdx);
       programarAutoGuardadoBorrador();
     }
 
@@ -9225,7 +9457,12 @@
     // GUARDAR BORRADOR & CHECKPOINT DE VERSIÓN
     // -------------------------------------------------------------
     async function guardarBorradorActual(mostrarToast = true) {
+      const estEl = document.getElementById('estadoGuardadoPlan');
       try {
+        if (estEl) {
+          estEl.className = 'small text-info d-none d-sm-inline-flex align-items-center gap-1 me-1';
+          estEl.innerHTML = '<i class="bi bi-arrow-repeat"></i><span>Guardando...</span>';
+        }
         const payload = {
           titulo: document.getElementById('inputPlanTitulo').value,
           horas_anuales: parseInt(document.getElementById('inputPlanHoras').value) || 152,
@@ -9233,6 +9470,7 @@
           docentes_colaboradores: colaboradoresSeleccionados,
           metas_anuales: document.getElementById('inputPlanMetas').value,
           hitos_completados: planActivo.hitos_completados || [],
+          modo_numeracion_clases: obtenerModoNumeracionClases(),
           unidades: planActivo.unidades
         };
 
@@ -9251,17 +9489,26 @@
             }
           });
         }
+        if (estEl) {
+          const hora = new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' });
+          estEl.className = 'small text-success-emphasis bg-success-subtle px-2 py-1 rounded d-none d-sm-inline-flex align-items-center gap-1 me-1';
+          estEl.innerHTML = `<i class="bi bi-check-circle-fill text-success"></i><span>Guardado exitosamente (${hora})</span>`;
+        }
         if (mostrarToast) {
           Swal.fire({
             toast: true,
             position: 'top-end',
             icon: 'success',
-            title: 'Borrador guardado',
+            title: 'Guardado exitosamente',
             showConfirmButton: false,
-            timer: 2000
+            timer: 2400
           });
         }
       } catch (err) {
+        if (estEl) {
+          estEl.className = 'small text-danger d-none d-sm-inline-flex align-items-center gap-1 me-1';
+          estEl.innerHTML = '<i class="bi bi-exclamation-triangle-fill"></i><span>Error al guardar</span>';
+        }
         Swal.fire('Error', err.message, 'error');
       }
     }
@@ -14478,7 +14725,7 @@ Elabora una **Propuesta de Adecuación Curricular y Estrategias DUA** para **${a
           unidadNumero: obtenerNumeroUnidadSeguro(u, uIdx + 1),
           unidadNombre: u.nombre_unidad || `Unidad ${obtenerNumeroUnidadSeguro(u, uIdx + 1)}`,
           semanaNumero: s.semana || (sIdx + 1),
-          sesionLabel: clase.label || `Clase ${cIdx + 1}`,
+          sesionLabel: obtenerNumeroYEtiquetaClase(u, sIdx, cIdx, clase).label,
           duracion: Number(clase.duracion) || 90,
           tema: s.tema || '',
           oas: oasDetallados,
