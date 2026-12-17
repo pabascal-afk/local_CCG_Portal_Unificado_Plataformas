@@ -233,6 +233,11 @@
         <i class="bi bi-table me-1"></i> Matriz de Control
       </button>
     </li>
+    <li class="nav-item">
+      <button class="nav-link btn-sm" data-bs-toggle="pill" data-bs-target="#tab-visor" type="button" onclick="initVisorTab()">
+        <i class="bi bi-file-earmark-spreadsheet me-1"></i> Visor y Cruce
+      </button>
+    </li>
 
     <li class="nav-item admin-only d-none">
       <button class="nav-link btn-sm" data-bs-toggle="pill" data-bs-target="#tab-campos" type="button" onclick="renderCamposYareas()">
@@ -431,6 +436,235 @@
 
       <div id="gridAgrupaciones" class="row g-3"></div>
     </div>
+
+    <!-- ================================================================ -->
+    <!-- TAB 4: VISOR, CRUCE DE DATOS Y ESTADÍSTICAS POR CURSO -->
+    <!-- ================================================================ -->
+    <div class="tab-pane fade" id="tab-visor">
+      <!-- Barra de selección de Visor y acciones globales -->
+      <div class="card-custom p-3 mb-3">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <label class="small fw-bold text-muted mb-0">Visor activo:</label>
+            <select id="selectVisorActivo" class="form-select form-select-sm" style="min-width:240px;" onchange="seleccionarVisorActivo()">
+              <option value="">Cargando visores...</option>
+            </select>
+            <button class="btn btn-sm btn-outline-primary admin-only d-none" onclick="abrirModalConfigVisor()" title="Crear nuevo visor">
+              <i class="bi bi-plus-lg"></i> Nuevo Visor
+            </button>
+            <button class="btn btn-sm btn-outline-secondary admin-only d-none" id="btnEditarVisor" onclick="abrirModalConfigVisor(true)" title="Configurar visor y checks asignados" disabled>
+              <i class="bi bi-gear"></i> Configurar
+            </button>
+          </div>
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <button class="btn btn-sm btn-primary" id="btnAbrirCruceVisor" onclick="abrirModalCruceCheck()" disabled>
+              <i class="bi bi-arrow-left-right me-1"></i> Cruzar con Check
+            </button>
+            <div class="btn-group btn-group-sm">
+              <button class="btn btn-outline-success" id="btnExpVisorXlsx" onclick="exportarVisor('xlsx', 'registros')" disabled>
+                <i class="bi bi-file-earmark-excel"></i> Excel
+              </button>
+              <button class="btn btn-outline-secondary" id="btnExpVisorCsv" onclick="exportarVisor('csv', 'registros')" disabled>
+                CSV
+              </button>
+              <button class="btn btn-outline-dark" id="btnExpVisorCursos" onclick="exportarVisor('xlsx', 'cursos')" disabled title="Exportar porcentajes por curso">
+                <i class="bi bi-bar-chart"></i> % Cursos
+              </button>
+            </div>
+            <button class="btn btn-sm btn-outline-danger admin-only d-none" id="btnReiniciarVisor" onclick="reiniciarVisorActual()" disabled>
+              <i class="bi bi-trash"></i> Reiniciar Lista
+            </button>
+          </div>
+        </div>
+        <div id="visorChecksAsignadosBar" class="mt-2 pt-2 border-top d-none small text-muted"></div>
+      </div>
+
+      <!-- Estado vacío si no hay visores -->
+      <div id="visorEmptyNoConfig" class="card-custom p-5 text-center d-none">
+        <i class="bi bi-file-earmark-spreadsheet text-primary" style="font-size:2.5rem;"></i>
+        <h5 class="fw-bold mt-2">Sin visores configurados para este año</h5>
+        <p class="text-muted small mb-3">Crea un visor (ej. "Matrículas Online") y asígnale los checks de Control de Pendientes con los que deseas cruzar información.</p>
+        <button class="btn btn-primary btn-sm admin-only d-none" onclick="abrirModalConfigVisor()">
+          <i class="bi bi-plus-lg me-1"></i> Crear Primer Visor
+        </button>
+      </div>
+
+      <!-- Contenido del Visor seleccionado -->
+      <div id="visorContenidoPrincipal" class="d-none">
+        <!-- Carga de Planilla + Última Importación -->
+        <div class="row g-3 mb-3">
+          <div class="col-lg-8">
+            <div id="visorDropzone" class="card-custom p-4 text-center border-2 border-dashed" style="border-style:dashed !important; cursor:pointer; background:#fafcff;">
+              <input type="file" id="visorFileInput" accept=".xlsx,.xls,.csv" class="d-none">
+              <i class="bi bi-cloud-arrow-up text-primary" style="font-size:2rem;"></i>
+              <div class="fw-bold mt-1">Cargar planilla al visor (.xlsx, .xls o .csv)</div>
+              <div class="text-muted small">Arrastra el archivo aquí o haz clic. Detecta automáticamente registros <strong>nuevos</strong> sin duplicar por RUT y los cruza con la lista oficial del colegio.</div>
+            </div>
+          </div>
+          <div class="col-lg-4">
+            <div class="card-custom p-3 h-100 d-flex flex-column justify-content-between">
+              <div>
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                  <span class="small fw-bold text-uppercase text-muted">Última Importación</span>
+                  <span id="visorBadgeLote" class="badge bg-secondary-subtle text-dark">Sin cargas</span>
+                </div>
+                <div id="visorInfoLote" class="small text-muted">Sube una planilla para ver el detalle de registros nuevos y duplicados omitidos.</div>
+              </div>
+              <div id="visorAlertaLote" class="alert alert-success py-2 px-3 small mb-0 mt-2 d-none"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- KPIs del Visor -->
+        <div class="row g-2 mb-3">
+          <div class="col-6 col-md-2">
+            <div class="kpi-card py-2 px-3">
+              <div>
+                <div class="text-muted" style="font-size:11px;">Total en Visor</div>
+                <div class="fs-5 fw-bold" id="vKpiTotal">0</div>
+              </div>
+            </div>
+          </div>
+          <div class="col-6 col-md-2">
+            <div class="kpi-card py-2 px-3">
+              <div>
+                <div class="text-muted" style="font-size:11px;">Nuevos (Lote)</div>
+                <div class="fs-5 fw-bold text-success" id="vKpiNuevos">0</div>
+              </div>
+            </div>
+          </div>
+          <div class="col-6 col-md-2">
+            <div class="kpi-card py-2 px-3">
+              <div>
+                <div class="text-muted" style="font-size:11px;">Revisados</div>
+                <div class="fs-5 fw-bold text-primary" id="vKpiRevisados">0</div>
+              </div>
+            </div>
+          </div>
+          <div class="col-6 col-md-2">
+            <div class="kpi-card py-2 px-3">
+              <div>
+                <div class="text-muted" style="font-size:11px;">Pendientes</div>
+                <div class="fs-5 fw-bold text-warning" id="vKpiPendientes">0</div>
+              </div>
+            </div>
+          </div>
+          <div class="col-6 col-md-2">
+            <div class="kpi-card py-2 px-3">
+              <div>
+                <div class="text-muted" style="font-size:11px;">Observaciones</div>
+                <div class="fs-5 fw-bold text-danger" id="vKpiObs">0</div>
+              </div>
+            </div>
+          </div>
+          <div class="col-6 col-md-2">
+            <div class="kpi-card py-2 px-3">
+              <div>
+                <div class="text-muted" style="font-size:11px;">Completación Global</div>
+                <div class="fs-5 fw-bold text-dark"><span id="vKpiPctGlobal">0%</span> <small class="text-muted" style="font-size:11px;" id="vKpiFaltantes">(0 falt.)</small></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sub-pestañas del Visor -->
+        <ul class="nav nav-tabs mb-3" id="visorSubTabs">
+          <li class="nav-item">
+            <button class="nav-link active small fw-semibold" data-bs-toggle="tab" data-bs-target="#vsub-lista" type="button">
+              <i class="bi bi-list-ul me-1"></i> Listado del Visor (<span id="vCountLista">0</span>)
+            </button>
+          </li>
+          <li class="nav-item">
+            <button class="nav-link small fw-semibold" data-bs-toggle="tab" data-bs-target="#vsub-cursos" type="button">
+              <i class="bi bi-bar-chart-line me-1"></i> % Completación por Curso
+            </button>
+          </li>
+          <li class="nav-item">
+            <button class="nav-link small fw-semibold" data-bs-toggle="tab" data-bs-target="#vsub-faltantes" type="button">
+              <i class="bi bi-person-exclamation me-1"></i> Faltantes Lista Oficial (<span id="vCountFaltantes">0</span>)
+            </button>
+          </li>
+        </ul>
+
+        <!-- Filtros compartidos -->
+        <div class="card-custom p-3 mb-3">
+          <div class="row g-2 align-items-end">
+            <div class="col-md-3">
+              <label class="form-label small fw-semibold mb-1">Buscar (RUT, Nombre, Apoderado)</label>
+              <input type="text" id="vFiltroBusqueda" class="form-control form-control-sm" placeholder="Ej: 21.456..., Pérez..." oninput="debounceVisorDatos()">
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small fw-semibold mb-1">Curso</label>
+              <select id="vFiltroCurso" class="form-select form-select-sm" onchange="cargarDatosVisor()">
+                <option value="TODOS">Todos los cursos</option>
+              </select>
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small fw-semibold mb-1">Estado Visor</label>
+              <select id="vFiltroEstado" class="form-select form-select-sm" onchange="cargarDatosVisor()">
+                <option value="">Todos</option>
+                <option value="Pendiente">Pendiente</option>
+                <option value="Revisado">Revisado</option>
+                <option value="Observación">Con observaciones</option>
+              </select>
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small fw-semibold mb-1">Cruce Oficial</label>
+              <select id="vFiltroMatch" class="form-select form-select-sm" onchange="cargarDatosVisor()">
+                <option value="">Todos</option>
+                <option value="emparejado">Emparejados</option>
+                <option value="no_encontrado">Sin coincidencia</option>
+              </select>
+            </div>
+            <div class="col-md-3 d-flex align-items-center gap-2">
+              <div class="form-check mb-1">
+                <input class="form-check-input" type="checkbox" id="vFiltroSoloNuevos" onchange="cargarDatosVisor()">
+                <label class="form-check-label small fw-semibold text-success" for="vFiltroSoloNuevos">Solo nuevos (lote)</label>
+              </div>
+              <button class="btn btn-sm btn-link text-decoration-none p-0 ms-auto" onclick="limpiarFiltrosVisor()">Limpiar</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-content">
+          <!-- Sub-tab 1: Listado -->
+          <div class="tab-pane fade show active" id="vsub-lista">
+            <div class="matrix-wrapper">
+              <table class="table table-hover table-sm align-middle mb-0" style="font-size:12.5px;">
+                <thead class="table-light" id="visorTablaHead"></thead>
+                <tbody id="visorTablaBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Sub-tab 2: Porcentajes por Curso -->
+          <div class="tab-pane fade" id="vsub-cursos">
+            <div class="matrix-wrapper">
+              <table class="table table-hover table-sm align-middle mb-0" style="font-size:12.5px;">
+                <thead class="table-light" id="visorCursosHead"></thead>
+                <tbody id="visorCursosBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Sub-tab 3: Faltantes -->
+          <div class="tab-pane fade" id="vsub-faltantes">
+            <div class="matrix-wrapper">
+              <table class="table table-hover table-sm align-middle mb-0" style="font-size:12.5px;">
+                <thead class="table-light">
+                  <tr>
+                    <th>Curso</th>
+                    <th>Estudiante (Lista Oficial)</th>
+                    <th>Situación</th>
+                  </tr>
+                </thead>
+                <tbody id="visorFaltantesBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -509,6 +743,141 @@
       <div class="modal-body" id="detEstBody">Cargando...</div>
       <div class="modal-footer">
         <button class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Configurar / Crear Visor (Admin) -->
+<div class="modal fade" id="modalConfigVisor" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold" id="modalConfigVisorTitle">Configurar Visor de Planillas</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="cfgVisorId">
+        <div class="row g-2 mb-3">
+          <div class="col-md-8">
+            <label class="form-label small fw-semibold">Nombre del Visor *</label>
+            <input type="text" id="cfgVisorNombre" class="form-control form-control-sm" placeholder="Ej: Matrículas Online 2027">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Hoja preferida en Excel</label>
+            <input type="text" id="cfgVisorHoja" class="form-control form-control-sm" value="Datos" placeholder="Datos">
+          </div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Descripción</label>
+          <input type="text" id="cfgVisorDesc" class="form-control form-control-sm" placeholder="Breve descripción del proceso o planilla">
+        </div>
+        <div>
+          <label class="form-label small fw-semibold">Checks de Control de Pendientes vinculados (se mostrarán en la tabla del visor)</label>
+          <div id="cfgVisorChecksList" class="border rounded p-2" style="max-height:220px; overflow-y:auto;"></div>
+        </div>
+      </div>
+      <div class="modal-footer justify-content-between">
+        <button class="btn btn-sm btn-outline-danger d-none" id="btnEliminarVisorModal" onclick="eliminarVisorActual()">Eliminar Visor</button>
+        <div class="ms-auto">
+          <button class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button class="btn btn-sm btn-primary" onclick="guardarConfigVisor()">Guardar Visor</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Ficha Detallada del Visor -->
+<div class="modal fade" id="modalFichaVisor" tabindex="-1">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header bg-dark text-white">
+        <div>
+          <h5 class="modal-title fw-bold mb-0" id="fichaVisorNombre">Ficha del Estudiante</h5>
+          <small class="text-white-50" id="fichaVisorSub"></small>
+        </div>
+        <div class="d-flex align-items-center gap-2 ms-auto">
+          <select id="fichaVisorEstado" class="form-select form-select-sm" style="width:160px;">
+            <option value="Pendiente">Pendiente</option>
+            <option value="Revisado">Revisado</option>
+            <option value="Observación">Con observaciones</option>
+          </select>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+      </div>
+      <div class="modal-body" id="fichaVisorBody"></div>
+      <div class="modal-footer">
+        <button class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Cruce Masivo hacia Check de Control de Pendientes -->
+<div class="modal fade" id="modalCruceCheck" tabindex="-1">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fw-bold"><i class="bi bi-arrow-left-right me-1 text-primary"></i> Cruzar Datos del Visor con Control de Pendientes</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-2 mb-3">
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Check / Campo destino *</label>
+            <select id="cruceCampoId" class="form-select form-select-sm"></select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold">Tomar registros del Visor en estado</label>
+            <select id="cruceCriterioEstado" class="form-select form-select-sm">
+              <option value="Revisado">Solo "Revisado"</option>
+              <option value="TODOS">Todos los presentes en el Visor</option>
+              <option value="Pendiente">Solo "Pendiente"</option>
+              <option value="Observación">Solo "Con observaciones"</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold">Acción sobre el Check</label>
+            <select id="cruceAccion" class="form-select form-select-sm">
+              <option value="desbloquear">Marcar Al día / Entregado</option>
+              <option value="bloquear">Marcar Pendiente / Bloquear</option>
+            </select>
+          </div>
+          <div class="col-md-2 d-flex align-items-end">
+            <button class="btn btn-sm btn-primary w-100" onclick="previsualizarCruceCheck()">
+              <i class="bi bi-search"></i> Previsualizar
+            </button>
+          </div>
+        </div>
+        <div class="mb-2">
+          <input type="text" id="cruceObsDefecto" class="form-control form-control-sm" placeholder="Observación por defecto (opcional si el registro del visor no tiene nota)...">
+        </div>
+        <div id="crucePreviewWrap" class="d-none">
+          <div id="crucePreviewResumen" class="alert alert-info py-2 px-3 small mb-2"></div>
+          <div class="table-responsive" style="max-height:340px;">
+            <table class="table table-sm table-bordered align-middle" style="font-size:12px;">
+              <thead class="table-light">
+                <tr>
+                  <th style="width:36px;"><input type="checkbox" id="cruceChkAll" checked onchange="toggleTodosCruce(this.checked)"></th>
+                  <th>RUT</th>
+                  <th>Estudiante (Lista Oficial)</th>
+                  <th>Curso</th>
+                  <th>Estado Visor</th>
+                  <th>Check Actual</th>
+                  <th>Nuevo Estado</th>
+                </tr>
+              </thead>
+              <tbody id="crucePreviewBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+        <button class="btn btn-sm btn-success d-none" id="btnAplicarCruce" onclick="aplicarCruceCheck()">
+          <i class="bi bi-check2-all me-1"></i> Aplicar Cruce a Pendientes
+        </button>
       </div>
     </div>
   </div>
@@ -946,6 +1315,9 @@
     poblarFiltros();
     renderAgrupacionesPills();
     await cargarMatriz();
+    if (document.getElementById('tab-visor')?.classList.contains('active')) {
+      await cargarListaVisores();
+    }
   }
 
   function poblarFiltros() {
@@ -2062,6 +2434,576 @@
     } catch (e) {
       showToast(e.message, 'danger');
     }
+  }
+
+  // ========================================================================
+  // SUBMÓDULO VISOR, CRUCE DE DATOS Y ESTADÍSTICAS POR CURSO
+  // ========================================================================
+  let visoresLista = [];
+  let visorActivoId = null;
+  let visorDatosActual = null;
+  let visorDebounceTimer = null;
+  let visorFichaRegId = null;
+  let crucePreviewItems = [];
+  let visorDropzoneInit = false;
+
+  async function initVisorTab() {
+    setupVisorDropzone();
+    await cargarListaVisores();
+  }
+
+  function setupVisorDropzone() {
+    if (visorDropzoneInit) return;
+    visorDropzoneInit = true;
+    const dz = document.getElementById('visorDropzone');
+    const fi = document.getElementById('visorFileInput');
+    if (!dz || !fi) return;
+    dz.addEventListener('click', () => fi.click());
+    fi.addEventListener('change', (e) => {
+      if (e.target.files.length > 0) {
+        subirPlanillaVisor(e.target.files[0]);
+        fi.value = '';
+      }
+    });
+    ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, (e) => {
+      e.preventDefault(); e.stopPropagation(); dz.classList.add('bg-primary-subtle');
+    }));
+    ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, (e) => {
+      e.preventDefault(); e.stopPropagation(); dz.classList.remove('bg-primary-subtle');
+    }));
+    dz.addEventListener('drop', (e) => {
+      const files = e.dataTransfer.files;
+      if (files && files.length > 0) subirPlanillaVisor(files[0]);
+    });
+  }
+
+  async function cargarListaVisores() {
+    try {
+      const res = await api(`/api/pendientes/visor/lista?anno=${state.anno}`);
+      visoresLista = res.visores || [];
+      const sel = document.getElementById('selectVisorActivo');
+      if (visoresLista.length === 0) {
+        sel.innerHTML = '<option value="">Sin visores</option>';
+        visorActivoId = null;
+        document.getElementById('visorEmptyNoConfig').classList.remove('d-none');
+        document.getElementById('visorContenidoPrincipal').classList.add('d-none');
+        toggleBotonesVisor(false);
+        return;
+      }
+      document.getElementById('visorEmptyNoConfig').classList.add('d-none');
+      document.getElementById('visorContenidoPrincipal').classList.remove('d-none');
+      sel.innerHTML = visoresLista.map(v => `<option value="${v.id}">${esc(v.nombre)} (${v.total_registros || 0})</option>`).join('');
+      if (visorActivoId && visoresLista.some(v => String(v.id) === String(visorActivoId))) {
+        sel.value = visorActivoId;
+      } else {
+        visorActivoId = visoresLista[0].id;
+        sel.value = visorActivoId;
+      }
+      toggleBotonesVisor(true);
+      await cargarDatosVisor();
+    } catch (e) {
+      showToast(e.message, 'danger');
+    }
+  }
+
+  function toggleBotonesVisor(habilitado) {
+    ['btnEditarVisor', 'btnAbrirCruceVisor', 'btnExpVisorXlsx', 'btnExpVisorCsv', 'btnExpVisorCursos', 'btnReiniciarVisor'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.disabled = !habilitado;
+    });
+  }
+
+  async function seleccionarVisorActivo() {
+    visorActivoId = document.getElementById('selectVisorActivo').value;
+    if (visorActivoId) await cargarDatosVisor();
+  }
+
+  function debounceVisorDatos() {
+    clearTimeout(visorDebounceTimer);
+    visorDebounceTimer = setTimeout(cargarDatosVisor, 250);
+  }
+
+  function limpiarFiltrosVisor() {
+    document.getElementById('vFiltroBusqueda').value = '';
+    document.getElementById('vFiltroCurso').value = 'TODOS';
+    document.getElementById('vFiltroEstado').value = '';
+    document.getElementById('vFiltroMatch').value = '';
+    document.getElementById('vFiltroSoloNuevos').checked = false;
+    cargarDatosVisor();
+  }
+
+  async function cargarDatosVisor() {
+    if (!visorActivoId) return;
+    try {
+      const params = new URLSearchParams({
+        curso: document.getElementById('vFiltroCurso').value || 'TODOS',
+        estado: document.getElementById('vFiltroEstado').value || '',
+        match_estado: document.getElementById('vFiltroMatch').value || '',
+        solo_nuevos: document.getElementById('vFiltroSoloNuevos').checked ? '1' : '0',
+        busqueda: document.getElementById('vFiltroBusqueda').value || ''
+      });
+      const data = await api(`/api/pendientes/visor/${visorActivoId}/datos?${params.toString()}`);
+      visorDatosActual = data;
+      renderVisorCompleto(data);
+    } catch (e) {
+      showToast(e.message, 'danger');
+    }
+  }
+
+  function renderVisorCompleto(data) {
+    // Checks asignados bar
+    const bar = document.getElementById('visorChecksAsignadosBar');
+    if (data.checks_asignados && data.checks_asignados.length > 0) {
+      bar.classList.remove('d-none');
+      bar.innerHTML = `<span class="fw-semibold me-1">Checks vinculados:</span> ` + data.checks_asignados.map(c =>
+        `<span class="badge bg-light text-dark border me-1"><span style="color:${esc(c.area_color)}">●</span> ${esc(c.nombre)}</span>`
+      ).join('');
+    } else {
+      bar.classList.add('d-none');
+    }
+
+    // Último lote
+    const badgeLote = document.getElementById('visorBadgeLote');
+    const infoLote = document.getElementById('visorInfoLote');
+    const alertaLote = document.getElementById('visorAlertaLote');
+    if (!data.ultimo_lote) {
+      badgeLote.textContent = 'Sin cargas';
+      infoLote.innerHTML = 'Sube una planilla Excel o CSV para ver el desglose de nuevos y omitidos.';
+      alertaLote.classList.add('d-none');
+    } else {
+      const l = data.ultimo_lote;
+      badgeLote.textContent = (l.fecha_carga || '').slice(0, 16);
+      infoLote.innerHTML = `
+        <div class="d-flex justify-content-between"><span>Archivo:</span><strong class="text-truncate ms-2" style="max-width:170px;">${esc(l.nombre_archivo)}</strong></div>
+        <div class="d-flex justify-content-between"><span>Leídos:</span><strong>${l.total_en_archivo}</strong></div>
+        <div class="d-flex justify-content-between text-success"><span>Nuevos:</span><strong>+${l.nuevos_agregados}</strong></div>
+        <div class="d-flex justify-content-between"><span>Omitidos (RUT duplicado):</span><strong>${l.duplicados_omitidos}</strong></div>
+      `;
+      alertaLote.classList.remove('d-none');
+      alertaLote.className = l.nuevos_agregados > 0
+        ? 'alert alert-success py-1 px-2 small mb-0 mt-2'
+        : 'alert alert-warning py-1 px-2 small mb-0 mt-2';
+      alertaLote.textContent = l.nuevos_agregados > 0
+        ? `Se agregaron ${l.nuevos_agregados} registros nuevos.`
+        : 'No se detectaron registros nuevos en la última carga.';
+    }
+
+    // KPIs
+    const k = data.kpis;
+    document.getElementById('vKpiTotal').textContent = k.total_visor;
+    document.getElementById('vKpiNuevos').textContent = k.nuevos_lote;
+    document.getElementById('vKpiRevisados').textContent = k.revisados;
+    document.getElementById('vKpiPendientes').textContent = k.pendientes;
+    document.getElementById('vKpiObs').textContent = k.observaciones;
+    document.getElementById('vKpiPctGlobal').textContent = `${k.porcentaje_global}%`;
+    document.getElementById('vKpiFaltantes').textContent = `(${k.faltantes} falt.)`;
+    document.getElementById('vCountLista').textContent = data.registros.length;
+    document.getElementById('vCountFaltantes').textContent = data.faltantes.length;
+
+    // Poblar filtro de cursos conservando selección
+    const selCurso = document.getElementById('vFiltroCurso');
+    const prevCurso = selCurso.value;
+    selCurso.innerHTML = '<option value="TODOS">Todos los cursos</option>' +
+      (data.cursos_disponibles || []).map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+    if ([...selCurso.options].some(o => o.value === prevCurso)) selCurso.value = prevCurso;
+
+    renderVisorTablaRegistros(data);
+    renderVisorTablaCursos(data);
+    renderVisorTablaFaltantes(data);
+  }
+
+  function renderVisorTablaRegistros(data) {
+    const thead = document.getElementById('visorTablaHead');
+    const tbody = document.getElementById('visorTablaBody');
+    const checksCols = (data.checks_asignados || []).map(c => `<th>${esc(c.nombre)}</th>`).join('');
+    thead.innerHTML = `<tr>
+      <th>Estado Visor</th>
+      <th>RUT</th>
+      <th>Estudiante</th>
+      <th>Curso</th>
+      <th>Cruce Lista Oficial</th>
+      ${checksCols}
+      <th>Observación</th>
+      <th class="text-end">Ficha</th>
+    </tr>`;
+
+    if (!data.registros || data.registros.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="${7 + (data.checks_asignados || []).length}" class="text-center py-4 text-muted">No hay registros para mostrar.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = data.registros.map(r => {
+      const matchBadge = r.estudiante_id
+        ? `<span class="badge bg-success-subtle text-success border border-success-subtle" title="${esc(r.oficial_nombre)}"><i class="bi bi-link-45deg"></i> ${esc(r.tipo_match)}</span>`
+        : `<span class="badge bg-warning-subtle text-warning border border-warning-subtle">Sin vínculo</span>`;
+
+      const chksHtml = (data.checks_asignados || []).map(c => {
+        const ch = r.checks[c.id];
+        if (!ch) return '<td><span class="text-muted">—</span></td>';
+        return ch.es_pendiente
+          ? '<td><span class="badge bg-danger-subtle text-danger">Pendiente</span></td>'
+          : '<td><span class="badge bg-success-subtle text-success">Al día</span></td>';
+      }).join('');
+
+      return `<tr class="${r.es_nuevo ? 'table-success' : ''}">
+        <td>
+          <select class="form-select form-select-sm" style="width:130px; font-size:12px;" onchange="actualizarEstadoVisor(${r.id}, this.value)">
+            <option value="Pendiente" ${r.estado_revision === 'Pendiente' ? 'selected' : ''}>Pendiente</option>
+            <option value="Revisado" ${r.estado_revision === 'Revisado' ? 'selected' : ''}>Revisado</option>
+            <option value="Observación" ${r.estado_revision === 'Observación' ? 'selected' : ''}>Observación</option>
+          </select>
+        </td>
+        <td class="font-monospace text-nowrap">${esc(r.rut_visual)}</td>
+        <td>
+          <div class="fw-semibold">${esc(r.nombre_completo)} ${r.es_nuevo ? '<span class="badge bg-success ms-1">NUEVO</span>' : ''}</div>
+          <div class="text-muted" style="font-size:11px;">Ap: ${esc(r.apoderado_completo)}</div>
+        </td>
+        <td><span class="badge bg-light text-dark border">${esc(r.curso_efectivo)}</span></td>
+        <td>${matchBadge}</td>
+        ${chksHtml}
+        <td>
+          <input type="text" class="form-control form-control-sm" style="min-width:140px; font-size:12px;" value="${esc(r.observacion)}" placeholder="Nota..." onchange="actualizarObsVisor(${r.id}, this.value)">
+        </td>
+        <td class="text-end">
+          <button class="btn btn-sm btn-outline-dark" onclick="abrirFichaVisor(${r.id})"><i class="bi bi-eye"></i></button>
+        </td>
+      </tr>`;
+    }).join('');
+  }
+
+  function renderVisorTablaCursos(data) {
+    const thead = document.getElementById('visorCursosHead');
+    const tbody = document.getElementById('visorCursosBody');
+    const checksCols = (data.checks_asignados || []).map(c => `<th class="text-center">${esc(c.nombre)} (Al día)</th>`).join('');
+    thead.innerHTML = `<tr>
+      <th>Curso</th>
+      <th class="text-center">Matrícula Oficial</th>
+      <th class="text-center">En Visor</th>
+      <th class="text-center">Faltantes</th>
+      <th style="min-width:170px;">% Completación</th>
+      <th class="text-center">Revisados</th>
+      <th class="text-center">Pendientes</th>
+      <th class="text-center">Obs.</th>
+      <th class="text-center">PIE / Salud</th>
+      ${checksCols}
+    </tr>`;
+
+    if (!data.resumen_cursos || data.resumen_cursos.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="${9 + (data.checks_asignados || []).length}" class="text-center py-4 text-muted">Sin datos por curso.</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = data.resumen_cursos.map(c => {
+      const barColor = c.porcentaje_completacion >= 90 ? 'bg-success' : (c.porcentaje_completacion >= 60 ? 'bg-primary' : 'bg-warning');
+      const chksHtml = (data.checks_asignados || []).map(chk => `<td class="text-center">${c.checks_al_dia[chk.id] || 0}</td>`).join('');
+      return `<tr>
+        <td class="fw-bold">${esc(c.curso)}</td>
+        <td class="text-center">${c.matricula_oficial}</td>
+        <td class="text-center fw-semibold">${c.en_visor}</td>
+        <td class="text-center ${c.faltantes > 0 ? 'text-danger fw-bold' : 'text-success'}">${c.faltantes}</td>
+        <td>
+          <div class="d-flex align-items-center gap-2">
+            <div class="progress flex-grow-1" style="height:8px;">
+              <div class="progress-bar ${barColor}" style="width:${c.porcentaje_completacion}%"></div>
+            </div>
+            <span class="fw-bold" style="min-width:38px;">${c.porcentaje_completacion}%</span>
+          </div>
+        </td>
+        <td class="text-center text-primary fw-semibold">${c.revisados} <small class="text-muted">(${c.porcentaje_revisados}%)</small></td>
+        <td class="text-center text-warning fw-semibold">${c.pendientes}</td>
+        <td class="text-center text-danger">${c.observaciones}</td>
+        <td class="text-center"><small>PIE: ${c.con_pie} · Salud: ${c.con_salud}</small></td>
+        ${chksHtml}
+      </tr>`;
+    }).join('');
+  }
+
+  function renderVisorTablaFaltantes(data) {
+    const tbody = document.getElementById('visorFaltantesBody');
+    if (!data.faltantes || data.faltantes.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="3" class="text-center py-4 text-success fw-semibold">Todos los estudiantes de la lista oficial aparecen en el visor.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = data.faltantes.map(f => `<tr>
+      <td><span class="badge bg-light text-dark border">${esc(f.curso)}</span></td>
+      <td class="fw-semibold">${esc(f.nombre)}</td>
+      <td><span class="badge bg-danger-subtle text-danger">Sin registro en Visor</span></td>
+    </tr>`).join('');
+  }
+
+  async function subirPlanillaVisor(file) {
+    if (!visorActivoId) return;
+    const fd = new FormData();
+    fd.append('archivo', file);
+    showToast('Procesando planilla...', 'info');
+    try {
+      const r = await api(`/api/pendientes/visor/${visorActivoId}/importar`, { method: 'POST', body: fd });
+      showToast(`Carga lista: +${r.nuevos_agregados} nuevos, ${r.duplicados_omitidos} omitidos.`, 'success');
+      await cargarListaVisores();
+    } catch (e) {
+      showToast(e.message, 'danger');
+    }
+  }
+
+  async function actualizarEstadoVisor(regId, estado) {
+    try {
+      await api(`/api/pendientes/visor/registro/${regId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ estado_revision: estado })
+      });
+      await cargarDatosVisor();
+    } catch (e) {
+      showToast(e.message, 'danger');
+    }
+  }
+
+  async function actualizarObsVisor(regId, observacion) {
+    try {
+      await api(`/api/pendientes/visor/registro/${regId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ observacion })
+      });
+      showToast('Observación guardada', 'success');
+    } catch (e) {
+      showToast(e.message, 'danger');
+    }
+  }
+
+  function abrirFichaVisor(regId) {
+    const reg = (visorDatosActual?.registros || []).find(r => r.id === regId);
+    if (!reg) return;
+    visorFichaRegId = regId;
+    const r = reg.raw || {};
+    const v = (keys) => {
+      for (const k of keys) {
+        if (r[k] !== undefined && r[k] !== null && String(r[k]).trim() !== '') return esc(String(r[k]).trim());
+      }
+      return '<span class="text-muted fst-italic">No registrado</span>';
+    };
+    const bloque = (lbl, val) => `<div class="col-md-4"><div class="border rounded p-2 bg-light"><div class="text-muted" style="font-size:11px;">${lbl}</div><div class="fw-semibold small text-break">${val}</div></div></div>`;
+
+    document.getElementById('fichaVisorNombre').textContent = reg.nombre_completo;
+    document.getElementById('fichaVisorSub').textContent = `${reg.rut_visual} • ${reg.curso_efectivo}`;
+    const selEst = document.getElementById('fichaVisorEstado');
+    selEst.value = reg.estado_revision;
+    selEst.onchange = () => actualizarEstadoVisor(reg.id, selEst.value);
+
+    const optsOficiales = (visorDatosActual.estudiantes_oficiales || []).map(e =>
+      `<option value="${e.id}" ${reg.estudiante_id === e.id ? 'selected' : ''}>${esc(e.nombre)} (${esc(e.curso)})</option>`
+    ).join('');
+
+    document.getElementById('fichaVisorBody').innerHTML = `
+      <div class="alert alert-light border mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div>
+          <strong class="small">Vínculo con Lista Oficial:</strong>
+          <span class="badge ${reg.estudiante_id ? 'bg-success' : 'bg-warning text-dark'} ms-1">${reg.estudiante_id ? esc(reg.oficial_nombre) : 'Sin vínculo'}</span>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <select id="fichaManualEstId" class="form-select form-select-sm" style="max-width:300px;">
+            <option value="">-- Sin vínculo --</option>
+            ${optsOficiales}
+          </select>
+          <button class="btn btn-sm btn-outline-primary" onclick="guardarVinculoManualVisor()">Guardar Vínculo</button>
+        </div>
+      </div>
+      <h6 class="fw-bold text-primary mb-2">Datos del Estudiante</h6>
+      <div class="row g-2 mb-3">
+        ${bloque('RUT', esc(reg.rut_visual))}
+        ${bloque('Curso Planilla', esc(reg.curso_planilla))}
+        ${bloque('Estado Planilla', v(['Estado', 'estado', 'Estado_matricula']))}
+        ${bloque('Fecha Nacimiento', v(['Fecha_nacimiento', 'fecha_nacimiento', 'Fecha_nac']))}
+        ${bloque('Dirección', v(['Direccion', 'direccion', 'Domicilio']))}
+        ${bloque('Comuna', v(['Comuna', 'comuna']))}
+      </div>
+      <h6 class="fw-bold text-success mb-2">Salud, PIE y Etnia</h6>
+      <div class="row g-2 mb-3">
+        ${bloque('Diagnóstico PIE', v(['diagnostico_pie']))}
+        ${bloque('PIE Escuela Lenguaje', v(['diagnostico_pie_escuela_lenguaje']))}
+        ${bloque('Tipo Discapacidad', v(['pie_tipo_discapacidad']))}
+        ${bloque('Etnia Indígena', v(['tx_etnia_indigena', 'etnia']))}
+        ${bloque('Asma / Diabetes / Epilepsia', `${v(['asma'])} / ${v(['diabetes'])} / ${v(['epilepsia'])}`)}
+        ${bloque('Alergia Medicamentos', v(['alergia_medicamentos']))}
+      </div>
+      <h6 class="fw-bold text-info mb-2">Apoderados y Padres</h6>
+      <div class="row g-2">
+        ${bloque('Apoderado Titular', esc(reg.apoderado_completo))}
+        ${bloque('Teléfono Apoderado', esc(reg.telefono_apoderado || '—'))}
+        ${bloque('Email Apoderado', esc(reg.email_apoderado || '—'))}
+        ${bloque('Apoderado Suplente', `${v(['Nombre_apoderado2', 'nombre_apoderado2'])} ${v(['Paterno_apoderado2', 'paterno_apoderado2'])}`)}
+        ${bloque('Padre', `${v(['Nombre_padre', 'nombre_padre'])} ${v(['Paterno_padre', 'paterno_padre'])}`)}
+        ${bloque('Madre', `${v(['Nombre_madre', 'nombre_madre'])} ${v(['Paterno_madre', 'paterno_madre'])}`)}
+      </div>
+    `;
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalFichaVisor')).show();
+  }
+
+  async function guardarVinculoManualVisor() {
+    if (!visorFichaRegId) return;
+    const estId = document.getElementById('fichaManualEstId').value;
+    try {
+      await api(`/api/pendientes/visor/registro/${visorFichaRegId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ estudiante_id: estId || null })
+      });
+      showToast('Vínculo oficial actualizado', 'success');
+      await cargarDatosVisor();
+    } catch (e) {
+      showToast(e.message, 'danger');
+    }
+  }
+
+  function abrirModalConfigVisor(editar = false) {
+    const visor = editar ? visoresLista.find(v => String(v.id) === String(visorActivoId)) : null;
+    document.getElementById('modalConfigVisorTitle').textContent = visor ? 'Configurar Visor' : 'Nuevo Visor';
+    document.getElementById('cfgVisorId').value = visor ? visor.id : '';
+    document.getElementById('cfgVisorNombre').value = visor ? visor.nombre : '';
+    document.getElementById('cfgVisorHoja').value = visor ? (visor.hoja_preferida || 'Datos') : 'Datos';
+    document.getElementById('cfgVisorDesc').value = visor ? (visor.descripcion || '') : '';
+    document.getElementById('btnEliminarVisorModal').classList.toggle('d-none', !visor);
+
+    const asignados = new Set((visor?.campo_ids_todos || []).map(Number));
+    const campos = state.config?.campos || [];
+    document.getElementById('cfgVisorChecksList').innerHTML = campos.map(c => `
+      <div class="form-check form-check-sm">
+        <input class="form-check-input chk-visor-campo" type="checkbox" value="${c.id}" id="vChk_${c.id}" ${asignados.has(c.id) ? 'checked' : ''}>
+        <label class="form-check-label small" for="vChk_${c.id}"><strong>${esc(c.area_nombre)}</strong>: ${esc(c.nombre)}</label>
+      </div>
+    `).join('');
+
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalConfigVisor')).show();
+  }
+
+  async function guardarConfigVisor() {
+    const campo_ids_asignados = Array.from(document.querySelectorAll('.chk-visor-campo:checked')).map(el => parseInt(el.value, 10));
+    try {
+      const saved = await api('/api/pendientes/visor', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: document.getElementById('cfgVisorId').value || null,
+          anno: state.anno,
+          nombre: document.getElementById('cfgVisorNombre').value,
+          hoja_preferida: document.getElementById('cfgVisorHoja').value,
+          descripcion: document.getElementById('cfgVisorDesc').value,
+          campo_ids_asignados
+        })
+      });
+      visorActivoId = saved.id;
+      bootstrap.Modal.getInstance(document.getElementById('modalConfigVisor')).hide();
+      showToast('Visor guardado', 'success');
+      await cargarListaVisores();
+    } catch (e) {
+      showToast(e.message, 'danger');
+    }
+  }
+
+  async function eliminarVisorActual() {
+    if (!visorActivoId || !confirm('¿Eliminar este visor y todos sus registros cargados?')) return;
+    try {
+      await api(`/api/pendientes/visor/${visorActivoId}`, { method: 'DELETE' });
+      bootstrap.Modal.getInstance(document.getElementById('modalConfigVisor')).hide();
+      visorActivoId = null;
+      showToast('Visor eliminado', 'warning');
+      await cargarListaVisores();
+    } catch (e) {
+      showToast(e.message, 'danger');
+    }
+  }
+
+  async function reiniciarVisorActual() {
+    if (!visorActivoId || !confirm('¿Vaciar todos los registros importados de este visor?')) return;
+    try {
+      await api(`/api/pendientes/visor/${visorActivoId}/reiniciar`, { method: 'POST' });
+      showToast('Lista del visor reiniciada', 'info');
+      await cargarListaVisores();
+    } catch (e) {
+      showToast(e.message, 'danger');
+    }
+  }
+
+  function abrirModalCruceCheck() {
+    if (!visorActivoId) return;
+    const campos = state.config?.campos || [];
+    document.getElementById('cruceCampoId').innerHTML = campos.map(c =>
+      `<option value="${c.id}">${esc(c.area_nombre)} — ${esc(c.nombre)}</option>`
+    ).join('');
+    document.getElementById('crucePreviewWrap').classList.add('d-none');
+    document.getElementById('btnAplicarCruce').classList.add('d-none');
+    crucePreviewItems = [];
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCruceCheck')).show();
+  }
+
+  async function previsualizarCruceCheck() {
+    try {
+      const data = await api(`/api/pendientes/visor/${visorActivoId}/cruce/previsualizar`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          campo_id: document.getElementById('cruceCampoId').value,
+          criterio_estado: document.getElementById('cruceCriterioEstado').value,
+          accion: document.getElementById('cruceAccion').value,
+          observacion_defecto: document.getElementById('cruceObsDefecto').value
+        })
+      });
+      crucePreviewItems = data.items || [];
+      document.getElementById('crucePreviewWrap').classList.remove('d-none');
+      document.getElementById('crucePreviewResumen').innerHTML =
+        `Cumplen criterio: <strong>${data.resumen.total_criterio}</strong> · Emparejados con lista oficial: <strong>${data.resumen.emparejados}</strong> · Sin coincidencia: <strong>${data.resumen.sin_match}</strong> · Con cambio de estado: <strong>${data.resumen.con_cambio}</strong>`;
+      document.getElementById('crucePreviewBody').innerHTML = crucePreviewItems.map((it, idx) => `
+        <tr>
+          <td><input type="checkbox" class="chk-cruce-item" data-idx="${idx}" checked></td>
+          <td class="font-monospace">${esc(it.rut_visual)}</td>
+          <td>${esc(it.estudiante_nombre)}</td>
+          <td>${esc(it.curso)}</td>
+          <td>${esc(it.estado_visor)}</td>
+          <td><span class="badge bg-secondary-subtle text-dark">${esc(it.estado_anterior)}</span></td>
+          <td><span class="badge ${it.cambiara ? 'bg-primary' : 'bg-light text-muted'}">${esc(it.estado_nuevo)}</span></td>
+        </tr>
+      `).join('');
+      document.getElementById('btnAplicarCruce').classList.toggle('d-none', crucePreviewItems.length === 0);
+    } catch (e) {
+      showToast(e.message, 'danger');
+    }
+  }
+
+  function toggleTodosCruce(checked) {
+    document.querySelectorAll('.chk-cruce-item').forEach(cb => { cb.checked = checked; });
+  }
+
+  async function aplicarCruceCheck() {
+    const seleccionados = [];
+    document.querySelectorAll('.chk-cruce-item:checked').forEach(cb => {
+      const it = crucePreviewItems[parseInt(cb.getAttribute('data-idx'), 10)];
+      if (it) seleccionados.push({ estudiante_id: it.estudiante_id, aplicar: true, observacion: it.observacion });
+    });
+    if (seleccionados.length === 0) return showToast('No hay registros seleccionados.', 'warning');
+
+    try {
+      const res = await api(`/api/pendientes/visor/${visorActivoId}/cruce/aplicar`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          campo_id: document.getElementById('cruceCampoId').value,
+          accion: document.getElementById('cruceAccion').value,
+          observacion_defecto: document.getElementById('cruceObsDefecto').value,
+          items: seleccionados
+        })
+      });
+      bootstrap.Modal.getInstance(document.getElementById('modalCruceCheck')).hide();
+      showToast(`Cruce aplicado: ${res.aplicados} actualizados en Control de Pendientes.`, 'success');
+      await cargarDatosVisor();
+      await cargarMatriz();
+    } catch (e) {
+      showToast(e.message, 'danger');
+    }
+  }
+
+  function exportarVisor(formato, vista) {
+    if (!visorActivoId) return;
+    window.location.href = `/api/pendientes/visor/${visorActivoId}/exportar?formato=${encodeURIComponent(formato)}&vista=${encodeURIComponent(vista)}`;
   }
 
   document.addEventListener('DOMContentLoaded', init);

@@ -8,6 +8,7 @@ const router = express.Router();
 const xlsx = require('xlsx');
 const multer = require('multer');
 const pendientesService = require('../services/pendientes');
+const pendientesVisor = require('../services/pendientes_visor');
 const auditoria = require('../services/auditoria');
 
 const uploadXlsx = multer({
@@ -421,6 +422,190 @@ router.post('/revisores', async (req, res) => {
         res.json(r);
     } catch (e) {
         res.status(400).json({ error: e.message });
+    }
+});
+
+// ============================================================================
+// 11. SUBMÓDULO VISOR, CRUCE DE DATOS Y ESTADÍSTICAS POR CURSO
+// ============================================================================
+
+router.get('/visor/lista', async (req, res) => {
+    try {
+        const visores = await pendientesVisor.listarVisores(req.query.anno, req.user);
+        res.json({ visores });
+    } catch (e) {
+        res.status(e.statusCode || 500).json({ error: e.message });
+    }
+});
+
+router.post('/visor', async (req, res) => {
+    if (!req.esAdmin) {
+        return res.status(403).json({ error: 'Solo administradores o directivos pueden configurar visores.' });
+    }
+    try {
+        const visor = await pendientesVisor.guardarVisor(req.body, req.user);
+        auditoria.registrarAuditoria({
+            req,
+            modulo: 'Control de Pendientes',
+            accion: req.body.id ? 'Editar Visor' : 'Crear Visor',
+            nivel: 'info',
+            entidad: 'pendientes_visores',
+            entidad_id: String(visor.id),
+            descripcion: `Visor "${visor.nombre}" guardado para el año ${visor.anno}.`
+        });
+        res.json(visor);
+    } catch (e) {
+        res.status(400).json({ error: e.message });
+    }
+});
+
+router.delete('/visor/:id', async (req, res) => {
+    if (!req.esAdmin) {
+        return res.status(403).json({ error: 'Solo administradores o directivos pueden eliminar visores.' });
+    }
+    try {
+        await pendientesVisor.eliminarVisor(req.params.id);
+        res.json({ ok: true });
+    } catch (e) {
+        res.status(400).json({ error: e.message });
+    }
+});
+
+router.post('/visor/:id/reiniciar', async (req, res) => {
+    if (!req.esAdmin) {
+        return res.status(403).json({ error: 'Solo administradores o directivos pueden reiniciar la lista del visor.' });
+    }
+    try {
+        await pendientesVisor.reiniciarRegistrosVisor(req.params.id);
+        auditoria.registrarAuditoria({
+            req,
+            modulo: 'Control de Pendientes',
+            accion: 'Reiniciar Lista Visor',
+            nivel: 'warning',
+            entidad: 'pendientes_visores',
+            entidad_id: String(req.params.id),
+            descripcion: `Se vaciaron los registros del visor ID ${req.params.id}.`
+        });
+        res.json({ ok: true });
+    } catch (e) {
+        res.status(400).json({ error: e.message });
+    }
+});
+
+router.get('/visor/:id/datos', async (req, res) => {
+    try {
+        const data = await pendientesVisor.obtenerDatosVisor({
+            visor_id: req.params.id,
+            curso: req.query.curso,
+            estado: req.query.estado,
+            solo_nuevos: req.query.solo_nuevos === '1',
+            match_estado: req.query.match_estado,
+            busqueda: req.query.busqueda,
+            user: req.user
+        });
+        res.json(data);
+    } catch (e) {
+        res.status(e.statusCode || 500).json({ error: e.message });
+    }
+});
+
+router.post('/visor/:id/importar', uploadXlsx.single('archivo'), async (req, res) => {
+    try {
+        if (!req.file || !req.file.buffer) {
+            return res.status(400).json({ error: 'Debe adjuntar un archivo (.xlsx, .xls o .csv).' });
+        }
+        const resultado = await pendientesVisor.importarPlanillaVisor({
+            visor_id: req.params.id,
+            buffer: req.file.buffer,
+            fileName: req.file.originalname,
+            user: req.user
+        });
+        auditoria.registrarAuditoria({
+            req,
+            modulo: 'Control de Pendientes',
+            accion: 'Importar Planilla en Visor',
+            nivel: 'info',
+            entidad: 'pendientes_visor_lotes',
+            entidad_id: String(resultado.lote_id),
+            descripcion: `Importación en visor ${req.params.id} (${req.file.originalname}): +${resultado.nuevos_agregados} nuevos, ${resultado.duplicados_omitidos} duplicados.`,
+            detalles: resultado
+        });
+        res.json(resultado);
+    } catch (e) {
+        res.status(e.statusCode || 400).json({ error: e.message });
+    }
+});
+
+router.patch('/visor/registro/:regId', async (req, res) => {
+    try {
+        const updated = await pendientesVisor.actualizarRegistroVisor({
+            id: req.params.regId,
+            estado_revision: req.body.estado_revision,
+            observacion: req.body.observacion,
+            estudiante_id: req.body.estudiante_id,
+            user: req.user
+        });
+        res.json(updated);
+    } catch (e) {
+        res.status(e.statusCode || 400).json({ error: e.message });
+    }
+});
+
+router.post('/visor/:id/cruce/previsualizar', async (req, res) => {
+    try {
+        const data = await pendientesVisor.previsualizarCruceCheck({
+            visor_id: req.params.id,
+            campo_id: req.body.campo_id,
+            criterio_estado: req.body.criterio_estado,
+            accion: req.body.accion,
+            observacion_defecto: req.body.observacion_defecto,
+            user: req.user
+        });
+        res.json(data);
+    } catch (e) {
+        res.status(e.statusCode || 400).json({ error: e.message });
+    }
+});
+
+router.post('/visor/:id/cruce/aplicar', express.json({ limit: '5mb' }), async (req, res) => {
+    try {
+        const resultado = await pendientesVisor.aplicarCruceCheck({
+            visor_id: req.params.id,
+            campo_id: req.body.campo_id,
+            accion: req.body.accion,
+            observacion_defecto: req.body.observacion_defecto,
+            items: req.body.items,
+            user: req.user
+        });
+        auditoria.registrarAuditoria({
+            req,
+            modulo: 'Control de Pendientes',
+            accion: 'Cruce Visor a Check',
+            nivel: resultado.accion === 'bloquear' ? 'warning' : 'info',
+            entidad: 'pendientes_registros',
+            entidad_id: `visor_${req.params.id}_campo_${resultado.campo_id}`,
+            descripcion: `Cruce desde Visor ${req.params.id} hacia "${resultado.area_nombre} - ${resultado.campo_nombre}": ${resultado.aplicados} actualizados.`,
+            detalles: resultado
+        });
+        res.json(resultado);
+    } catch (e) {
+        res.status(e.statusCode || 400).json({ error: e.message });
+    }
+});
+
+router.get('/visor/:id/exportar', async (req, res) => {
+    try {
+        const { buffer, filename, contentType } = await pendientesVisor.exportarVisor({
+            visor_id: req.params.id,
+            formato: req.query.formato || 'xlsx',
+            vista: req.query.vista || 'registros',
+            user: req.user
+        });
+        res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+        res.setHeader('Content-Type', contentType);
+        res.send(buffer);
+    } catch (e) {
+        res.status(e.statusCode || 500).json({ error: e.message });
     }
 });
 

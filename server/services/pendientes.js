@@ -546,6 +546,9 @@ async function inicializarTablasPendientes() {
     if (!countAreas || countAreas.total === 0) {
         await aplicarConfiguracionEstandar(false);
     }
+
+    const visorService = require('./pendientes_visor');
+    await visorService.inicializarTablasVisor();
 }
 
 async function aplicarConfiguracionEstandar(resetExistente = false) {
@@ -1917,5 +1920,17 @@ module.exports = {
     obtenerRevisionBloqueos,
     generarPlantillaCargaMasiva,
     previsualizarCargaMasiva,
-    aplicarCargaMasiva
+    aplicarCargaMasiva,
+    dbRun,
+    dbGet,
+    dbAll,
+    normalizarTexto,
+    normCursoCmp,
+    tokenizarNombre,
+    claveTokens,
+    safeJsonParse,
+    emparejarEstudiante,
+    evaluarSiPendiente,
+    obtenerCampoConArea,
+    resolverEstadoValorParaAccion
 };
