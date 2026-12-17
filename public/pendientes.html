@@ -1583,6 +1583,9 @@
       bootstrap.Modal.getInstance(document.getElementById('modalObs')).hide();
       showToast('Observación guardada', 'success');
       await cargarMatriz();
+      if (document.getElementById('tab-visor')?.classList.contains('active')) {
+        await cargarDatosVisor();
+      }
     } catch (e) {
       showToast(e.message, 'danger');
     }
@@ -2657,10 +2660,16 @@
 
       const chksHtml = (data.checks_asignados || []).map(c => {
         const ch = r.checks[c.id];
-        if (!ch) return `<span class="badge bg-light text-muted border px-2 py-1">${esc(c.nombre)}: Sin vínculo</span>`;
+        if (!ch) {
+          return `<span class="badge bg-light text-muted border px-2 py-1" style="cursor:context-menu;" oncontextmenu="abrirMenuCheckVisor(event, ${r.id}, ${c.id})" title="Sin vínculo con lista oficial">${esc(c.nombre)}: Sin vínculo</span>`;
+        }
+        if (ch.estado === 'no_aplica') {
+          return `<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle px-2 py-1" style="cursor:context-menu;" oncontextmenu="abrirMenuCheckVisor(event, ${r.id}, ${c.id})" title="Clic derecho para cambiar">${esc(c.nombre)}: No aplica</span>`;
+        }
+        const valTxt = ch.valor ? ` (${esc(ch.valor)})` : '';
         return ch.es_pendiente
-          ? `<span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1"><i class="bi bi-x-circle me-1"></i>${esc(c.nombre)}: Pendiente</span>`
-          : `<span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1"><i class="bi bi-check-circle me-1"></i>${esc(c.nombre)}: Al día</span>`;
+          ? `<span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1" style="cursor:context-menu;" oncontextmenu="abrirMenuCheckVisor(event, ${r.id}, ${c.id})" title="Clic derecho para modificar"><i class="bi bi-x-circle me-1"></i>${esc(c.nombre)}: Pendiente${valTxt}</span>`
+          : `<span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1" style="cursor:context-menu;" oncontextmenu="abrirMenuCheckVisor(event, ${r.id}, ${c.id})" title="Clic derecho para modificar"><i class="bi bi-check-circle me-1"></i>${esc(c.nombre)}: Al día${valTxt}</span>`;
       }).join('');
 
       const telefonos = extraerTelefonosVisor(r);
@@ -3142,7 +3151,92 @@
     window.location.href = `/api/pendientes/visor/${visorActivoId}/exportar?formato=${encodeURIComponent(formato)}&vista=${encodeURIComponent(vista)}`;
   }
 
+  function cerrarMenuCheckVisor() {
+    const m = document.getElementById('visorCheckContextMenu');
+    if (m) m.classList.remove('show');
+  }
+
+  function abrirMenuCheckVisor(ev, regId, campoId) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const reg = (visorDatosActual?.registros || []).find(r => r.id === regId);
+    const campo = (visorDatosActual?.checks_asignados || []).find(c => c.id === campoId);
+    if (!reg || !campo) return;
+
+    if (!reg.estudiante_id) {
+      showToast('Vincula primero al estudiante con la lista oficial (botón Ver Ficha).', 'warning');
+      return;
+    }
+
+    const ch = reg.checks[campoId] || { estado: 'pendiente', valor: '', observacion: '' };
+    const menu = document.getElementById('visorCheckContextMenu');
+
+    const opcionesHtml = [];
+    if (campo.tipo === 'seleccion' && Array.isArray(campo.opciones) && campo.opciones.length > 0) {
+      campo.opciones.forEach(op => {
+        const act = ch.valor === op ? 'active' : '';
+        opcionesHtml.push(`<button type="button" class="dropdown-item small ${act}" onclick="aplicarCambioCheckVisor(${reg.estudiante_id}, ${campo.id}, 'al_dia', '${esc(op).replace(/'/g, "\\'")}')"><i class="bi bi-check2 me-2"></i>${esc(op)}</button>`);
+      });
+      opcionesHtml.push('<div class="dropdown-divider"></div>');
+      opcionesHtml.push(`<button type="button" class="dropdown-item small text-danger" onclick="aplicarCambioCheckVisor(${reg.estudiante_id}, ${campo.id}, 'pendiente', '')"><i class="bi bi-x-circle me-2"></i>Marcar Pendiente</button>`);
+    } else if (campo.tipo === 'checkbox_pendiente_si') {
+      opcionesHtml.push(`<button type="button" class="dropdown-item small text-success ${ch.estado === 'al_dia' ? 'fw-bold' : ''}" onclick="aplicarCambioCheckVisor(${reg.estudiante_id}, ${campo.id}, 'al_dia', 'No')"><i class="bi bi-check-circle me-2"></i>Al día (No)</button>`);
+      opcionesHtml.push(`<button type="button" class="dropdown-item small text-danger ${ch.estado === 'pendiente' ? 'fw-bold' : ''}" onclick="aplicarCambioCheckVisor(${reg.estudiante_id}, ${campo.id}, 'pendiente', 'Sí')"><i class="bi bi-x-circle me-2"></i>Pendiente (Sí)</button>`);
+    } else {
+      const lblOk = campo.tipo === 'checkbox' ? 'Entregado / Al día (Sí)' : 'Al día / Cumplido';
+      const lblPend = campo.tipo === 'checkbox' ? 'Pendiente (No)' : 'Pendiente';
+      const valOk = campo.tipo === 'checkbox' ? 'Sí' : '';
+      const valPend = campo.tipo === 'checkbox' ? 'No' : '';
+      opcionesHtml.push(`<button type="button" class="dropdown-item small text-success ${ch.estado === 'al_dia' ? 'fw-bold' : ''}" onclick="aplicarCambioCheckVisor(${reg.estudiante_id}, ${campo.id}, 'al_dia', '${valOk}')"><i class="bi bi-check-circle me-2"></i>${lblOk}</button>`);
+      opcionesHtml.push(`<button type="button" class="dropdown-item small text-danger ${ch.estado === 'pendiente' ? 'fw-bold' : ''}" onclick="aplicarCambioCheckVisor(${reg.estudiante_id}, ${campo.id}, 'pendiente', '${valPend}')"><i class="bi bi-x-circle me-2"></i>${lblPend}</button>`);
+    }
+
+    opcionesHtml.push(`<button type="button" class="dropdown-item small text-secondary ${ch.estado === 'no_aplica' ? 'fw-bold' : ''}" onclick="aplicarCambioCheckVisor(${reg.estudiante_id}, ${campo.id}, 'no_aplica', '')"><i class="bi bi-dash-circle me-2"></i>No aplica</button>`);
+    opcionesHtml.push('<div class="dropdown-divider"></div>');
+    opcionesHtml.push(`<button type="button" class="dropdown-item small" id="btnVisorCtxObs"><i class="bi bi-chat-left-text me-2"></i>Editar observación...</button>`);
+
+    menu.innerHTML = `<div class="dropdown-header text-truncate fw-bold text-dark" style="max-width:240px;">${esc(campo.nombre)}</div>${opcionesHtml.join('')}`;
+    menu.querySelector('#btnVisorCtxObs').onclick = () => {
+      cerrarMenuCheckVisor();
+      abrirModalObs(reg.estudiante_id, campo.id, esc(reg.oficial_nombre || reg.nombre_completo), esc(campo.nombre), ch.estado, ch.observacion || '', true);
+    };
+
+    menu.classList.add('show');
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const mw = menu.offsetWidth || 220;
+    const mh = menu.offsetHeight || 180;
+    const left = Math.min(ev.clientX, vw - mw - 10);
+    const top = Math.min(ev.clientY, vh - mh - 10);
+    menu.style.left = `${Math.max(8, left)}px`;
+    menu.style.top = `${Math.max(8, top)}px`;
+  }
+
+  async function aplicarCambioCheckVisor(estId, campoId, estado, valor) {
+    cerrarMenuCheckVisor();
+    try {
+      await api('/api/pendientes/registro', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          estudiante_id: estId,
+          campo_id: campoId,
+          anno: state.anno,
+          estado,
+          valor
+        })
+      });
+      showToast('Estado actualizado', 'success');
+      await cargarDatosVisor();
+    } catch (e) {
+      showToast(e.message, 'danger');
+    }
+  }
+
+  document.addEventListener('click', cerrarMenuCheckVisor);
+  document.addEventListener('scroll', cerrarMenuCheckVisor, true);
   document.addEventListener('DOMContentLoaded', init);
 </script>
+<div id="visorCheckContextMenu" class="dropdown-menu shadow-lg" style="position:fixed; z-index:2050; min-width:220px;"></div>
 </body>
 </html>
