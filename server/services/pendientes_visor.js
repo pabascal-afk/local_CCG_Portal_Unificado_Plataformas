@@ -34,10 +34,18 @@ async function inicializarTablasVisor() {
         descripcion TEXT DEFAULT '',
         campo_ids_asignados TEXT DEFAULT '[]',
         hoja_preferida TEXT DEFAULT 'Datos',
+        promover_cursos INTEGER DEFAULT 0,
         creado_por_email TEXT DEFAULT '',
         creado_en DATETIME DEFAULT CURRENT_TIMESTAMP,
         activo INTEGER DEFAULT 1
     )`);
+
+    try {
+        const cols = await dbAll('PRAGMA table_info(pendientes_visores)');
+        if (!cols.some(c => c.name === 'promover_cursos')) {
+            await dbRun('ALTER TABLE pendientes_visores ADD COLUMN promover_cursos INTEGER DEFAULT 0');
+        }
+    } catch (e) {}
 
     await dbRun(`CREATE TABLE IF NOT EXISTS pendientes_visor_lotes (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -193,7 +201,73 @@ function resolverCursoCanonico(raw, mapaOficial) {
     if (mMed) return `${NUM_TO_ROMAN[mMed[1]]}° Medio ${mMed[2].toUpperCase()}`;
     const mBas = key.match(/^basico_([1-8])_([a-z])$/);
     if (mBas) return `${mBas[1]}° Básico ${mBas[2].toUpperCase()}`;
+    const mKin = key.match(/^k_([a-z])$/);
+    if (mKin) return `Kinder ${mKin[1].toUpperCase()}`;
+    const mPk = key.match(/^pk_([a-z])$/);
+    if (mPk) return `Pre-Kinder ${mPk[1].toUpperCase()}`;
     return raw || 'Sin curso';
+}
+
+function promoverCursoSiguiente(raw, mapaOficial) {
+    const key = claveCanonicaCurso(raw);
+    let nextKey = null;
+
+    let m = key.match(/^pk_([a-z]?)$/);
+    if (m) nextKey = `k_${m[1] || ''}`;
+
+    if (!nextKey) {
+        m = key.match(/^k_([a-z]?)$/);
+        if (m) nextKey = `basico_1_${m[1] || ''}`;
+    }
+    if (!nextKey) {
+        m = key.match(/^basico_([1-8])_([a-z])$/);
+        if (m) {
+            const g = parseInt(m[1], 10);
+            nextKey = g < 8 ? `basico_${g + 1}_${m[2]}` : `medio_1_${m[2]}`;
+        }
+    }
+    if (!nextKey) {
+        m = key.match(/^medio_([1-4])_([a-z])$/);
+        if (m) {
+            const g = parseInt(m[1], 10);
+            if (g >= 4) return null; // IV° Medio egresa, no se considera
+            nextKey = `medio_${g + 1}_${m[2]}`;
+        }
+    }
+
+    if (!nextKey) return resolverCursoCanonico(raw, mapaOficial);
+    if (mapaOficial && mapaOficial.has(nextKey)) return mapaOficial.get(nextKey);
+
+    const mMed = nextKey.match(/^medio_([1-4])_([a-z])$/);
+    if (mMed) return `${NUM_TO_ROMAN[mMed[1]]}° Medio ${mMed[2].toUpperCase()}`;
+    const mBas = nextKey.match(/^basico_([1-8])_([a-z])$/);
+    if (mBas) return `${mBas[1]}° Básico ${mBas[2].toUpperCase()}`;
+    const mKin = nextKey.match(/^k_([a-z])$/);
+    if (mKin) return `Kinder ${mKin[1].toUpperCase()}`;
+    return raw;
+}
+
+function prepararEstudiantesParaVisor(estudiantesOficiales, promoverCursos, mapaCursos) {
+    if (!promoverCursos) {
+        return (estudiantesOficiales || []).map(e => ({
+            ...e,
+            curso_origen: e.curso,
+            curso_proyectado: resolverCursoCanonico(e.curso, mapaCursos)
+        }));
+    }
+    const lista = [];
+    for (const e of (estudiantesOficiales || [])) {
+        const proy = promoverCursoSiguiente(e.curso, mapaCursos);
+        if (!proy) continue; // Excluir IV° Medio
+        lista.push({
+            ...e,
+            curso_origen: e.curso,
+            curso_proyectado: proy,
+            curso: proy,
+            curso_normalizado: normalizarTexto(proy)
+        });
+    }
+    return lista;
 }
 
 // ============================================================================
@@ -225,7 +299,7 @@ async function listarVisores(anno, user) {
     });
 }
 
-async function guardarVisor({ id, anno, nombre, descripcion, campo_ids_asignados, hoja_preferida }, user) {
+async function guardarVisor({ id, anno, nombre, descripcion, campo_ids_asignados, hoja_preferida, promover_cursos }, user) {
     const annoNum = parseInt(anno, 10) || await obtenerAnnoActivo();
     const nom = String(nombre || '').trim();
     if (!nom) throw new Error('El nombre del visor es obligatorio.');
@@ -234,21 +308,43 @@ async function guardarVisor({ id, anno, nombre, descripcion, campo_ids_asignados
         ? [...new Set(campo_ids_asignados.map(x => parseInt(x, 10)).filter(n => !isNaN(n)))]
         : [];
     const hoja = String(hoja_preferida || 'Datos').trim() || 'Datos';
+    const promFlag = promover_cursos ? 1 : 0;
 
     if (id) {
         await dbRun(
             `UPDATE pendientes_visores
-             SET nombre = ?, descripcion = ?, campo_ids_asignados = ?, hoja_preferida = ?, anno = ?
+             SET nombre = ?, descripcion = ?, campo_ids_asignados = ?, hoja_preferida = ?, anno = ?, promover_cursos = ?
              WHERE id = ?`,
-            [nom, String(descripcion || '').trim(), JSON.stringify(campoIds), hoja, annoNum, id]
+            [nom, String(descripcion || '').trim(), JSON.stringify(campoIds), hoja, annoNum, promFlag, id]
         );
+        // Re-emparejar registros sin match o sugeridos contra la nómina (promovida o normal)
+        const regs = await dbAll(
+            "SELECT id, nombre_completo, curso_planilla FROM pendientes_visor_registros WHERE visor_id = ? AND tipo_match IN ('no_encontrado', 'sugerido')",
+            [id]
+        );
+        if (regs.length > 0) {
+            const estRaw = (await listarEstudiantesAsistencia(annoNum, 'TODOS')).filter(e => !e.retirado);
+            const mapaC = construirMapaCursosOficiales(estRaw);
+            const estBase = prepararEstudiantesParaVisor(estRaw, Boolean(promFlag), mapaC);
+            const idx = construirIndiceEstudiantes(estBase);
+            for (const rg of regs) {
+                const cNorm = resolverCursoCanonico(rg.curso_planilla, mapaC);
+                const m = emparejarEstudiante(rg.nombre_completo, cNorm === 'Sin curso' ? '' : cNorm, estBase, idx);
+                if (m.estudiante) {
+                    await dbRun(
+                        'UPDATE pendientes_visor_registros SET estudiante_id = ?, tipo_match = ? WHERE id = ?',
+                        [m.estudiante.id, m.tipo_match, rg.id]
+                    );
+                }
+            }
+        }
         return dbGet('SELECT * FROM pendientes_visores WHERE id = ?', [id]);
     }
 
     const ins = await dbRun(
-        `INSERT INTO pendientes_visores (anno, nombre, descripcion, campo_ids_asignados, hoja_preferida, creado_por_email)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [annoNum, nom, String(descripcion || '').trim(), JSON.stringify(campoIds), hoja, user?.email || '']
+        `INSERT INTO pendientes_visores (anno, nombre, descripcion, campo_ids_asignados, hoja_preferida, promover_cursos, creado_por_email)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [annoNum, nom, String(descripcion || '').trim(), JSON.stringify(campoIds), hoja, promFlag, user?.email || '']
     );
     return dbGet('SELECT * FROM pendientes_visores WHERE id = ?', [ins.lastID]);
 }
@@ -298,9 +394,10 @@ async function importarPlanillaVisor({ visor_id, buffer, fileName, user }) {
     );
     const existentesSet = new Set(existentesRows.map(r => r.rut_normalizado));
 
-    const estudiantesOficiales = (await listarEstudiantesAsistencia(visor.anno, 'TODOS')).filter(e => !e.retirado);
+    const estudiantesRaw = (await listarEstudiantesAsistencia(visor.anno, 'TODOS')).filter(e => !e.retirado);
+    const mapaCursos = construirMapaCursosOficiales(estudiantesRaw);
+    const estudiantesOficiales = prepararEstudiantesParaVisor(estudiantesRaw, Boolean(visor.promover_cursos), mapaCursos);
     const indice = construirIndiceEstudiantes(estudiantesOficiales);
-    const mapaCursos = construirMapaCursosOficiales(estudiantesOficiales);
 
     let nuevosCount = 0;
     let duplicadosCount = 0;
@@ -452,8 +549,10 @@ async function obtenerDatosVisor({ visor_id, curso = '', estado = '', solo_nuevo
         [visor_id]
     );
 
-    const estudiantesOficiales = (await listarEstudiantesAsistencia(visor.anno, 'TODOS')).filter(e => !e.retirado);
-    const mapaCursos = construirMapaCursosOficiales(estudiantesOficiales);
+    const estudiantesRaw = (await listarEstudiantesAsistencia(visor.anno, 'TODOS')).filter(e => !e.retirado);
+    const mapaCursos = construirMapaCursosOficiales(estudiantesRaw);
+    const promover = Boolean(visor.promover_cursos);
+    const estudiantesOficiales = prepararEstudiantesParaVisor(estudiantesRaw, promover, mapaCursos);
 
     // Consultar registros de Control de Pendientes para estudiantes emparejados y checks asignados
     const estEmparejadosIds = [...new Set(registrosRaw.map(r => r.estudiante_id).filter(Boolean))];
@@ -495,7 +594,11 @@ async function obtenerDatosVisor({ visor_id, curso = '', estado = '', solo_nuevo
         }
 
         const esNuevo = ultimoLote ? r.lote_id === ultimoLote.id : false;
-        const cursoEfectivo = resolverCursoCanonico(r.oficial_curso || r.curso_planilla || 'Sin curso', mapaCursos);
+        const cursoOrigen = r.oficial_curso ? resolverCursoCanonico(r.oficial_curso, mapaCursos) : null;
+        const cursoProyectadoOficial = (promover && r.oficial_curso)
+            ? promoverCursoSiguiente(r.oficial_curso, mapaCursos)
+            : cursoOrigen;
+        const cursoEfectivo = resolverCursoCanonico(cursoProyectadoOficial || r.curso_planilla || 'Sin curso', mapaCursos);
 
         // Indicadores adicionales de planilla (PIE / Salud)
         const diagPie = obtenerValorRow(raw, ['diagnostico_pie', 'diagnostico_pie_escuela_lenguaje', 'pie_tipo_discapacidad']);
@@ -515,7 +618,10 @@ async function obtenerDatosVisor({ visor_id, curso = '', estado = '', solo_nuevo
             rut_visual: r.rut_visual,
             nombre_completo: r.nombre_completo,
             curso_planilla: r.curso_planilla,
+            curso_origen: cursoOrigen,
             curso_efectivo: cursoEfectivo,
+            anno_origen: visor.anno,
+            anno_destino: promover ? visor.anno + 1 : visor.anno,
             apoderado_completo: r.apoderado_completo,
             telefono_apoderado: r.telefono_apoderado,
             email_apoderado: r.email_apoderado,

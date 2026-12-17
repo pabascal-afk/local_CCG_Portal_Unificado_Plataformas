@@ -767,6 +767,15 @@
           <label class="form-label small fw-semibold">Descripción</label>
           <input type="text" id="cfgVisorDesc" class="form-control form-control-sm" placeholder="Breve descripción del proceso o planilla">
         </div>
+        <div class="form-check form-switch mb-3 p-2 border rounded bg-light">
+          <input class="form-check-input ms-0 me-2" type="checkbox" id="cfgVisorPromover">
+          <label class="form-check-label small fw-semibold" for="cfgVisorPromover">
+            Modo Promoción (Año siguiente: ej. Matrículas 2027 sobre nómina 2026)
+          </label>
+          <div class="text-muted" style="font-size:11px; margin-left: 2.2rem;">
+            Promueve cada estudiante al curso siguiente con la misma letra (Kinder → 1° Básico, 8° → I° Medio, etc.) y excluye los IV° Medios egresados.
+          </div>
+        </div>
         <div>
           <label class="form-label small fw-semibold">Checks de Control de Pendientes vinculados (se mostrarán en la tabla del visor)</label>
           <div id="cfgVisorChecksList" class="border rounded p-2" style="max-height:220px; overflow-y:auto;"></div>
@@ -2682,6 +2691,11 @@
           `).join('')
         : `<span class="text-muted small fst-italic">Sin teléfonos registrados en ficha</span>`;
 
+      const promover = Boolean(data.visor?.promover_cursos);
+      const cursoTagsHtml = promover
+        ? `${r.curso_origen ? `<span class="badge bg-secondary-subtle text-dark border px-2 py-1" style="font-size:12px;">${esc(r.curso_origen)} ${r.anno_origen}</span><i class="bi bi-arrow-right text-muted small"></i>` : ''}<span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1" style="font-size:12.5px;">${esc(r.curso_efectivo)} ${r.anno_destino}</span>`
+        : `<span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1" style="font-size:12.5px;">${esc(r.curso_efectivo)}</span>`;
+
       return `
         <div class="card-custom p-3 p-md-4 ${r.es_nuevo ? 'bg-success-subtle bg-opacity-10' : ''}" style="border-left: 5px solid ${borderColor};">
           <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-2">
@@ -2689,7 +2703,7 @@
               <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
                 <span class="fw-bold" style="font-size:16.5px;">${esc(r.nombre_completo)}</span>
                 ${r.es_nuevo ? '<span class="badge bg-success">NUEVO</span>' : ''}
-                <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1" style="font-size:12.5px;">${esc(r.curso_efectivo)}</span>
+                ${cursoTagsHtml}
                 ${matchBadge}
               </div>
               <div class="text-muted small d-flex flex-wrap gap-3">
@@ -2781,7 +2795,10 @@
       return;
     }
     tbody.innerHTML = data.faltantes.map(f => `<tr>
-      <td><span class="badge bg-light text-dark border">${esc(f.curso)}</span></td>
+      <td>
+        <span class="badge bg-light text-dark border">${esc(f.curso)}</span>
+        ${f.curso_origen && f.curso_origen !== f.curso ? `<small class="text-muted ms-1">(${data.visor?.anno || ''}: ${esc(f.curso_origen)})</small>` : ''}
+      </td>
       <td class="fw-semibold">${esc(f.nombre)}</td>
       <td><span class="badge bg-danger-subtle text-danger">Sin registro en Visor</span></td>
     </tr>`).join('');
@@ -2876,10 +2893,27 @@
       `<option value="${e.id}" ${reg.estudiante_id === e.id ? 'selected' : ''}>${esc(e.nombre)} (${esc(e.curso)})</option>`
     ).join('');
 
-    // Campos dinámicos de emergencias (cualquier columna en raw que contenga "emergenc" o "urgenc" o "cesfam" o "prevision" o "isapre")
     const extrasEmerg = rEntries
-      .filter(([, nk, val]) => val !== '' && /(emergenc|urgenc|cesfam|consultorio|prevision|fonasa|isapre|grupo_sanguineo|sanguineo)/.test(nk))
+      .filter(([, nk, val]) => val !== '' && /(emergenc|urgenc|cesfam|consultorio|prevision|fonasa|isapre|gruposanguineo|sanguineo|alergia|enfermedad|medicamento|patologia|salud)/.test(nk))
       .map(([k, , val]) => bloque(esc(k.replace(/_/g, ' ')), esc(String(val))));
+
+    const contactoEmerg = getVal(['Contacto_emergencia', 'Nombre_emergencia', 'Persona_emergencia', 'En_caso_emergencia', 'Emergencia_nombre', 'Apoderado_emergencia', 'Emergencia']);
+    const telEmerg = getVal(['Telefono_emergencia', 'Tel_emergencia', 'Fono_emergencia', 'Celular_emergencia', 'Emergencia_telefono', 'Numero_emergencia']);
+    const parEmerg = getVal(['Parentesco_emergencia', 'Relacion_emergencia']);
+
+    const ap2Nom = fullNom('apoderado2');
+    const ap2Tel = getVal(['Telefono_apoderado2', 'Celular_apoderado2']);
+    const respaldoEmergHtml = (!contactoEmerg && !telEmerg)
+      ? `<div class="col-12"><div class="alert alert-warning py-2 px-3 small mb-0">
+           <i class="bi bi-info-circle me-1"></i> La planilla no incluye columna específica de emergencia.
+           <strong>Contactos de respaldo:</strong> Apoderado Titular: <strong>${esc(reg.apoderado_completo)}</strong> (${esc(reg.telefono_apoderado || 'Sin teléfono')})
+           ${!ap2Nom.includes('No registrado') ? ` · Suplente: <strong>${ap2Nom}</strong> (${esc(ap2Tel || 'Sin teléfono')})` : ''}
+         </div></div>`
+      : '';
+
+    const camposAdicionales = rEntries
+      .filter(([, , val]) => val !== undefined && val !== null && String(val).trim() !== '')
+      .map(([k, , val]) => bloque(esc(k.replace(/_/g, ' ')), esc(String(val)), 'col-md-3'));
 
     document.getElementById('fichaVisorBody').innerHTML = `
       <div class="alert alert-light border mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
@@ -2902,20 +2936,29 @@
         ${bloque('RUT', esc(reg.rut_visual))}
         ${bloque('Curso Planilla', esc(reg.curso_planilla))}
         ${bloque('Estado en Planilla', v(['Estado', 'estado', 'Estado_matricula']))}
-        ${bloque('Fecha Nacimiento', v(['Fecha_nacimiento', 'fecha_nacimiento', 'Fecha_nac']))}
-        ${bloque('Sexo / Género', v(['Sexo', 'Genero']))}
-        ${bloque('Nacionalidad', v(['Nacionalidad', 'Pais_origen']))}
-        ${bloque('Dirección', v(['Direccion', 'direccion', 'Domicilio']))}
-        ${bloque('Comuna', v(['Comuna', 'comuna']))}
-        ${bloque('Teléfono Estudiante', v(['Telefono_alumno', 'Telefono_estudiante', 'Celular_alumno']))}
-        ${bloque('Email Estudiante', v(['Email_alumno', 'Email_estudiante', 'Correo_alumno']))}
+        ${getVal(['Matr.', 'Matr', 'Matricula']) ? bloque('N° Matrícula', esc(getVal(['Matr.', 'Matr', 'Matricula']))) : ''}
+        ${getVal(['Lista']) ? bloque('N° Lista', esc(getVal(['Lista']))) : ''}
+        ${bloque('Dirección', (() => {
+          const d = getVal(['Direccion', 'Domicilio', 'Direccion_apoderado', 'Direccion_madre', 'Direccion_padre']);
+          return d ? esc(d) : '<span class="text-muted fst-italic">No registrado</span>';
+        })())}
+        ${bloque('Comuna', (() => {
+          const c = getVal(['Comuna', 'comuna_apoderado', 'comuna_tutor']);
+          return c ? esc(c) : '<span class="text-muted fst-italic">No registrado</span>';
+        })())}
+        ${getVal(['Fecha_nacimiento', 'Fecha_nac']) ? bloque('Fecha Nacimiento', esc(getVal(['Fecha_nacimiento', 'Fecha_nac']))) : ''}
+        ${getVal(['Sexo', 'Genero']) ? bloque('Sexo / Género', esc(getVal(['Sexo', 'Genero']))) : ''}
+        ${getVal(['Nacionalidad', 'Pais_origen']) ? bloque('Nacionalidad', esc(getVal(['Nacionalidad', 'Pais_origen']))) : ''}
+        ${getVal(['Telefono_alumno', 'Telefono_estudiante', 'Celular_alumno']) ? bloque('Teléfono Estudiante', esc(getVal(['Telefono_alumno', 'Telefono_estudiante', 'Celular_alumno']))) : ''}
+        ${getVal(['Email_alumno', 'Email_estudiante', 'Correo_alumno']) ? bloque('Email Estudiante', esc(getVal(['Email_alumno', 'Email_estudiante', 'Correo_alumno']))) : ''}
       </div>
 
       <h6 class="fw-bold text-danger mb-2"><i class="bi bi-heart-pulse me-1"></i> Emergencias, Salud y PIE</h6>
       <div class="row g-2 mb-3">
-        ${bloque('Contacto Emergencia', v(['Contacto_emergencia', 'Nombre_emergencia', 'Persona_emergencia', 'En_caso_emergencia', 'Emergencia_nombre']))}
-        ${bloque('Teléfono Emergencia', v(['Telefono_emergencia', 'Fono_emergencia', 'Celular_emergencia', 'Emergencia_telefono', 'Numero_emergencia']))}
-        ${bloque('Parentesco Emergencia', v(['Parentesco_emergencia', 'Relacion_emergencia']))}
+        ${respaldoEmergHtml}
+        ${contactoEmerg ? bloque('Contacto Emergencia', esc(contactoEmerg)) : ''}
+        ${telEmerg ? bloque('Teléfono Emergencia', esc(telEmerg)) : ''}
+        ${parEmerg ? bloque('Parentesco Emergencia', esc(parEmerg)) : ''}
         ${extrasEmerg.join('')}
         ${bloque('Diagnóstico PIE', v(['diagnostico_pie']))}
         ${bloque('PIE Escuela Lenguaje', v(['diagnostico_pie_escuela_lenguaje']))}
@@ -2929,19 +2972,21 @@
       <div class="row g-2 mb-3">
         ${bloque('Nombre', esc(reg.apoderado_completo))}
         ${bloque('RUT', rutPersona('apoderado'))}
-        ${bloque('Parentesco', v(['Parentesco_apoderado', 'Relacion_apoderado']))}
         ${bloque('Teléfono', esc(reg.telefono_apoderado || '—'))}
         ${bloque('Email', esc(reg.email_apoderado || '—'))}
-        ${bloque('Dirección', v(['Direccion_apoderado']))}
+        ${bloque('Dirección / Comuna', `${v(['Direccion_apoderado'])} (${v(['comuna_apoderado'])})`)}
+        ${bloque('Estudios / Profesión', `${v(['Estudios_apoderado'])} / ${v(['Profesion_apoderado'])}`)}
+        ${getVal(['Empresa_apoderado']) ? bloque('Empresa', esc(getVal(['Empresa_apoderado']))) : ''}
       </div>
 
       <h6 class="fw-bold text-secondary mb-2"><i class="bi bi-person-plus me-1"></i> Apoderado 2 / Suplente</h6>
       <div class="row g-2 mb-3">
         ${bloque('Nombre', fullNom('apoderado2'))}
         ${bloque('RUT', rutPersona('apoderado2'))}
-        ${bloque('Parentesco', v(['Parentesco_apoderado2', 'Relacion_apoderado2']))}
         ${bloque('Teléfono', v(['Telefono_apoderado2', 'Celular_apoderado2']))}
         ${bloque('Email', v(['Email_apoderado2', 'Correo_apoderado2']))}
+        ${getVal(['Direccion_apoderado2']) ? bloque('Dirección', esc(getVal(['Direccion_apoderado2']))) : ''}
+        ${getVal(['Estudios_apoderado2', 'Profesion_apoderado2']) ? bloque('Estudios / Profesión', `${v(['Estudios_apoderado2'])} / ${v(['Profesion_apoderado2'])}`) : ''}
       </div>
 
       <h6 class="fw-bold text-success mb-2"><i class="bi bi-person-heart me-1"></i> Madre</h6>
@@ -2950,7 +2995,9 @@
         ${bloque('RUT', rutPersona('madre'))}
         ${bloque('Teléfono', v(['Telefono_madre', 'Celular_madre']))}
         ${bloque('Email', v(['Email_madre', 'Correo_madre']))}
-        ${bloque('Escolaridad / Ocupación', `${v(['Escolaridad_madre', 'Nivel_educacional_madre'])} / ${v(['Ocupacion_madre', 'Profesion_madre'])}`)}
+        ${bloque('Dirección', v(['Direccion_madre']))}
+        ${bloque('Estudios / Profesión', `${v(['Estudios_madre', 'Escolaridad_madre', 'Nivel_educacional_madre'])} / ${v(['Profesion_madre', 'Ocupacion_madre'])}`)}
+        ${getVal(['Empresa_madre']) ? bloque('Empresa', `${esc(getVal(['Empresa_madre']))} ${getVal(['Telefono_empresa_madre']) ? '(' + esc(getVal(['Telefono_empresa_madre'])) + ')' : ''}`) : ''}
       </div>
 
       <h6 class="fw-bold text-dark mb-2"><i class="bi bi-person-fill me-1"></i> Padre</h6>
@@ -2959,7 +3006,9 @@
         ${bloque('RUT', rutPersona('padre'))}
         ${bloque('Teléfono', v(['Telefono_padre', 'Celular_padre']))}
         ${bloque('Email', v(['Email_padre', 'Correo_padre']))}
-        ${bloque('Escolaridad / Ocupación', `${v(['Escolaridad_padre', 'Nivel_educacional_padre'])} / ${v(['Ocupacion_padre', 'Profesion_padre'])}`)}
+        ${bloque('Dirección', v(['Direccion_padre']))}
+        ${bloque('Estudios / Profesión', `${v(['Estudios_padre', 'Escolaridad_padre', 'Nivel_educacional_padre'])} / ${v(['Profesion_padre', 'Ocupacion_padre'])}`)}
+        ${getVal(['Empresa_padre']) ? bloque('Empresa', `${esc(getVal(['Empresa_padre']))} ${getVal(['Telefono_empresa_padre']) ? '(' + esc(getVal(['Telefono_empresa_padre'])) + ')' : ''}`) : ''}
       </div>
 
       <h6 class="fw-bold text-warning mb-2"><i class="bi bi-cash-coin me-1"></i> Tutor Económico / Sostenedor</h6>
@@ -2976,9 +3025,20 @@
           if (!rEco.includes('No registrado')) return rEco;
           return rutPersona('tutor');
         })())}
-        ${bloque('Parentesco', v(['Parentesco_tutor_economico', 'Parentesco_tutor', 'Relacion_tutor']))}
         ${bloque('Teléfono', v(['Telefono_tutor_economico', 'Celular_tutor_economico', 'Telefono_tutor', 'Celular_tutor', 'Telefono_sostenedor']))}
         ${bloque('Email', v(['Email_tutor_economico', 'Correo_tutor_economico', 'Email_tutor', 'Correo_tutor', 'Email_sostenedor']))}
+        ${getVal(['Direccion_tutor', 'comuna_tutor']) ? bloque('Dirección / Comuna', `${v(['Direccion_tutor'])} (${v(['comuna_tutor'])})`) : ''}
+        ${getVal(['Estudios_tutor', 'Profesion_tutor']) ? bloque('Estudios / Profesión', `${v(['Estudios_tutor'])} / ${v(['Profesion_tutor'])}`) : ''}
+        ${getVal(['Formapago_bancaria', 'Banco']) ? bloque('Pago / Banco', `${v(['Formapago_bancaria'])} · ${v(['Banco'])}`) : ''}
+      </div>
+
+      <div class="mt-3">
+        <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#collapseFichaExtras">
+          <i class="bi bi-table me-1"></i> Ver todos los campos de la planilla (${camposAdicionales.length})
+        </button>
+        <div class="collapse mt-2" id="collapseFichaExtras">
+          <div class="row g-2">${camposAdicionales.join('')}</div>
+        </div>
       </div>
     `;
     bootstrap.Modal.getOrCreateInstance(document.getElementById('modalFichaVisor')).show();
@@ -3007,6 +3067,7 @@
     document.getElementById('cfgVisorNombre').value = visor ? visor.nombre : '';
     document.getElementById('cfgVisorHoja').value = visor ? (visor.hoja_preferida || 'Datos') : 'Datos';
     document.getElementById('cfgVisorDesc').value = visor ? (visor.descripcion || '') : '';
+    document.getElementById('cfgVisorPromover').checked = visor ? Boolean(visor.promover_cursos) : false;
     document.getElementById('btnEliminarVisorModal').classList.toggle('d-none', !visor);
 
     const asignados = new Set((visor?.campo_ids_todos || []).map(Number));
@@ -3033,6 +3094,7 @@
           nombre: document.getElementById('cfgVisorNombre').value,
           hoja_preferida: document.getElementById('cfgVisorHoja').value,
           descripcion: document.getElementById('cfgVisorDesc').value,
+          promover_cursos: document.getElementById('cfgVisorPromover').checked,
           campo_ids_asignados
         })
       });
