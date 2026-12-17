@@ -627,14 +627,9 @@
         </div>
 
         <div class="tab-content">
-          <!-- Sub-tab 1: Listado -->
+          <!-- Sub-tab 1: Listado (Tarjetas amplias) -->
           <div class="tab-pane fade show active" id="vsub-lista">
-            <div class="matrix-wrapper">
-              <table class="table table-hover table-sm align-middle mb-0" style="font-size:12.5px;">
-                <thead class="table-light" id="visorTablaHead"></thead>
-                <tbody id="visorTablaBody"></tbody>
-              </table>
-            </div>
+            <div id="visorCardsContainer" class="d-flex flex-column gap-3"></div>
           </div>
 
           <!-- Sub-tab 2: Porcentajes por Curso -->
@@ -2612,62 +2607,114 @@
     renderVisorTablaFaltantes(data);
   }
 
+  function extraerTelefonosVisor(r) {
+    const raw = r.raw || {};
+    const normK = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const entries = Object.entries(raw).map(([k, val]) => [normK(k), String(val ?? '').trim()]);
+    const getTel = (keys) => {
+      for (const k of keys) {
+        const nk = normK(k);
+        const found = entries.find(([ek, val]) => ek === nk && val && val !== '0' && !/^s\/?n$/i.test(val));
+        if (found) return found[1];
+      }
+      return '';
+    };
+
+    const lista = [];
+    const pushTel = (etiqueta, val) => {
+      const v = String(val || '').trim();
+      if (!v || v === '0' || /^s\/?n$/i.test(v)) return;
+      lista.push({ etiqueta, valor: v });
+    };
+
+    pushTel('Apoderado', r.telefono_apoderado || getTel(['Telefono_apoderado', 'Celular_apoderado']));
+    pushTel('Apoderado 2', getTel(['Telefono_apoderado2', 'Celular_apoderado2']));
+    pushTel('Madre', getTel(['Telefono_madre', 'Celular_madre']));
+    pushTel('Padre', getTel(['Telefono_padre', 'Celular_padre']));
+    pushTel('Tutor Económico', getTel(['Telefono_tutor_economico', 'Celular_tutor_economico', 'Telefono_tutor', 'Celular_tutor', 'Telefono_sostenedor']));
+    pushTel('Emergencia', getTel(['Telefono_emergencia', 'Fono_emergencia', 'Celular_emergencia', 'Emergencia_telefono', 'Numero_emergencia']));
+    pushTel('Estudiante', getTel(['Telefono_alumno', 'Telefono_estudiante', 'Celular_alumno']));
+    return lista;
+  }
+
   function renderVisorTablaRegistros(data) {
-    const thead = document.getElementById('visorTablaHead');
-    const tbody = document.getElementById('visorTablaBody');
-    const checksCols = (data.checks_asignados || []).map(c => `<th>${esc(c.nombre)}</th>`).join('');
-    thead.innerHTML = `<tr>
-      <th>Estado Visor</th>
-      <th>RUT</th>
-      <th>Estudiante</th>
-      <th>Curso</th>
-      <th>Cruce Lista Oficial</th>
-      ${checksCols}
-      <th>Observación</th>
-      <th class="text-end">Ficha</th>
-    </tr>`;
+    const cont = document.getElementById('visorCardsContainer');
+    if (!cont) return;
 
     if (!data.registros || data.registros.length === 0) {
-      tbody.innerHTML = `<tr><td colspan="${7 + (data.checks_asignados || []).length}" class="text-center py-4 text-muted">No hay registros para mostrar.</td></tr>`;
+      cont.innerHTML = `<div class="card-custom p-5 text-center text-muted">No hay registros para mostrar con los filtros actuales.</div>`;
       return;
     }
 
-    tbody.innerHTML = data.registros.map(r => {
+    cont.innerHTML = data.registros.map(r => {
+      const borderColor = r.estado_revision === 'Revisado'
+        ? '#0d6efd'
+        : (r.estado_revision === 'Observación' ? '#dc3545' : '#f59e0b');
+
       const matchBadge = r.estudiante_id
-        ? `<span class="badge bg-success-subtle text-success border border-success-subtle" title="${esc(r.oficial_nombre)}"><i class="bi bi-link-45deg"></i> ${esc(r.tipo_match)}</span>`
-        : `<span class="badge bg-warning-subtle text-warning border border-warning-subtle">Sin vínculo</span>`;
+        ? `<span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1" title="${esc(r.oficial_nombre)}"><i class="bi bi-link-45deg"></i> ${esc(r.tipo_match)}</span>`
+        : `<span class="badge bg-warning-subtle text-warning border border-warning-subtle px-2 py-1"><i class="bi bi-exclamation-circle"></i> Sin vínculo</span>`;
 
       const chksHtml = (data.checks_asignados || []).map(c => {
         const ch = r.checks[c.id];
-        if (!ch) return '<td><span class="text-muted">—</span></td>';
+        if (!ch) return `<span class="badge bg-light text-muted border px-2 py-1">${esc(c.nombre)}: Sin vínculo</span>`;
         return ch.es_pendiente
-          ? '<td><span class="badge bg-danger-subtle text-danger">Pendiente</span></td>'
-          : '<td><span class="badge bg-success-subtle text-success">Al día</span></td>';
+          ? `<span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1"><i class="bi bi-x-circle me-1"></i>${esc(c.nombre)}: Pendiente</span>`
+          : `<span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1"><i class="bi bi-check-circle me-1"></i>${esc(c.nombre)}: Al día</span>`;
       }).join('');
 
-      return `<tr class="${r.es_nuevo ? 'table-success' : ''}">
-        <td>
-          <select class="form-select form-select-sm" style="width:130px; font-size:12px;" onchange="actualizarEstadoVisor(${r.id}, this.value)">
-            <option value="Pendiente" ${r.estado_revision === 'Pendiente' ? 'selected' : ''}>Pendiente</option>
-            <option value="Revisado" ${r.estado_revision === 'Revisado' ? 'selected' : ''}>Revisado</option>
-            <option value="Observación" ${r.estado_revision === 'Observación' ? 'selected' : ''}>Observación</option>
-          </select>
-        </td>
-        <td class="font-monospace text-nowrap">${esc(r.rut_visual)}</td>
-        <td>
-          <div class="fw-semibold">${esc(r.nombre_completo)} ${r.es_nuevo ? '<span class="badge bg-success ms-1">NUEVO</span>' : ''}</div>
-          <div class="text-muted" style="font-size:11px;">Ap: ${esc(r.apoderado_completo)}</div>
-        </td>
-        <td><span class="badge bg-light text-dark border">${esc(r.curso_efectivo)}</span></td>
-        <td>${matchBadge}</td>
-        ${chksHtml}
-        <td>
-          <input type="text" class="form-control form-control-sm" style="min-width:140px; font-size:12px;" value="${esc(r.observacion)}" placeholder="Nota..." onchange="actualizarObsVisor(${r.id}, this.value)">
-        </td>
-        <td class="text-end">
-          <button class="btn btn-sm btn-outline-dark" onclick="abrirFichaVisor(${r.id})"><i class="bi bi-eye"></i></button>
-        </td>
-      </tr>`;
+      const telefonos = extraerTelefonosVisor(r);
+      const telefonosHtml = telefonos.length > 0
+        ? telefonos.map(t => `
+            <span class="badge bg-light text-dark border px-2 py-1 fw-normal" style="font-size:12.5px;">
+              <i class="bi bi-telephone-fill text-primary me-1"></i>
+              <strong>${esc(t.etiqueta)}:</strong> ${esc(t.valor)}
+            </span>
+          `).join('')
+        : `<span class="text-muted small fst-italic">Sin teléfonos registrados en ficha</span>`;
+
+      return `
+        <div class="card-custom p-3 p-md-4 ${r.es_nuevo ? 'bg-success-subtle bg-opacity-10' : ''}" style="border-left: 5px solid ${borderColor};">
+          <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-2">
+            <div>
+              <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                <span class="fw-bold" style="font-size:16.5px;">${esc(r.nombre_completo)}</span>
+                ${r.es_nuevo ? '<span class="badge bg-success">NUEVO</span>' : ''}
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1" style="font-size:12.5px;">${esc(r.curso_efectivo)}</span>
+                ${matchBadge}
+              </div>
+              <div class="text-muted small d-flex flex-wrap gap-3">
+                <span class="font-monospace fw-semibold text-dark"><i class="bi bi-person-badge me-1"></i>${esc(r.rut_visual)}</span>
+                <span><i class="bi bi-person-check me-1"></i>Apoderado: <strong class="text-dark">${esc(r.apoderado_completo)}</strong></span>
+                ${r.email_apoderado ? `<span><i class="bi bi-envelope me-1"></i>${esc(r.email_apoderado)}</span>` : ''}
+              </div>
+            </div>
+
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              <select class="form-select form-select-sm fw-semibold" style="width:160px; font-size:13px;" onchange="actualizarEstadoVisor(${r.id}, this.value)">
+                <option value="Pendiente" ${r.estado_revision === 'Pendiente' ? 'selected' : ''}>Pendiente</option>
+                <option value="Revisado" ${r.estado_revision === 'Revisado' ? 'selected' : ''}>Revisado</option>
+                <option value="Observación" ${r.estado_revision === 'Observación' ? 'selected' : ''}>Con observaciones</option>
+              </select>
+              <button class="btn btn-sm btn-dark px-3" onclick="abrirFichaVisor(${r.id})">
+                <i class="bi bi-eye me-1"></i> Ver Ficha
+              </button>
+            </div>
+          </div>
+
+          <div class="d-flex flex-wrap align-items-center gap-2 my-2 pt-2 border-top">
+            <span class="small fw-semibold text-muted me-1">Teléfonos:</span>
+            ${telefonosHtml}
+          </div>
+
+          ${chksHtml ? `<div class="d-flex flex-wrap align-items-center gap-2 my-2">${chksHtml}</div>` : ''}
+
+          <div class="mt-2 pt-2 border-top d-flex align-items-center gap-2">
+            <i class="bi bi-chat-left-text text-muted"></i>
+            <input type="text" class="form-control form-control-sm" style="font-size:13px;" value="${esc(r.observacion)}" placeholder="Agregar nota u observación..." onchange="actualizarObsVisor(${r.id}, this.value)">
+          </div>
+        </div>
+      `;
     }).join('');
   }
 
@@ -2776,13 +2823,39 @@
     if (!reg) return;
     visorFichaRegId = regId;
     const r = reg.raw || {};
-    const v = (keys) => {
+    const normK = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const rEntries = Object.entries(r).map(([k, val]) => [k, normK(k), val]);
+
+    const getVal = (keys) => {
       for (const k of keys) {
-        if (r[k] !== undefined && r[k] !== null && String(r[k]).trim() !== '') return esc(String(r[k]).trim());
+        if (r[k] !== undefined && r[k] !== null && String(r[k]).trim() !== '') return String(r[k]).trim();
+        const nk = normK(k);
+        const found = rEntries.find(([, ek, val]) => ek === nk && val !== undefined && val !== null && String(val).trim() !== '');
+        if (found) return String(found[2]).trim();
       }
-      return '<span class="text-muted fst-italic">No registrado</span>';
+      return '';
     };
-    const bloque = (lbl, val) => `<div class="col-md-4"><div class="border rounded p-2 bg-light"><div class="text-muted" style="font-size:11px;">${lbl}</div><div class="fw-semibold small text-break">${val}</div></div></div>`;
+    const v = (keys) => {
+      const val = getVal(keys);
+      return val ? esc(val) : '<span class="text-muted fst-italic">No registrado</span>';
+    };
+    const fullNom = (prefix) => {
+      const p = [
+        getVal([`Nombre_${prefix}`, `Nombres_${prefix}`, `${prefix}_nombre`, `Nombre${prefix}`]),
+        getVal([`Paterno_${prefix}`, `Apellido_paterno_${prefix}`, `${prefix}_paterno`]),
+        getVal([`Materno_${prefix}`, `Apellido_materno_${prefix}`, `${prefix}_materno`])
+      ].filter(Boolean).join(' ').trim();
+      if (p) return esc(p);
+      const directo = getVal([prefix, `Nombre_completo_${prefix}`, `${prefix}_completo`]);
+      return directo ? esc(directo) : '<span class="text-muted fst-italic">No registrado</span>';
+    };
+    const rutPersona = (prefix) => {
+      const rut = getVal([`Rut_${prefix}`, `${prefix}_rut`, `Run_${prefix}`]);
+      const dv = getVal([`Dv_${prefix}`, `${prefix}_dv`]);
+      if (!rut) return '<span class="text-muted fst-italic">No registrado</span>';
+      return esc(dv ? `${rut}-${dv}` : rut);
+    };
+    const bloque = (lbl, val, cols = 'col-md-4') => `<div class="${cols}"><div class="border rounded p-2 bg-light h-100"><div class="text-muted" style="font-size:11px;">${lbl}</div><div class="fw-semibold small text-break">${val}</div></div></div>`;
 
     document.getElementById('fichaVisorNombre').textContent = reg.nombre_completo;
     document.getElementById('fichaVisorSub').textContent = `${reg.rut_visual} • ${reg.curso_efectivo}`;
@@ -2793,6 +2866,11 @@
     const optsOficiales = (visorDatosActual.estudiantes_oficiales || []).map(e =>
       `<option value="${e.id}" ${reg.estudiante_id === e.id ? 'selected' : ''}>${esc(e.nombre)} (${esc(e.curso)})</option>`
     ).join('');
+
+    // Campos dinámicos de emergencias (cualquier columna en raw que contenga "emergenc" o "urgenc" o "cesfam" o "prevision" o "isapre")
+    const extrasEmerg = rEntries
+      .filter(([, nk, val]) => val !== '' && /(emergenc|urgenc|cesfam|consultorio|prevision|fonasa|isapre|grupo_sanguineo|sanguineo)/.test(nk))
+      .map(([k, , val]) => bloque(esc(k.replace(/_/g, ' ')), esc(String(val))));
 
     document.getElementById('fichaVisorBody').innerHTML = `
       <div class="alert alert-light border mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
@@ -2808,17 +2886,28 @@
           <button class="btn btn-sm btn-outline-primary" onclick="guardarVinculoManualVisor()">Guardar Vínculo</button>
         </div>
       </div>
-      <h6 class="fw-bold text-primary mb-2">Datos del Estudiante</h6>
+
+      <h6 class="fw-bold text-primary mb-2"><i class="bi bi-person-vcard me-1"></i> Datos del Estudiante</h6>
       <div class="row g-2 mb-3">
+        ${bloque('Nombre Completo', esc(reg.nombre_completo))}
         ${bloque('RUT', esc(reg.rut_visual))}
         ${bloque('Curso Planilla', esc(reg.curso_planilla))}
-        ${bloque('Estado Planilla', v(['Estado', 'estado', 'Estado_matricula']))}
+        ${bloque('Estado en Planilla', v(['Estado', 'estado', 'Estado_matricula']))}
         ${bloque('Fecha Nacimiento', v(['Fecha_nacimiento', 'fecha_nacimiento', 'Fecha_nac']))}
+        ${bloque('Sexo / Género', v(['Sexo', 'Genero']))}
+        ${bloque('Nacionalidad', v(['Nacionalidad', 'Pais_origen']))}
         ${bloque('Dirección', v(['Direccion', 'direccion', 'Domicilio']))}
         ${bloque('Comuna', v(['Comuna', 'comuna']))}
+        ${bloque('Teléfono Estudiante', v(['Telefono_alumno', 'Telefono_estudiante', 'Celular_alumno']))}
+        ${bloque('Email Estudiante', v(['Email_alumno', 'Email_estudiante', 'Correo_alumno']))}
       </div>
-      <h6 class="fw-bold text-success mb-2">Salud, PIE y Etnia</h6>
+
+      <h6 class="fw-bold text-danger mb-2"><i class="bi bi-heart-pulse me-1"></i> Emergencias, Salud y PIE</h6>
       <div class="row g-2 mb-3">
+        ${bloque('Contacto Emergencia', v(['Contacto_emergencia', 'Nombre_emergencia', 'Persona_emergencia', 'En_caso_emergencia', 'Emergencia_nombre']))}
+        ${bloque('Teléfono Emergencia', v(['Telefono_emergencia', 'Fono_emergencia', 'Celular_emergencia', 'Emergencia_telefono', 'Numero_emergencia']))}
+        ${bloque('Parentesco Emergencia', v(['Parentesco_emergencia', 'Relacion_emergencia']))}
+        ${extrasEmerg.join('')}
         ${bloque('Diagnóstico PIE', v(['diagnostico_pie']))}
         ${bloque('PIE Escuela Lenguaje', v(['diagnostico_pie_escuela_lenguaje']))}
         ${bloque('Tipo Discapacidad', v(['pie_tipo_discapacidad']))}
@@ -2826,14 +2915,61 @@
         ${bloque('Asma / Diabetes / Epilepsia', `${v(['asma'])} / ${v(['diabetes'])} / ${v(['epilepsia'])}`)}
         ${bloque('Alergia Medicamentos', v(['alergia_medicamentos']))}
       </div>
-      <h6 class="fw-bold text-info mb-2">Apoderados y Padres</h6>
+
+      <h6 class="fw-bold text-info mb-2"><i class="bi bi-person-check me-1"></i> Apoderado Titular</h6>
+      <div class="row g-2 mb-3">
+        ${bloque('Nombre', esc(reg.apoderado_completo))}
+        ${bloque('RUT', rutPersona('apoderado'))}
+        ${bloque('Parentesco', v(['Parentesco_apoderado', 'Relacion_apoderado']))}
+        ${bloque('Teléfono', esc(reg.telefono_apoderado || '—'))}
+        ${bloque('Email', esc(reg.email_apoderado || '—'))}
+        ${bloque('Dirección', v(['Direccion_apoderado']))}
+      </div>
+
+      <h6 class="fw-bold text-secondary mb-2"><i class="bi bi-person-plus me-1"></i> Apoderado 2 / Suplente</h6>
+      <div class="row g-2 mb-3">
+        ${bloque('Nombre', fullNom('apoderado2'))}
+        ${bloque('RUT', rutPersona('apoderado2'))}
+        ${bloque('Parentesco', v(['Parentesco_apoderado2', 'Relacion_apoderado2']))}
+        ${bloque('Teléfono', v(['Telefono_apoderado2', 'Celular_apoderado2']))}
+        ${bloque('Email', v(['Email_apoderado2', 'Correo_apoderado2']))}
+      </div>
+
+      <h6 class="fw-bold text-success mb-2"><i class="bi bi-person-heart me-1"></i> Madre</h6>
+      <div class="row g-2 mb-3">
+        ${bloque('Nombre', fullNom('madre'))}
+        ${bloque('RUT', rutPersona('madre'))}
+        ${bloque('Teléfono', v(['Telefono_madre', 'Celular_madre']))}
+        ${bloque('Email', v(['Email_madre', 'Correo_madre']))}
+        ${bloque('Escolaridad / Ocupación', `${v(['Escolaridad_madre', 'Nivel_educacional_madre'])} / ${v(['Ocupacion_madre', 'Profesion_madre'])}`)}
+      </div>
+
+      <h6 class="fw-bold text-dark mb-2"><i class="bi bi-person-fill me-1"></i> Padre</h6>
+      <div class="row g-2 mb-3">
+        ${bloque('Nombre', fullNom('padre'))}
+        ${bloque('RUT', rutPersona('padre'))}
+        ${bloque('Teléfono', v(['Telefono_padre', 'Celular_padre']))}
+        ${bloque('Email', v(['Email_padre', 'Correo_padre']))}
+        ${bloque('Escolaridad / Ocupación', `${v(['Escolaridad_padre', 'Nivel_educacional_padre'])} / ${v(['Ocupacion_padre', 'Profesion_padre'])}`)}
+      </div>
+
+      <h6 class="fw-bold text-warning mb-2"><i class="bi bi-cash-coin me-1"></i> Tutor Económico / Sostenedor</h6>
       <div class="row g-2">
-        ${bloque('Apoderado Titular', esc(reg.apoderado_completo))}
-        ${bloque('Teléfono Apoderado', esc(reg.telefono_apoderado || '—'))}
-        ${bloque('Email Apoderado', esc(reg.email_apoderado || '—'))}
-        ${bloque('Apoderado Suplente', `${v(['Nombre_apoderado2', 'nombre_apoderado2'])} ${v(['Paterno_apoderado2', 'paterno_apoderado2'])}`)}
-        ${bloque('Padre', `${v(['Nombre_padre', 'nombre_padre'])} ${v(['Paterno_padre', 'paterno_padre'])}`)}
-        ${bloque('Madre', `${v(['Nombre_madre', 'nombre_madre'])} ${v(['Paterno_madre', 'paterno_madre'])}`)}
+        ${bloque('Nombre', (() => {
+          const tEco = fullNom('tutor_economico');
+          if (!tEco.includes('No registrado')) return tEco;
+          const tSost = fullNom('sostenedor');
+          if (!tSost.includes('No registrado')) return tSost;
+          return fullNom('tutor');
+        })())}
+        ${bloque('RUT', (() => {
+          const rEco = rutPersona('tutor_economico');
+          if (!rEco.includes('No registrado')) return rEco;
+          return rutPersona('tutor');
+        })())}
+        ${bloque('Parentesco', v(['Parentesco_tutor_economico', 'Parentesco_tutor', 'Relacion_tutor']))}
+        ${bloque('Teléfono', v(['Telefono_tutor_economico', 'Celular_tutor_economico', 'Telefono_tutor', 'Celular_tutor', 'Telefono_sostenedor']))}
+        ${bloque('Email', v(['Email_tutor_economico', 'Correo_tutor_economico', 'Email_tutor', 'Correo_tutor', 'Email_sostenedor']))}
       </div>
     `;
     bootstrap.Modal.getOrCreateInstance(document.getElementById('modalFichaVisor')).show();

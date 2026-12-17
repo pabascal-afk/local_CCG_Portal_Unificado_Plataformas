@@ -151,6 +151,51 @@ function tieneValorAfirmativo(val) {
     return !['no', 'ninguno', 'ninguna', 'n/a', 'na', '-', '0', 'false', 'sin'].includes(v);
 }
 
+const ROMAN_TO_NUM = { i: 1, ii: 2, iii: 3, iv: 4 };
+const NUM_TO_ROMAN = { 1: 'I', 2: 'II', 3: 'III', 4: 'IV' };
+
+function claveCanonicaCurso(raw) {
+    const s = normalizarTexto(raw).replace(/[°º]/g, '').replace(/\s+/g, ' ').trim();
+    if (!s || s === 'sin curso') return 'sin_curso';
+
+    let m = s.match(/^(?:pk|pre\s*-?\s*kinder)\s*([a-z])?$/);
+    if (m) return `pk_${m[1] || ''}`;
+    m = s.match(/^(?:k|kinder)\s*([a-z])?$/);
+    if (m) return `k_${m[1] || ''}`;
+
+    m = s.match(/^(i{1,3}|iv|[1-4])\s*(?:m|medio)\s*([a-z])$/);
+    if (m) {
+        const g = ROMAN_TO_NUM[m[1]] || parseInt(m[1], 10);
+        return `medio_${g}_${m[2]}`;
+    }
+
+    m = s.match(/^([1-8])\s*(?:b|basico)?\s*([a-z])$/);
+    if (m) {
+        return `basico_${m[1]}_${m[2]}`;
+    }
+
+    return normCursoCmp(raw);
+}
+
+function construirMapaCursosOficiales(estudiantesOficiales) {
+    const mapa = new Map();
+    (estudiantesOficiales || []).forEach(e => {
+        const key = claveCanonicaCurso(e.curso);
+        if (key && !mapa.has(key)) mapa.set(key, e.curso);
+    });
+    return mapa;
+}
+
+function resolverCursoCanonico(raw, mapaOficial) {
+    const key = claveCanonicaCurso(raw);
+    if (mapaOficial && mapaOficial.has(key)) return mapaOficial.get(key);
+    const mMed = key.match(/^medio_([1-4])_([a-z])$/);
+    if (mMed) return `${NUM_TO_ROMAN[mMed[1]]}° Medio ${mMed[2].toUpperCase()}`;
+    const mBas = key.match(/^basico_([1-8])_([a-z])$/);
+    if (mBas) return `${mBas[1]}° Básico ${mBas[2].toUpperCase()}`;
+    return raw || 'Sin curso';
+}
+
 // ============================================================================
 // CRUD DE VISORES
 // ============================================================================
@@ -255,6 +300,7 @@ async function importarPlanillaVisor({ visor_id, buffer, fileName, user }) {
 
     const estudiantesOficiales = (await listarEstudiantesAsistencia(visor.anno, 'TODOS')).filter(e => !e.retirado);
     const indice = construirIndiceEstudiantes(estudiantesOficiales);
+    const mapaCursos = construirMapaCursosOficiales(estudiantesOficiales);
 
     let nuevosCount = 0;
     let duplicadosCount = 0;
@@ -285,7 +331,8 @@ async function importarPlanillaVisor({ visor_id, buffer, fileName, user }) {
             nombreCompleto = obtenerValorRow(row, ['Estudiante', 'Nombre Completo', 'Nombre_completo', 'Alumno']) || 'Sin nombre';
         }
 
-        const cursoPlanilla = obtenerValorRow(row, ['Curso', 'curso', 'Grado']) || 'Sin curso';
+        const cursoPlanillaRaw = obtenerValorRow(row, ['Curso', 'curso', 'Grado']) || 'Sin curso';
+        const cursoPlanilla = cursoPlanillaRaw === 'Sin curso' ? 'Sin curso' : resolverCursoCanonico(cursoPlanillaRaw, mapaCursos);
 
         const apNombre = obtenerValorRow(row, ['Nombre_apoderado', 'nombre_apoderado', 'Apoderado']);
         const apPaterno = obtenerValorRow(row, ['Paterno_apoderado', 'paterno_apoderado']);
@@ -406,6 +453,7 @@ async function obtenerDatosVisor({ visor_id, curso = '', estado = '', solo_nuevo
     );
 
     const estudiantesOficiales = (await listarEstudiantesAsistencia(visor.anno, 'TODOS')).filter(e => !e.retirado);
+    const mapaCursos = construirMapaCursosOficiales(estudiantesOficiales);
 
     // Consultar registros de Control de Pendientes para estudiantes emparejados y checks asignados
     const estEmparejadosIds = [...new Set(registrosRaw.map(r => r.estudiante_id).filter(Boolean))];
@@ -447,7 +495,7 @@ async function obtenerDatosVisor({ visor_id, curso = '', estado = '', solo_nuevo
         }
 
         const esNuevo = ultimoLote ? r.lote_id === ultimoLote.id : false;
-        const cursoEfectivo = r.oficial_curso || r.curso_planilla || 'Sin curso';
+        const cursoEfectivo = resolverCursoCanonico(r.oficial_curso || r.curso_planilla || 'Sin curso', mapaCursos);
 
         // Indicadores adicionales de planilla (PIE / Salud)
         const diagPie = obtenerValorRow(raw, ['diagnostico_pie', 'diagnostico_pie_escuela_lenguaje', 'pie_tipo_discapacidad']);
@@ -491,10 +539,11 @@ async function obtenerDatosVisor({ visor_id, curso = '', estado = '', solo_nuevo
     // Estadísticas por curso (siempre sobre el total del visor y matrícula oficial)
     const cursoStatsMap = new Map();
     const asegurarCurso = (cursoNombre) => {
-        const key = normCursoCmp(cursoNombre || 'Sin curso') || 'sin_curso';
+        const nombreCanon = resolverCursoCanonico(cursoNombre, mapaCursos);
+        const key = claveCanonicaCurso(nombreCanon) || 'sin_curso';
         if (!cursoStatsMap.has(key)) {
             cursoStatsMap.set(key, {
-                curso: cursoNombre || 'Sin curso',
+                curso: nombreCanon,
                 matricula_oficial: 0,
                 en_visor: 0,
                 emparejados: 0,
@@ -554,12 +603,12 @@ async function obtenerDatosVisor({ visor_id, curso = '', estado = '', solo_nuevo
     const cursosDisponibles = resumenCursos.map(c => c.curso);
 
     // Aplicar filtros de tabla
-    const cursoNormFiltro = curso && curso !== 'TODOS' ? normCursoCmp(curso) : '';
+    const cursoKeyFiltro = curso && curso !== 'TODOS' ? claveCanonicaCurso(curso) : '';
     const qNorm = busqueda ? normalizarTexto(busqueda) : '';
 
     const registrosFiltrados = registrosEnriquecidos.filter(r => {
         if (solo_nuevos && !r.es_nuevo) return false;
-        if (cursoNormFiltro && normCursoCmp(r.curso_efectivo) !== cursoNormFiltro) return false;
+        if (cursoKeyFiltro && claveCanonicaCurso(r.curso_efectivo) !== cursoKeyFiltro) return false;
         if (estado && r.estado_revision !== estado) return false;
         if (match_estado === 'emparejado' && !r.estudiante_id) return false;
         if (match_estado === 'no_encontrado' && r.estudiante_id) return false;
@@ -571,7 +620,7 @@ async function obtenerDatosVisor({ visor_id, curso = '', estado = '', solo_nuevo
     });
 
     const faltantesFiltrados = faltantes.filter(e => {
-        if (cursoNormFiltro && normCursoCmp(e.curso) !== cursoNormFiltro) return false;
+        if (cursoKeyFiltro && claveCanonicaCurso(e.curso) !== cursoKeyFiltro) return false;
         if (qNorm && !normalizarTexto(`${e.nombre} ${e.curso}`).includes(qNorm)) return false;
         return true;
     });
