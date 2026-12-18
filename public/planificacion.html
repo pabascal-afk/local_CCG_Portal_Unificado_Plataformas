@@ -588,6 +588,25 @@
     .unidad-progress-pill.completa .unidad-progress-bar > span {
       background-color: #16a34a;
     }
+    h2.accordion-header,
+    #acordeonUnidades .accordion-header {
+      max-width: none !important;
+      width: 100%;
+    }
+    #acordeonUnidades .accordion-button {
+      width: 100%;
+      min-width: 0;
+      gap: 0.45rem;
+    }
+    #acordeonUnidades .unidad-titulo-header {
+      flex: 1 1 240px;
+      min-width: 0;
+      line-height: 1.3;
+    }
+    #acordeonUnidades .unidad-meta-nowrap {
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
     @media (max-width: 992px) {
       #acordeonUnidades .accordion-button {
         flex-wrap: wrap;
@@ -3469,12 +3488,74 @@
 
     function obtenerClaseTag(tag) {
       if (!tag) return 'badge-tag-custom';
-      const t = tag.toUpperCase();
+      const t = String(tag).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
       if (t.includes('DUA')) return 'badge-tag-dua';
       if (t.includes('ABP') || t.includes('AULA INVERTIDA') || t.includes('GAMIFIC') || t.includes('COLABORATIV') || t.includes('RUTINAS') || t.includes('STEAM')) return 'badge-tag-metodologia';
       if (t.includes('FORMATIVA') || t.includes('SUMATIVA') || t.includes('AUTOEVAL') || t.includes('COEVAL') || t.includes('RUBRICA') || t.includes('TICKET') || t.includes('DIAGN') || t.includes('EVALUACI')) return 'badge-tag-evaluacion';
       if (t.includes('PIE') || t.includes('SOCIOEMOCIONAL') || t.includes('TIC') || t.includes('AMBIENT')) return 'badge-tag-inclusion';
       return 'badge-tag-custom';
+    }
+
+    function esTagEvaluacion(tag) {
+      if (!tag) return false;
+      const norm = String(tag).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase();
+      const catEval = Array.isArray(CATEGORIAS_TAGS['Evaluación']) ? CATEGORIAS_TAGS['Evaluación'] : [];
+      if (catEval.some(t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase() === norm)) {
+        return true;
+      }
+      return obtenerClaseTag(tag) === 'badge-tag-evaluacion';
+    }
+
+    function sincronizarTagsEvaluacionEnInstrumentos(unidad, tagsLista = null) {
+      if (!unidad) return 0;
+      const tagsFuente = Array.isArray(tagsLista) ? tagsLista : (Array.isArray(unidad.tags) ? unidad.tags : []);
+      const evalTags = tagsFuente.filter(t => esTagEvaluacion(t));
+      if (evalTags.length === 0) return 0;
+
+      const normLinea = (txt) => String(txt || '')
+        .replace(/^[•\-\*]\s*/, '')
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .trim()
+        .toLowerCase();
+
+      const textoActual = (unidad.instrumentos_evaluacion || '').trim();
+      const lineasExistentes = textoActual ? textoActual.split(/\r?\n/).map(l => l.trim()).filter(Boolean) : [];
+      const clavesExistentes = new Set(lineasExistentes.map(normLinea));
+
+      let agregados = 0;
+      evalTags.forEach(tag => {
+        const tagLimpio = String(tag).trim();
+        const k = normLinea(tagLimpio);
+        if (k && !clavesExistentes.has(k)) {
+          clavesExistentes.add(k);
+          lineasExistentes.push(`• ${tagLimpio}`);
+          agregados++;
+        }
+      });
+
+      if (agregados > 0) {
+        unidad.instrumentos_evaluacion = lineasExistentes.join('\n');
+      }
+      return agregados;
+    }
+
+    function precargarInstrumentosDesdeTags(uIdx) {
+      if (!planActivo || !planActivo.unidades || !planActivo.unidades[uIdx]) return;
+      const u = planActivo.unidades[uIdx];
+      const evalTags = (u.tags || []).filter(t => esTagEvaluacion(t));
+      if (evalTags.length === 0) {
+        return Swal.fire('Sin etiquetas de evaluación', 'Agrega primero etiquetas de evaluación en la unidad (ej. Formativa, Sumativa, Rúbrica, Evaluación Diagnóstica) desde "Gestionar Etiquetas / DUA".', 'info');
+      }
+      const agregados = sincronizarTagsEvaluacionEnInstrumentos(u, u.tags);
+      const txtEl = document.getElementById(`unidad_inst_${uIdx}`);
+      if (txtEl) txtEl.value = u.instrumentos_evaluacion || '';
+      actualizarBadgeProgresoUnidadDOM(uIdx);
+      if (agregados > 0) {
+        guardarBorradorActual(false);
+        Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: `Se agregaron ${agregados} instrumento(s) desde las etiquetas`, showConfirmButton: false, timer: 2000 });
+      } else {
+        Swal.fire({ toast: true, position: 'top-end', icon: 'info', title: 'Las etiquetas de evaluación ya estaban en Instrumentos', showConfirmButton: false, timer: 1800 });
+      }
     }
 
     function escapeHtml(str) {
@@ -5275,22 +5356,21 @@
             const esReordenada = (numU > 0 && numU <= 4 && (idx + 1) !== numU);
             return `
             <div class="accordion-item mb-3 border rounded shadow-sm" data-unidad-idx="${idx}">
-              <h2 class="accordion-header d-flex align-items-stretch bg-white rounded-top overflow-hidden">
+              <h2 class="accordion-header d-flex align-items-stretch bg-white rounded-top overflow-hidden w-100">
                 <div class="unidad-order-strip d-flex align-items-center px-2">
                   <span class="drag-handle-unidad px-1" title="Arrastrar para reordenar unidad"><i class="bi bi-grip-vertical fs-5 text-secondary"></i></span>
                 </div>
                 <button class="accordion-button flex-grow-1 ${idx === openIdx ? '' : 'collapsed'}" type="button" data-bs-toggle="collapse" data-bs-target="#collapseUnidad${idx}">
-                  <span class="badge me-2" style="${metaTipo.badgeStyle}">U${numU}</span>
-                  ${metaTipo.label ? `<span class="badge me-2" style="${metaTipo.pillStyle}font-size:0.7rem;">${metaTipo.label}</span>` : ''}
-                  <span class="fw-bold me-2">${escapeHtml(u.nombre_unidad)}</span>
-                  ${esReordenada ? `<span class="badge bg-light text-muted border me-2" style="font-size:0.68rem;" title="Ubicación actual en la secuencia anual">Pos. ${idx + 1}°</span>` : ''}
-                  <span class="badge bg-light text-secondary border me-2">Semestre ${u.semestre}</span>
-                  <span id="badgeHorasUnidad_${idx}" class="small text-muted me-2">${u.horas_estimadas || 0} hrs</span>
+                  <span class="badge unidad-meta-nowrap" style="${metaTipo.badgeStyle}">U${numU}</span>
+                  ${metaTipo.label ? `<span class="badge unidad-meta-nowrap" style="${metaTipo.pillStyle}font-size:0.7rem;">${metaTipo.label}</span>` : ''}
+                  <span class="fw-bold unidad-titulo-header">${escapeHtml(u.nombre_unidad)}</span>
+                  ${esReordenada ? `<span class="badge bg-light text-muted border unidad-meta-nowrap" style="font-size:0.68rem;" title="Ubicación actual en la secuencia anual">Pos. ${idx + 1}°</span>` : ''}
+                  <span class="badge bg-light text-secondary border unidad-meta-nowrap">Semestre ${u.semestre}</span>
+                  <span id="badgeHorasUnidad_${idx}" class="small text-muted unidad-meta-nowrap">${u.horas_estimadas || 0} hrs</span>
                   ${renderizarHtmlBadgeProgresoUnidad(u, idx)}
-                  <span class="me-auto"></span>
                   
                   <!-- Tags en Cabecera de Acordeón -->
-                  <div class="d-none d-md-flex gap-1 me-3 flex-wrap">
+                  <div class="d-none d-md-flex gap-1 flex-wrap align-items-center justify-content-end">
                     ${uTags.slice(0, 3).map(t => `<span class="badge ${obtenerClaseTag(t)} tag-chip py-1">${t}</span>`).join('')}
                     ${uTags.length > 3 ? `<span class="badge bg-secondary-subtle text-secondary tag-chip">+${uTags.length - 3}</span>` : ''}
                   </div>
@@ -5316,7 +5396,7 @@
                     `;
                   })()}
 
-                  <span class="badge bg-info-subtle text-info border border-info-subtle me-3">${(u.oas_seleccionados || []).length} OAs asignados</span>
+                  <span class="badge bg-info-subtle text-info border border-info-subtle unidad-meta-nowrap me-2">${(u.oas_seleccionados || []).length} OAs asignados</span>
                 </button>
               </h2>
               <div id="collapseUnidad${idx}" class="accordion-collapse collapse ${idx === openIdx ? 'show' : ''}" data-bs-parent="#acordeonUnidades">
@@ -5699,6 +5779,37 @@
                                         <i class="bi bi-plus"></i> Tag
                                       </button>
                                     </div>
+                                    ${(() => {
+                                      const semKeys = new Set(semTags.map(t => normalizarClaveTagClase(t)));
+                                      const sugeridosU = (uTags || []).filter(ut => !semKeys.has(normalizarClaveTagClase(ut)));
+                                      if (sugeridosU.length === 0) return '';
+                                      return `
+                                        <div class="oa-pool-box mb-1 p-1 px-2">
+                                          <div class="d-flex justify-content-between align-items-center mb-1 gap-1">
+                                            <span class="text-secondary fw-semibold" style="font-size: 0.65rem;">
+                                              <i class="bi bi-lightbulb me-1 text-warning"></i>Sugeridos de la unidad:
+                                            </span>
+                                            ${sugeridosU.length > 1 ? `
+                                              <button type="button" class="btn btn-link p-0 text-decoration-none fw-semibold text-nowrap" style="font-size: 0.65rem;" onclick="agregarTodosTagsUnidadASemana(${idx}, ${sIdx})">
+                                                + Todos
+                                              </button>
+                                            ` : ''}
+                                          </div>
+                                          <div class="d-flex flex-wrap gap-1">
+                                            ${sugeridosU.map(ut => `
+                                              <button type="button"
+                                                      class="oa-pool-chip py-0 px-2"
+                                                      style="font-size: 0.67rem;"
+                                                      onclick="agregarTagSemanaDirecto(${idx}, ${sIdx}, decodeURIComponent('${encodeURIComponent(ut)}'))"
+                                                      title="Agregar etiqueta de la unidad a esta semana">
+                                                <i class="bi bi-plus-lg"></i>
+                                                <span>${escapeHtml(ut)}</span>
+                                              </button>
+                                            `).join('')}
+                                          </div>
+                                        </div>
+                                      `;
+                                    })()}
                                     <textarea class="form-control form-control-sm" rows="${s.dividir_clases ? 1 : 2}" placeholder="Estrategias DUA..." onchange="actualizarCampoSemana(${idx}, ${sIdx}, 'dua_adecuaciones', this.value)">${escapeHtml(s.dua_adecuaciones || '')}</textarea>
                                   </td>
                                   <td class="text-center">
@@ -6247,8 +6358,13 @@
                               <textarea id="unidad_ind_${idx}" class="form-control form-control-sm" rows="3" placeholder="Indicadores observables de logro..." onchange="actualizarCampoUnidad(${idx}, 'indicadores_evaluacion', this.value)">${escapeHtml(u.indicadores_evaluacion || '')}</textarea>
                             </div>
                             <div class="col-md-6">
-                              <label class="form-label small fw-semibold">Instrumentos de Evaluación</label>
-                              <textarea class="form-control form-control-sm" rows="3" placeholder="Ej: Rúbrica de proceso, prueba escrita, lista de cotejo..." onchange="actualizarCampoUnidad(${idx}, 'instrumentos_evaluacion', this.value)">${escapeHtml(u.instrumentos_evaluacion || '')}</textarea>
+                              <div class="d-flex justify-content-between align-items-center mb-1">
+                                <label class="form-label small fw-semibold mb-0">Instrumentos de Evaluación</label>
+                                <button type="button" class="btn btn-xs btn-outline-warning text-dark py-0 px-2" style="font-size: 0.74rem;" onclick="precargarInstrumentosDesdeTags(${idx})" title="Importar etiquetas de evaluación de la unidad hacia Instrumentos de Evaluación">
+                                  <i class="bi bi-magic me-1"></i>+ Precargar de Etiquetas
+                                </button>
+                              </div>
+                              <textarea id="unidad_inst_${idx}" class="form-control form-control-sm" rows="3" placeholder="Ej: Rúbrica de proceso, prueba escrita, lista de cotejo..." onchange="actualizarCampoUnidad(${idx}, 'instrumentos_evaluacion', this.value)">${escapeHtml(u.instrumentos_evaluacion || '')}</textarea>
                             </div>
                           </div>
                         </div>
@@ -6403,9 +6519,33 @@
         `).join('');
       }
 
-      // 2. Render de categorías preconfiguradas
+      // 2. Render de categorías preconfiguradas (+ sugerencias de la unidad si aplica)
       const catCont = document.getElementById('catalogoTagsCategorias');
-      catCont.innerHTML = Object.entries(CATEGORIAS_TAGS).map(([catNombre, tagList]) => {
+      let sugeridosUnidadHtml = '';
+      if ((tagTarget.tipo === 'semana' || tagTarget.tipo === 'clase') && planActivo && planActivo.unidades && planActivo.unidades[tagTarget.uIdx]) {
+        const uPadreTags = planActivo.unidades[tagTarget.uIdx].tags || [];
+        if (uPadreTags.length > 0) {
+          sugeridosUnidadHtml = `
+            <div class="col-12">
+              <div class="card p-3 bg-primary-subtle bg-opacity-25 border border-primary-subtle">
+                <h6 class="fw-bold small text-primary mb-2"><i class="bi bi-lightbulb me-1"></i>Sugeridos desde esta Unidad (Evaluación, DUA y Metodologías)</h6>
+                <div class="d-flex flex-wrap gap-1">
+                  ${uPadreTags.map(t => {
+                    const isChecked = tagsSeleccionadosTemp.has(t);
+                    return `
+                      <button type="button" class="btn btn-xs py-1 px-2 text-start rounded-pill border ${isChecked ? 'btn-primary text-white' : 'btn-white bg-white'}" style="font-size: 0.75rem;" onclick="toggleTagTemp(decodeURIComponent('${encodeURIComponent(t)}'))">
+                        <i class="bi ${isChecked ? 'bi-check2' : 'bi-plus'} me-1"></i>${escapeHtml(t)}
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            </div>
+          `;
+        }
+      }
+
+      catCont.innerHTML = sugeridosUnidadHtml + Object.entries(CATEGORIAS_TAGS).map(([catNombre, tagList]) => {
         return `
           <div class="col-md-6">
             <div class="card p-3 h-100 bg-white border">
@@ -6451,8 +6591,11 @@
 
     function confirmarSeleccionTags() {
       const tagsArr = Array.from(tagsSeleccionadosTemp);
+      let agregadosInst = 0;
       if (tagTarget.tipo === 'unidad') {
-        planActivo.unidades[tagTarget.uIdx].tags = tagsArr;
+        const uTarget = planActivo.unidades[tagTarget.uIdx];
+        uTarget.tags = tagsArr;
+        agregadosInst = sincronizarTagsEvaluacionEnInstrumentos(uTarget, tagsArr);
         renderizarUnidadesAcordeon();
         guardarBorradorActual(false);
       } else if (tagTarget.tipo === 'clase') {
@@ -6477,10 +6620,47 @@
         toast: true,
         position: 'top-end',
         icon: 'success',
-        title: 'Etiquetas actualizadas',
+        title: agregadosInst > 0
+          ? `Etiquetas actualizadas (+${agregadosInst} agregada(s) a Instrumentos)`
+          : 'Etiquetas actualizadas',
         showConfirmButton: false,
-        timer: 1500
+        timer: agregadosInst > 0 ? 2400 : 1500
       });
+    }
+
+    function agregarTagSemanaDirecto(uIdx, sIdx, tag) {
+      if (!planActivo || !planActivo.unidades || !planActivo.unidades[uIdx]) return;
+      const s = planActivo.unidades[uIdx].desglose_semanal[sIdx];
+      if (!s) return;
+      if (!Array.isArray(s.tags)) s.tags = [];
+      const k = normalizarClaveTagClase(tag);
+      if (!s.tags.some(t => normalizarClaveTagClase(t) === k)) {
+        s.tags.push(tag);
+        renderizarUnidadesAcordeon();
+        guardarBorradorActual(false);
+      }
+    }
+
+    function agregarTodosTagsUnidadASemana(uIdx, sIdx) {
+      if (!planActivo || !planActivo.unidades || !planActivo.unidades[uIdx]) return;
+      const u = planActivo.unidades[uIdx];
+      const s = u.desglose_semanal[sIdx];
+      if (!s) return;
+      if (!Array.isArray(s.tags)) s.tags = [];
+      const keys = new Set(s.tags.map(t => normalizarClaveTagClase(t)));
+      let added = 0;
+      (u.tags || []).forEach(ut => {
+        const k = normalizarClaveTagClase(ut);
+        if (!keys.has(k)) {
+          keys.add(k);
+          s.tags.push(ut);
+          added++;
+        }
+      });
+      if (added > 0) {
+        renderizarUnidadesAcordeon();
+        guardarBorradorActual(false);
+      }
     }
 
     function quitarTagUnidad(uIdx, tag) {
@@ -6745,6 +6925,7 @@
         desglose_semanal: desglose,
         orden: posIdx + 1
       };
+      sincronizarTagsEvaluacionEnInstrumentos(nuevaUnidad);
 
       const subtabPorRef = new Map();
       unidades.forEach((u, i) => {

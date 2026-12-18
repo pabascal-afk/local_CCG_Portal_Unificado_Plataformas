@@ -708,29 +708,58 @@
       <style>
         #ccgSyncPill {
           position: fixed;
-          bottom: 14px;
-          left: 14px;
-          z-index: 2100;
+          bottom: 10px;
+          right: 12px;
+          z-index: 1030;
           display: inline-flex;
           align-items: center;
-          gap: 7px;
-          padding: 7px 12px;
+          gap: 6px;
+          padding: 5px 10px;
           border-radius: 999px;
           font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
-          font-size: 12px;
-          font-weight: 700;
-          border: 1px solid rgba(15, 23, 42, 0.15);
-          box-shadow: 0 4px 14px rgba(15, 23, 42, 0.22);
+          font-size: 11px;
+          font-weight: 600;
+          border: 1px solid rgba(15, 23, 42, 0.14);
+          box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
           cursor: pointer;
           user-select: none;
-          transition: transform 0.15s ease, background-color 0.2s ease;
+          opacity: 0.94;
+          transition: all 0.2s ease;
         }
-        #ccgSyncPill:hover { transform: translateY(-1px); }
-        #ccgSyncPill.ccg-online-ok { background: #ecfdf5; color: #065f46; border-color: #6ee7b7; }
+        #ccgSyncPill:hover { transform: translateY(-1px); opacity: 1; }
+        #ccgSyncLabel {
+          display: inline-block;
+          white-space: nowrap;
+          overflow: hidden;
+          max-width: 220px;
+          transition: max-width 0.2s ease, opacity 0.2s ease;
+        }
+        #ccgSyncPill.ccg-online-ok {
+          background: rgba(236, 253, 245, 0.92);
+          color: #065f46;
+          border-color: rgba(110, 231, 183, 0.85);
+          padding: 5px;
+          gap: 0;
+          opacity: 0.52;
+          box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+        }
+        #ccgSyncPill.ccg-online-ok #ccgSyncLabel {
+          max-width: 0;
+          opacity: 0;
+        }
+        #ccgSyncPill.ccg-online-ok:hover {
+          padding: 5px 10px;
+          gap: 6px;
+          opacity: 0.96;
+        }
+        #ccgSyncPill.ccg-online-ok:hover #ccgSyncLabel {
+          max-width: 160px;
+          opacity: 1;
+        }
         #ccgSyncPill.ccg-offline { background: #fef2f2; color: #991b1b; border-color: #fca5a5; }
         #ccgSyncPill.ccg-pending { background: #fffbeb; color: #92400e; border-color: #fcd34d; }
         #ccgSyncPill.ccg-syncing { background: #eff6ff; color: #1e40af; border-color: #93c5fd; }
-        #ccgSyncDot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+        #ccgSyncDot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
         #ccgSyncModalOverlay {
           position: fixed;
           inset: 0;
