@@ -241,19 +241,22 @@ router.post('/:functionName', async (req, res) => {
             });
 
             // Cargar Bloqueos desde Calendario Anual (Eventos)
-            const eventosInst = await queryAll("SELECT * FROM eventos WHERE bloques IS NOT NULL");
+            const eventosInst = await queryAll("SELECT * FROM eventos WHERE bloques IS NOT NULL AND TRIM(bloques) != ''");
             eventosInst.forEach(ev => {
                 const esTotal = ev.bloques === 'TODOS';
                 const cursos = ev.cursos || 'TODOS';
                 let tituloBase = esTotal ? '[BLOQUEADO] ' + ev.titulo : '[ATENCIÓN] ' + ev.titulo + ' (Bloques ' + ev.bloques + ')';
                 let color = esTotal ? '#dc3545' : '#fd7e14';
-                const f = ev.fecha.split(' ')[0]; // Handle '3/3/2026 12:00:00' format
+                const f = String(ev.fecha || '').split(' ')[0];
 
-                // Format fecha if needed
+                // Format fecha to YYYY-MM-DD if legacy slash format remains
                 let fechaFormateada = f;
-                if(f.includes('/')) {
-                   const parts = f.split('/');
-                   fechaFormateada = `${parts[2]}-${parts[0].padStart(2,'0')}-${parts[1].padStart(2,'0')}`;
+                if (f.includes('/')) {
+                    const parts = f.split('/').map(Number);
+                    const y = parts[2];
+                    const mo = (ev.fecha.includes('12:00:00') || parts[1] > 12) ? parts[0] : parts[1];
+                    const d = (ev.fecha.includes('12:00:00') || parts[1] > 12) ? parts[1] : parts[0];
+                    fechaFormateada = `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
                 }
 
                 if (cursos === 'TODOS' || cursos.trim() === '') {
@@ -687,8 +690,13 @@ router.post('/:functionName', async (req, res) => {
         // ================= CALENDARIO ONLINE =================
         if (functionName === 'obtenerDatosCompletos') {
              const data = await queryAll("SELECT * FROM eventos");
-             
+             const catsDb = await queryAll("SELECT categoria, color FROM eventos_categorias").catch(() => []);
+
              const coloresUnicos = {};
+             catsDb.forEach(c => {
+                 if (c.categoria && c.color) coloresUnicos[c.categoria] = c.color;
+             });
+
              const paleta = ['#e74c3c', '#2ecc71', '#3498db', '#f1c40f', '#9b59b6', '#34495e', '#e67e22', '#1abc9c', '#95a5a6'];
              let cIdx = 0;
              data.forEach(e => {
@@ -698,20 +706,41 @@ router.post('/:functionName', async (req, res) => {
                  }
              });
 
-             const eventos = data.map(e => ({
-                 id: e.id,
-                 dia: new Date(e.fecha).getDate(),
-                 mes: new Date(e.fecha).getMonth(),
-                 anio: new Date(e.fecha).getFullYear(),
-                 texto: e.titulo,
-                 tipo: e.categoria,
-                 bloquea: e.bloques === 'TODOS' ? 'si' : '',
-                 bloques: e.bloques,
-                 cursos: e.cursos || 'TODOS',
-                   externos: e.externos || '[]',
-                   recurso: e.recurso || '',
-                   color: coloresUnicos[e.categoria] || '#e74c3c'
-               }));
+             const parseFechaLocal = (rawFecha) => {
+                 const s = String(rawFecha || '').trim().split(/[ T]/)[0];
+                 if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+                     const [y, m, d] = s.split('-').map(Number);
+                     return { anio: y, mes: m - 1, dia: d };
+                 }
+                 if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(s)) {
+                     const p = s.split('/').map(Number);
+                     const esUS = String(rawFecha).includes('12:00:00') || p[1] > 12;
+                     const mo = esUS ? p[0] : p[1];
+                     const d = esUS ? p[1] : p[0];
+                     return { anio: p[2], mes: mo - 1, dia: d };
+                 }
+                 const dt = new Date(rawFecha);
+                 return { anio: dt.getFullYear(), mes: dt.getMonth(), dia: dt.getDate() };
+             };
+
+             const eventos = data.map(e => {
+                 const pf = parseFechaLocal(e.fecha);
+                 const tieneBloqueo = e.bloques && String(e.bloques).trim() !== '';
+                 return {
+                     id: e.id,
+                     dia: pf.dia,
+                     mes: pf.mes,
+                     anio: pf.anio,
+                     texto: e.titulo,
+                     tipo: e.categoria,
+                     bloquea: tieneBloqueo ? 'si' : '',
+                     bloques: tieneBloqueo ? String(e.bloques).trim() : '',
+                     cursos: e.cursos || 'TODOS',
+                     externos: e.externos || '[]',
+                     recurso: e.recurso || '',
+                     color: coloresUnicos[e.categoria] || '#e74c3c'
+                 };
+             });
 
              
               const rolesList = await queryAll("SELECT * FROM roles_config WHERE nombre = ?", [user.rol]);
@@ -754,12 +783,28 @@ router.post('/:functionName', async (req, res) => {
                    permisosP.categorias = (r.includes('admin') || r.includes('directivo')) ? '*' : (r.includes('convivencia') ? 'Convivencia Escolar' : '');
                }
                
+               if (datos.tipo === 'otra' && datos.tipoNuevo && String(datos.tipoNuevo).trim() !== '') {
+                   datos.tipo = String(datos.tipoNuevo).trim();
+                   const colorHex = /^#[0-9a-fA-F]{6}$/.test(String(datos.colorNuevo || '').trim())
+                       ? String(datos.colorNuevo).trim().toLowerCase()
+                       : '#3498db';
+                   await run(
+                       `INSERT INTO eventos_categorias (categoria, color, actualizado_en)
+                        VALUES (?, ?, CURRENT_TIMESTAMP)
+                        ON CONFLICT(categoria) DO UPDATE SET color = excluded.color, actualizado_en = CURRENT_TIMESTAMP`,
+                       [datos.tipo, colorHex]
+                   );
+               }
+
                if (!permisosP.categorias) throw new Error("Sin permisos para crear eventos institucionales.");
                if (permisosP.categorias !== '*' && !permisosP.categorias.split(',').map(x=>x.trim().toLowerCase()).includes(datos.tipo.toLowerCase())) {
                    throw new Error("Sin permisos para crear eventos de tipo: " + datos.tipo);
                }
              
-             const fecha = new Date(datos.fecha + "T12:00:00").toISOString().split('T')[0];
+             const fechaRaw = String(datos.fecha || '').trim();
+             const fecha = /^\d{4}-\d{2}-\d{2}$/.test(fechaRaw)
+                 ? fechaRaw
+                 : new Date(fechaRaw + "T12:00:00").toISOString().split('T')[0];
              const externosStr = datos.externos ? JSON.stringify(datos.externos) : '[]';
                  const rec = datos.recurso || null;
                  if (datos.idEditar) {

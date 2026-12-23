@@ -81,6 +81,11 @@ const schemas = [
     externos TEXT DEFAULT '[]',
     recurso TEXT
   )`,
+  `CREATE TABLE IF NOT EXISTS eventos_categorias (
+    categoria TEXT PRIMARY KEY,
+    color TEXT NOT NULL,
+    actualizado_en DATETIME DEFAULT CURRENT_TIMESTAMP
+  )`,
     `CREATE TABLE IF NOT EXISTS coordinadores_areas (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     email TEXT NOT NULL,

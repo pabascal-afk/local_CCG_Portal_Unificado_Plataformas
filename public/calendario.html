@@ -690,6 +690,7 @@
 body.read-only .fab { display: none !important; }            /* Ocultar botón + flotante */
 body.read-only .event-actions { display: none !important; }  /* Ocultar botones editar/borrar */
 body.read-only #btnSelectMode { display: none !important; }  /* Ocultar botón Seleccionar */
+body.read-only #btnImportar { display: none !important; }    /* Ocultar botón Importar */
 body.read-only .new-cat-wrapper { display: none !important; }/* Seguridad extra formulario */
 
   </style>
@@ -727,6 +728,7 @@ body.read-only .new-cat-wrapper { display: none !important; }/* Seguridad extra 
 
       <div style="width:1px; height:15px; background:#ddd; margin:0 5px;"></div>
       <button class="btn-action btn-select-mode" id="btnSelectMode" onclick="toggleSelectMode()">☑ Seleccionar</button>
+      <button class="btn-action" id="btnImportar" style="background:#2980b9;" onclick="abrirModalImportar()">📤 Importar</button>
       <button class="btn-action btn-export" onclick="abrirModalExportar()">📥 Exportar</button>
 
       <div style="width:1px; height:15px; background:#ddd; margin:0 5px;"></div>
@@ -885,6 +887,76 @@ body.read-only .new-cat-wrapper { display: none !important; }/* Seguridad extra 
     </div>
   </div>
 
+  <div class="modal-overlay" id="modalImportar">
+    <div class="modal" style="max-width:760px; width:95%; padding:0; overflow:hidden; border-radius:10px;">
+      <div style="background:#2980b9; color:white; padding:14px 20px; display:flex; justify-content:space-between; align-items:center;">
+        <h4 style="margin:0; font-weight:bold;">📤 Importar Calendario Académico (.xlsx)</h4>
+        <button type="button" onclick="cerrarModal('modalImportar')" style="background:none; border:none; color:white; font-size:1.5rem; cursor:pointer;">&times;</button>
+      </div>
+      <div style="padding:18px 20px; max-height:80vh; overflow-y:auto;">
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; background:#f8f9fa; padding:12px; border-radius:6px; border:1px solid #e9ecef; margin-bottom:15px;">
+          <div style="font-size:0.85em; color:#444;">
+            Sube un archivo <b>.xlsx</b> con hoja <b>DatosWeb</b> (columnas: Fecha, Evento, Tipo, Bloquea evaluaciones, Bloques sin evaluaciones) y opcionalmente hoja <b>Configuracion</b> (colores).
+          </div>
+          <a href="/api/calendario/plantilla" style="background:#34495e; color:white; text-decoration:none; padding:6px 12px; border-radius:5px; font-size:0.82em; font-weight:600; white-space:nowrap;">⬇ Descargar Plantilla</a>
+        </div>
+
+        <div style="margin-bottom:15px;">
+          <label style="font-size:0.85em; font-weight:bold; display:block; margin-bottom:6px;">Archivo Excel (.xlsx / .xls)</label>
+          <input type="file" id="inputArchivoCalendario" accept=".xlsx,.xls" class="form-control" style="margin-bottom:6px;" onchange="previsualizarArchivoCalendario()">
+          <div id="importEstadoCarga" style="font-size:0.82em; color:#666;"></div>
+        </div>
+
+        <div id="importPreviewArea" class="hidden">
+          <div id="importResumenKPIs" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:8px; margin-bottom:14px;"></div>
+
+          <div style="background:#fdfbf7; border:1px solid #f3e5ab; border-radius:6px; padding:12px; margin-bottom:14px;">
+            <label style="font-size:0.85em; font-weight:bold; display:block; margin-bottom:8px; color:#2c3e50;">Modo de importación:</label>
+            <div style="display:flex; flex-direction:column; gap:6px; font-size:0.85em;">
+              <label style="cursor:pointer;">
+                <input type="radio" name="importModo" value="agregar" checked onchange="toggleImportAnio()">
+                <b>Agregar eventos nuevos</b> (omite duplicados por fecha, título y categoría)
+              </label>
+              <label style="cursor:pointer; display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <span>
+                  <input type="radio" name="importModo" value="reemplazar_anio" onchange="toggleImportAnio()">
+                  <b>Reemplazar eventos del año:</b>
+                </span>
+                <select id="importSelectAnio" disabled style="padding:3px 8px; border:1px solid #ccc; border-radius:4px;"></select>
+                <span id="importWarnReemplazo" style="color:#c0392b; font-size:0.9em;"></span>
+              </label>
+            </div>
+          </div>
+
+          <div id="importErroresBox" class="hidden" style="background:#fff5f5; border:1px solid #f5c6cb; border-radius:6px; padding:10px; margin-bottom:12px; max-height:140px; overflow-y:auto; font-size:0.8em; color:#a94442;"></div>
+
+          <div style="border:1px solid #e0e0e0; border-radius:6px; overflow:hidden; margin-bottom:12px;">
+            <div style="background:#f1f3f5; padding:6px 10px; font-size:0.8em; font-weight:bold; color:#495057;" id="importTablaTitulo">Vista previa</div>
+            <div style="max-height:220px; overflow-y:auto;">
+              <table style="width:100%; border-collapse:collapse; font-size:0.8em;">
+                <thead style="position:sticky; top:0; background:#ffffff; border-bottom:1px solid #ddd;">
+                  <tr>
+                    <th style="padding:6px; text-align:left;">Fecha</th>
+                    <th style="padding:6px; text-align:left;">Evento</th>
+                    <th style="padding:6px; text-align:left;">Tipo</th>
+                    <th style="padding:6px; text-align:left;">Bloqueo</th>
+                    <th style="padding:6px; text-align:center;">Estado</th>
+                  </tr>
+                </thead>
+                <tbody id="importTablaBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex; justify-content:flex-end; gap:10px; border-top:1px solid #eee; padding-top:12px;">
+          <button type="button" onclick="cerrarModal('modalImportar')" style="background:#f0f0f0; color:#333; border:none; padding:8px 16px; border-radius:4px; font-weight:600; cursor:pointer;">Cancelar</button>
+          <button type="button" id="btnConfirmarImportacion" onclick="confirmarImportacionCalendario()" disabled style="background:#2980b9; color:white; border:none; padding:8px 18px; border-radius:4px; font-weight:600; cursor:pointer; opacity:0.6;">Importar Eventos</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="modal-overlay" id="modalExportar">
     <div class="modal" style="max-width:450px;">
       <h3 style="margin-top:0;">📥 Exportar</h3>
@@ -895,6 +967,9 @@ body.read-only .new-cat-wrapper { display: none !important; }/* Seguridad extra 
       <div style="display:flex; gap:10px; margin-top:15px;">
         <button onclick="ejecutarExportacion('print')" style="flex:1; background:#2c3e50; color:white; padding:8px; border:none; border-radius:4px; cursor:pointer;">📄 PDF / Imprimir</button>
         <button onclick="ejecutarExportacion('csv')" style="flex:1; background:#27ae60; color:white; padding:8px; border:none; border-radius:4px; cursor:pointer;">📊 Excel / CSV</button>
+      </div>
+      <div style="margin-top:8px;">
+        <button onclick="descargarRespaldoDatos()" style="width:100%; background:#2980b9; color:white; padding:8px; border:none; border-radius:4px; cursor:pointer; font-weight:600;">📋 Respaldo Datos (.xlsx Re-importable)</button>
       </div>
       <div style="text-align:right; margin-top:10px;">
         <button onclick="cerrarModal('modalExportar')" style="background:none; border:none; text-decoration:underline; cursor:pointer; font-size:0.85em; color:#777;">Cancelar</button>
@@ -1722,6 +1797,196 @@ body.read-only .new-cat-wrapper { display: none !important; }/* Seguridad extra 
     }).procesarEvento(datos); 
 };
     document.getElementById('duplicarForm').onsubmit = function(e) { e.preventDefault(); const btn = document.getElementById('btnDuplicarGuardar'); const txtOriginal = btn.innerText; btn.innerText = "Creando..."; btn.disabled = true; const formDuplicar = document.getElementById('duplicarForm'); const datos = { idEditar: "", fecha: document.getElementById('dupFecha').value, texto: document.getElementById('dupTexto').value, tipo: document.getElementById('dupTipo').value, tipoNuevo: "", colorNuevo: "", bloquea: (formDuplicar.dataset.bloquea === 'sí' || formDuplicar.dataset.bloquea === 'si'), bloques: formDuplicar.dataset.bloques }; google.script.run.withSuccessHandler(() => { cerrarModal('modalDuplicar'); cargarTodo(); btn.innerText = txtOriginal; btn.disabled = false; }).procesarEvento(datos); };
+
+    // --- IMPORTACIÓN / RESPALDO XLSX ---
+    let importPreviewData = null;
+
+    function descargarRespaldoDatos() {
+        window.location.href = '/api/calendario/exportar-datos';
+    }
+
+    function escapeHtmlCal(str) {
+        return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function abrirModalImportar() {
+        if (document.body.classList.contains('read-only')) return;
+        importPreviewData = null;
+        document.getElementById('inputArchivoCalendario').value = '';
+        document.getElementById('importEstadoCarga').innerText = '';
+        document.getElementById('importPreviewArea').classList.add('hidden');
+        const btn = document.getElementById('btnConfirmarImportacion');
+        btn.disabled = true;
+        btn.style.opacity = '0.6';
+        btn.innerText = 'Importar Eventos';
+        const radioAgregar = document.querySelector('input[name="importModo"][value="agregar"]');
+        if (radioAgregar) radioAgregar.checked = true;
+        toggleImportAnio();
+        document.getElementById('modalImportar').style.display = 'flex';
+    }
+
+    function toggleImportAnio() {
+        const modoSel = document.querySelector('input[name="importModo"]:checked');
+        const esReemplazo = modoSel && modoSel.value === 'reemplazar_anio';
+        const sel = document.getElementById('importSelectAnio');
+        const warn = document.getElementById('importWarnReemplazo');
+        if (!sel) return;
+        sel.disabled = !esReemplazo;
+        if (esReemplazo && importPreviewData && importPreviewData.resumen) {
+            const existing = (importPreviewData.resumen.existentesPorAnio || {})[sel.value] || 0;
+            warn.innerText = `(Se eliminarán ${existing} eventos actuales del ${sel.value})`;
+        } else {
+            warn.innerText = '';
+        }
+    }
+
+    async function previsualizarArchivoCalendario() {
+        const fileInput = document.getElementById('inputArchivoCalendario');
+        const estado = document.getElementById('importEstadoCarga');
+        const previewArea = document.getElementById('importPreviewArea');
+        const btn = document.getElementById('btnConfirmarImportacion');
+
+        importPreviewData = null;
+        previewArea.classList.add('hidden');
+        btn.disabled = true;
+        btn.style.opacity = '0.6';
+
+        if (!fileInput.files || !fileInput.files[0]) {
+            estado.innerText = '';
+            return;
+        }
+
+        estado.innerText = 'Analizando archivo Excel...';
+        const fd = new FormData();
+        fd.append('archivo', fileInput.files[0]);
+
+        try {
+            const res = await fetch('/api/calendario/importar/previsualizar', { method: 'POST', body: fd });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'No se pudo procesar el archivo.');
+
+            importPreviewData = data;
+            const r = data.resumen;
+            estado.innerText = `Hoja leída: "${data.hoja}"`;
+
+            document.getElementById('importResumenKPIs').innerHTML = `
+                <div style="background:#eef5ff; border:1px solid #cfe2ff; border-radius:6px; padding:8px; text-align:center;">
+                    <div style="font-size:1.3em; font-weight:800; color:#0d6efd;">${r.totalValidos}</div>
+                    <div style="font-size:0.72em; color:#555;">Válidos</div>
+                </div>
+                <div style="background:#eafaf1; border:1px solid #c3e6cb; border-radius:6px; padding:8px; text-align:center;">
+                    <div style="font-size:1.3em; font-weight:800; color:#27ae60;">${r.nuevos}</div>
+                    <div style="font-size:0.72em; color:#555;">Nuevos</div>
+                </div>
+                <div style="background:#fff8e1; border:1px solid #ffe082; border-radius:6px; padding:8px; text-align:center;">
+                    <div style="font-size:1.3em; font-weight:800; color:#e67e22;">${r.duplicados}</div>
+                    <div style="font-size:0.72em; color:#555;">Duplicados</div>
+                </div>
+                <div style="background:#f3e8ff; border:1px solid #d8b4fe; border-radius:6px; padding:8px; text-align:center;">
+                    <div style="font-size:1.3em; font-weight:800; color:#8e44ad;">${r.conBloqueo}</div>
+                    <div style="font-size:0.72em; color:#555;">Con bloqueo</div>
+                </div>
+                <div style="background:#f8f9fa; border:1px solid #dee2e6; border-radius:6px; padding:8px; text-align:center;">
+                    <div style="font-size:1.3em; font-weight:800; color:#2c3e50;">${r.categoriasConColor}</div>
+                    <div style="font-size:0.72em; color:#555;">Colores cfg</div>
+                </div>
+            `;
+
+            const selAnio = document.getElementById('importSelectAnio');
+            const anios = r.aniosDetectados && r.aniosDetectados.length > 0 ? r.aniosDetectados : [new Date().getFullYear()];
+            selAnio.innerHTML = anios.map(a => `<option value="${a}">${a}</option>`).join('');
+            selAnio.onchange = toggleImportAnio;
+            toggleImportAnio();
+
+            const errBox = document.getElementById('importErroresBox');
+            if (data.errores && data.errores.length > 0) {
+                errBox.classList.remove('hidden');
+                errBox.innerHTML = `<b>${data.errores.length} fila(s) omitida(s) con observaciones:</b><ul style="margin:4px 0 0 16px; padding:0;">` +
+                    data.errores.slice(0, 30).map(e => `<li>Fila ${e.fila}: ${escapeHtmlCal(e.motivo)}</li>`).join('') +
+                    (data.errores.length > 30 ? `<li>... y ${data.errores.length - 30} más</li>` : '') +
+                    `</ul>`;
+            } else {
+                errBox.classList.add('hidden');
+                errBox.innerHTML = '';
+            }
+
+            const muestra = data.eventos.slice(0, 100);
+            document.getElementById('importTablaTitulo').innerText =
+                data.eventos.length > 100 ? `Vista previa (mostrando 100 de ${data.eventos.length} eventos)` : `Vista previa (${data.eventos.length} eventos)`;
+            document.getElementById('importTablaBody').innerHTML = muestra.map(ev => `
+                <tr style="border-bottom:1px solid #f0f0f0;">
+                    <td style="padding:5px 6px; white-space:nowrap;">${escapeHtmlCal(ev.fecha)}</td>
+                    <td style="padding:5px 6px;">${escapeHtmlCal(ev.titulo)}</td>
+                    <td style="padding:5px 6px;">${escapeHtmlCal(ev.categoria)}</td>
+                    <td style="padding:5px 6px;">${ev.bloques ? '🔒 ' + escapeHtmlCal(ev.bloques) : '-'}</td>
+                    <td style="padding:5px 6px; text-align:center;">${ev.duplicado ? '<span style="color:#e67e22; font-weight:600;">Duplicado</span>' : '<span style="color:#27ae60; font-weight:600;">Nuevo</span>'}</td>
+                </tr>
+            `).join('');
+
+            previewArea.classList.remove('hidden');
+            if (r.totalValidos > 0) {
+                btn.disabled = false;
+                btn.style.opacity = '1';
+            }
+        } catch (err) {
+            estado.innerText = '';
+            Swal.fire('Error al leer archivo', err.message, 'error');
+        }
+    }
+
+    async function confirmarImportacionCalendario() {
+        if (!importPreviewData || !importPreviewData.eventos || importPreviewData.eventos.length === 0) return;
+        const modo = (document.querySelector('input[name="importModo"]:checked') || {}).value || 'agregar';
+        const anio = parseInt(document.getElementById('importSelectAnio').value, 10) || null;
+
+        if (modo === 'reemplazar_anio') {
+            const existing = (importPreviewData.resumen.existentesPorAnio || {})[anio] || 0;
+            const conf = await Swal.fire({
+                title: `¿Reemplazar calendario ${anio}?`,
+                text: `Se eliminarán ${existing} eventos existentes del año ${anio} antes de importar los registros del archivo.`,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#c0392b',
+                confirmButtonText: 'Sí, reemplazar',
+                cancelButtonText: 'Cancelar'
+            });
+            if (!conf.isConfirmed) return;
+        }
+
+        const btn = document.getElementById('btnConfirmarImportacion');
+        btn.disabled = true;
+        btn.innerText = 'Importando...';
+
+        try {
+            const res = await fetch('/api/calendario/importar/aplicar', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    modo,
+                    anio,
+                    eventos: importPreviewData.eventos,
+                    categorias: importPreviewData.categorias
+                })
+            });
+            const data = await res.json();
+            if (!res.ok) throw new Error(data.error || 'Error al aplicar importación.');
+
+            cerrarModal('modalImportar');
+            Swal.fire(
+                'Importación completada',
+                `Insertados: ${data.insertados} · Omitidos: ${data.omitidos}` +
+                (data.eliminados ? ` · Eliminados (${data.anio}): ${data.eliminados}` : '') +
+                (data.coloresActualizados ? ` · Colores actualizados: ${data.coloresActualizados}` : ''),
+                'success'
+            );
+            cargarTodo();
+        } catch (err) {
+            Swal.fire('Error al importar', err.message, 'error');
+        } finally {
+            btn.disabled = false;
+            btn.innerText = 'Importar Eventos';
+        }
+    }
   </script>
 </body>
 

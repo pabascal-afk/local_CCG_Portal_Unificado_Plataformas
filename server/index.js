@@ -124,10 +124,12 @@ db.serialize(() => {
     JSON.stringify({ esAdminGeneral: false, puedeAgendarSinRestricciones: false, tomarAsistencia: true, gestionarAsistencia: true })
   ], () => {});
   const syncWorker = require('./services/sync_worker');
+  const calendarioImportService = require('./services/calendario_import');
   mailer.inicializarTablasCorreo();
   auditoria.inicializarTablaAuditoria();
   asistenciaService.inicializarTablasAsistencia();
   pendientesService.inicializarTablasPendientes().catch(e => console.error('Error inicializando pendientes:', e));
+  calendarioImportService.inicializarCalendarioDB().catch(e => console.error('Error inicializando calendario:', e));
   asistenciaService.iniciarCronAsistencia();
   syncWorker.inicializarTablasSync();
   syncWorker.iniciarWorkerBackground();
@@ -1432,6 +1434,9 @@ app.use('/api/pendientes', pendientesRouter);
 
 const syncRouter = require('./api/sync');
 app.use('/api/sync', syncRouter);
+
+const calendarioRouter = require('./api/calendario');
+app.use('/api/calendario', calendarioRouter);
 
 
 // --- Roles Config ---
