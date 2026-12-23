@@ -79,7 +79,11 @@ const schemas = [
     creado_en DATETIME DEFAULT CURRENT_TIMESTAMP,
     cursos TEXT DEFAULT 'TODOS',
     externos TEXT DEFAULT '[]',
-    recurso TEXT
+    recurso TEXT,
+    ubicacion TEXT,
+    responsable TEXT,
+    observaciones TEXT,
+    link_pauta TEXT
   )`,
   `CREATE TABLE IF NOT EXISTS eventos_categorias (
     categoria TEXT PRIMARY KEY,
@@ -383,6 +387,10 @@ db.serialize(() => {
     db.run("ALTER TABLE planificaciones_unidades ADD COLUMN tipo_unidad TEXT DEFAULT 'estandar'", () => {});
     db.run("ALTER TABLE horarios ADD COLUMN anno INTEGER DEFAULT 2026", () => {});
     db.run("ALTER TABLE usuarios ADD COLUMN activo INTEGER DEFAULT 1", () => {});
+    db.run("ALTER TABLE eventos ADD COLUMN ubicacion TEXT", () => {});
+    db.run("ALTER TABLE eventos ADD COLUMN responsable TEXT", () => {});
+    db.run("ALTER TABLE eventos ADD COLUMN observaciones TEXT", () => {});
+    db.run("ALTER TABLE eventos ADD COLUMN link_pauta TEXT", () => {});
     db.run("INSERT OR IGNORE INTO config_global (clave, valor) VALUES ('emails_activados', 'true')", () => {});
     db.run("INSERT OR IGNORE INTO config_global (clave, valor) VALUES ('anno_activo_predeterminado', '2026')", () => {});
     db.run(`INSERT OR IGNORE INTO roles_config (nombre, permisos) VALUES ('Inspectoría', ?)`, [

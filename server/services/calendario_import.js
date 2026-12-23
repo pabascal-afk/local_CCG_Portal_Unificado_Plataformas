@@ -2,25 +2,32 @@ const sqlite3 = require('sqlite3').verbose();
 const path = require('path');
 const xlsx = require('xlsx');
 const auditoria = require('./auditoria');
+const {
+    clasificarFamiliaSemantica,
+    inferirAlcanceEvento,
+    humanizarEvento,
+    obtenerRangoSemanaIso,
+    formatearCursoHumano
+} = require('./calendario_normalizer');
 
 const DEFAULT_DB_PATH = path.join(__dirname, '..', 'db', 'colegio.db');
 
 const CATEGORIAS_BASE = [
-    ['COORDINACION ACADEMICA', '#8e44ad'],
-    ['EVALUACION', '#e67e22'],
-    ['HITO', '#27ae60'],
-    ['FERIADO', '#c0392b'],
-    ['ACTO', '#3498db'],
-    ['TRABAJO DOCENTE', '#08e7e4'],
-    ['EXTENSION', '#ff66b8'],
-    ['RECUPERACION', '#98c200'],
-    ['CONSEJOS TECNICOS', '#3498db'],
-    ['ACTIVIDAD', '#a6ff00'],
-    ['REUNION APODERADOS', '#57ffe3'],
-    ['EVALUACION DIA', '#41b602'],
-    ['Ensayos SIMCE', '#6d9eeb'],
-    ['Ensayos PAES', '#a64d79'],
-    ['Evaluacion Institucional', '#fce5cd']
+    ['Evaluacion Institucional', '#dc2626'],
+    ['EVALUACION DIA', '#dc2626'],
+    ['EVALUACION', '#dc2626'],
+    ['Ensayos SIMCE', '#dc2626'],
+    ['Ensayos PAES', '#dc2626'],
+    ['CONSEJOS TECNICOS', '#2563eb'],
+    ['TRABAJO DOCENTE', '#2563eb'],
+    ['COORDINACION ACADEMICA', '#2563eb'],
+    ['HITO', '#2563eb'],
+    ['RECUPERACION', '#2563eb'],
+    ['ACTIVIDAD', '#16a34a'],
+    ['ACTO', '#16a34a'],
+    ['REUNION APODERADOS', '#16a34a'],
+    ['EXTENSION', '#16a34a'],
+    ['FERIADO', '#64748b']
 ];
 
 function openDb(dbPath = DEFAULT_DB_PATH) {
@@ -170,12 +177,19 @@ function detectarIndicesColumnas(headerRow) {
         bloquea: findIdx([/bloquea/]),
         bloques: findIdx([/^bloques(\s+sin|\s+afectados)?/, /^bloques$/]),
         cursos: findIdx([/^cursos?(\s+afectados)?$/]),
-        recurso: findIdx([/^recurso$/, /^espacio$/])
+        recurso: findIdx([/^recurso$/, /^espacio$/]),
+        ubicacion: findIdx([/^ubicacion$/, /^sala(\s+modalidad)?$/, /^modalidad$/]),
+        responsable: findIdx([/^responsable/, /^encargado$/]),
+        observaciones: findIdx([/^observaciones$/, /^detalles$/, /^notas$/]),
+        link_pauta: findIdx([/^enlace(\s+pauta)?$/, /^link(\s+pauta)?$/, /^pauta$/])
     };
 
     // Fallback to standard DatosWeb positions (A: Fecha, B: Evento, C: Tipo, D: Bloquea, E: Bloques)
     if (idx.fecha === -1 && idx.titulo === -1 && normHeaders.length >= 3) {
-        return { fecha: 0, titulo: 1, categoria: 2, bloquea: 3, bloques: 4, cursos: -1, recurso: -1 };
+        return {
+            fecha: 0, titulo: 1, categoria: 2, bloquea: 3, bloques: 4,
+            cursos: -1, recurso: -1, ubicacion: -1, responsable: -1, observaciones: -1, link_pauta: -1
+        };
     }
     return idx;
 }
@@ -217,26 +231,76 @@ async function inicializarCalendarioDB(dbPath = DEFAULT_DB_PATH) {
             )
         `);
 
-        for (const [categoria, color] of CATEGORIAS_BASE) {
+        // Ensure optional detail columns exist on eventos
+        const colsToAdd = ['ubicacion TEXT', 'responsable TEXT', 'observaciones TEXT', 'link_pauta TEXT'];
+        for (const colDef of colsToAdd) {
+            try {
+                await queryRun(db, `ALTER TABLE eventos ADD COLUMN ${colDef}`);
+            } catch (_) {
+                // Column already exists
+            }
+        }
+
+        // Sync base & existing categories to semantic 4-family palette (prevents legacy neon overrides)
+        for (const [categoria] of CATEGORIAS_BASE) {
+            const semColor = clasificarFamiliaSemantica(categoria).color;
             await queryRun(
                 db,
-                `INSERT OR IGNORE INTO eventos_categorias (categoria, color) VALUES (?, ?)`,
-                [categoria, color]
+                `INSERT INTO eventos_categorias (categoria, color, actualizado_en)
+                 VALUES (?, ?, CURRENT_TIMESTAMP)
+                 ON CONFLICT(categoria) DO UPDATE SET color = excluded.color, actualizado_en = CURRENT_TIMESTAMP`,
+                [categoria, semColor]
             );
         }
 
-        // Normalize legacy eventos.fecha strings to YYYY-MM-DD
-        const rows = await queryAll(db, `SELECT id, fecha FROM eventos`);
+        const existingCats = await queryAll(db, `SELECT DISTINCT categoria FROM eventos WHERE categoria IS NOT NULL AND TRIM(categoria) != ''`);
+        for (const row of existingCats) {
+            const cat = String(row.categoria).trim();
+            const semColor = clasificarFamiliaSemantica(cat).color;
+            await queryRun(
+                db,
+                `INSERT INTO eventos_categorias (categoria, color, actualizado_en)
+                 VALUES (?, ?, CURRENT_TIMESTAMP)
+                 ON CONFLICT(categoria) DO UPDATE SET color = excluded.color, actualizado_en = CURRENT_TIMESTAMP`,
+                [cat, semColor]
+            );
+        }
+
+        // Normalize legacy eventos.fecha to YYYY-MM-DD and enrich cursos/ubicacion non-destructively (NEVER touch titulo)
+        const rows = await queryAll(db, `SELECT id, fecha, titulo, categoria, cursos, ubicacion FROM eventos`);
         let normalizados = 0;
+        let enriquecidosCursos = 0;
+        let enriquecidosUbicacion = 0;
+
         for (const row of rows) {
-            if (/^\d{4}-\d{2}-\d{2}$/.test(String(row.fecha || '').trim())) continue;
-            const fechaIso = parsearFechaCeldaExcel(row.fecha);
-            if (fechaIso && fechaIso !== row.fecha) {
-                await queryRun(db, `UPDATE eventos SET fecha = ? WHERE id = ?`, [fechaIso, row.id]);
-                normalizados++;
+            const fechaActual = String(row.fecha || '').trim();
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaActual)) {
+                const fechaIso = parsearFechaCeldaExcel(row.fecha);
+                if (fechaIso && fechaIso !== row.fecha) {
+                    await queryRun(db, `UPDATE eventos SET fecha = ? WHERE id = ?`, [fechaIso, row.id]);
+                    normalizados++;
+                }
+            }
+
+            const cursosTrim = String(row.cursos || '').trim();
+            const faltaCursos = !cursosTrim || cursosTrim.toUpperCase() === 'TODOS';
+            const faltaUbicacion = !String(row.ubicacion || '').trim();
+
+            if (faltaCursos || faltaUbicacion) {
+                const alcance = inferirAlcanceEvento(row.titulo, row.categoria, faltaCursos ? 'TODOS' : cursosTrim);
+                const humano = humanizarEvento(row.titulo, row.categoria, alcance, { ubicacion: row.ubicacion || '' });
+
+                if (faltaCursos && !alcance.esGeneral && alcance.cursos.length > 0) {
+                    await queryRun(db, `UPDATE eventos SET cursos = ? WHERE id = ?`, [alcance.cursos.join(', '), row.id]);
+                    enriquecidosCursos++;
+                }
+                if (faltaUbicacion && humano.ubicacionExtraida) {
+                    await queryRun(db, `UPDATE eventos SET ubicacion = ? WHERE id = ?`, [humano.ubicacionExtraida, row.id]);
+                    enriquecidosUbicacion++;
+                }
             }
         }
-        return { normalizados };
+        return { normalizados, enriquecidosCursos, enriquecidosUbicacion };
     } finally {
         db.close();
     }
@@ -266,13 +330,27 @@ async function previsualizarExcelCalendario(buffer, dbPath = DEFAULT_DB_PATH) {
         throw new Error('No se encontraron las columnas obligatorias "Fecha" y "Evento" en el archivo.');
     }
 
-    const categorias = extraerCategoriasDeWorkbook(wb);
+    // Map any categories from legacy Configuracion sheet to the 4 semantic families
+    const categoriasRaw = extraerCategoriasDeWorkbook(wb);
+    const categorias = categoriasRaw.map(c => ({
+        categoria: c.categoria,
+        color: clasificarFamiliaSemantica(c.categoria).color
+    }));
 
     const db = openDb(dbPath);
     let clavesExistentes;
     let conteoPorAnio = {};
+    const cargaSemanal = {}; // `${claveSemana}|${cursoNorm}` -> count
+
+    const registrarCarga = (fechaIso, cursoNorm) => {
+        const sem = obtenerRangoSemanaIso(fechaIso);
+        if (!sem || !cursoNorm) return;
+        const k = `${sem.claveSemana}|${cursoNorm}`;
+        cargaSemanal[k] = (cargaSemanal[k] || 0) + 1;
+    };
+
     try {
-        const existentes = await queryAll(db, `SELECT fecha, titulo, categoria FROM eventos`);
+        const existentes = await queryAll(db, `SELECT fecha, titulo, categoria, cursos FROM eventos`);
         clavesExistentes = new Set();
         existentes.forEach(e => {
             const fNorm = parsearFechaCeldaExcel(e.fecha) || String(e.fecha || '').trim();
@@ -281,6 +359,20 @@ async function previsualizarExcelCalendario(buffer, dbPath = DEFAULT_DB_PATH) {
             if (ym) {
                 conteoPorAnio[ym[1]] = (conteoPorAnio[ym[1]] || 0) + 1;
             }
+            const sem = clasificarFamiliaSemantica(e.categoria, e.titulo);
+            if (sem.esEvaluacionConTope) {
+                const alc = inferirAlcanceEvento(e.titulo, e.categoria, e.cursos || 'TODOS');
+                if (!alc.esGeneral) {
+                    alc.cursos.forEach(c => registrarCarga(fNorm, c));
+                }
+            }
+        });
+
+        const evalsExistentes = await queryAll(db, `SELECT fecha, curso, tipo FROM evaluaciones WHERE tipo NOT LIKE '%BLOQUEO%'`).catch(() => []);
+        evalsExistentes.forEach(ev => {
+            const fNorm = parsearFechaCeldaExcel(ev.fecha) || String(ev.fecha || '').trim();
+            const cNorm = String(ev.curso || '').trim().toUpperCase().replace(/[ºª]/g, '°');
+            if (fNorm && cNorm) registrarCarga(fNorm, cNorm);
         });
     } finally {
         db.close();
@@ -290,9 +382,11 @@ async function previsualizarExcelCalendario(buffer, dbPath = DEFAULT_DB_PATH) {
     const errores = [];
     const clavesLote = new Set();
     const aniosSet = new Set();
+    const semanasSobrecargaSet = new Set();
     let duplicados = 0;
     let duplicadosEnArchivo = 0;
     let conBloqueo = 0;
+    let cursosAutoDetectados = 0;
 
     for (let i = 1; i < rows.length; i++) {
         const r = rows[i];
@@ -305,12 +399,16 @@ async function previsualizarExcelCalendario(buffer, dbPath = DEFAULT_DB_PATH) {
         const rawBloques = colIdx.bloques >= 0 ? r[colIdx.bloques] : '';
         const rawCursos = colIdx.cursos >= 0 ? r[colIdx.cursos] : '';
         const rawRecurso = colIdx.recurso >= 0 ? r[colIdx.recurso] : '';
+        const rawUbicacion = colIdx.ubicacion >= 0 ? r[colIdx.ubicacion] : '';
+        const rawResponsable = colIdx.responsable >= 0 ? r[colIdx.responsable] : '';
+        const rawObservaciones = colIdx.observaciones >= 0 ? r[colIdx.observaciones] : '';
+        const rawLinkPauta = colIdx.link_pauta >= 0 ? r[colIdx.link_pauta] : '';
 
         const fechaTrim = String(rawFecha ?? '').trim();
         const titulo = String(rawTitulo ?? '').trim();
         const categoria = String(rawTipo ?? '').trim() || 'General';
 
-        // Skip completely blank spacer rows (like whitespace-only rows in DatosWeb)
+        // Skip completely blank spacer rows
         if (!fechaTrim && !titulo) continue;
 
         const fecha = parsearFechaCeldaExcel(rawFecha);
@@ -324,8 +422,26 @@ async function previsualizarExcelCalendario(buffer, dbPath = DEFAULT_DB_PATH) {
         }
 
         const bloques = normalizarBloqueo(rawBloquea, rawBloques);
-        const cursos = String(rawCursos ?? '').trim() || 'TODOS';
         const recurso = String(rawRecurso ?? '').trim() || null;
+        const responsable = String(rawResponsable ?? '').trim() || null;
+        const link_pauta = String(rawLinkPauta ?? '').trim() || null;
+
+        const sem = clasificarFamiliaSemantica(categoria, titulo);
+        const cursosTrimRaw = String(rawCursos ?? '').trim();
+        const alcance = inferirAlcanceEvento(titulo, categoria, cursosTrimRaw || 'TODOS');
+        const humano = humanizarEvento(titulo, categoria, alcance, {
+            ubicacion: String(rawUbicacion ?? '').trim(),
+            observaciones: String(rawObservaciones ?? '').trim()
+        });
+
+        const cursosInferidos = (!cursosTrimRaw || cursosTrimRaw.toUpperCase() === 'TODOS') && !alcance.esGeneral && alcance.cursos.length > 0;
+        const cursos = cursosInferidos
+            ? alcance.cursos.join(', ')
+            : (cursosTrimRaw || 'TODOS');
+        if (cursosInferidos) cursosAutoDetectados++;
+
+        const ubicacion = String(rawUbicacion ?? '').trim() || humano.ubicacionExtraida || null;
+        const observaciones = String(rawObservaciones ?? '').trim() || null;
 
         const clave = normalizarClaveEvento(fecha, titulo, categoria);
         const esDuplicadoArchivo = clavesLote.has(clave);
@@ -336,16 +452,51 @@ async function previsualizarExcelCalendario(buffer, dbPath = DEFAULT_DB_PATH) {
         if (esDuplicadoBD || esDuplicadoArchivo) duplicados++;
         if (bloques) conBloqueo++;
 
+        // Preventive weekly overload check for new evaluation items
+        let alertaCarga = null;
+        if (sem.esEvaluacionConTope && !alcance.esGeneral && !(esDuplicadoBD || esDuplicadoArchivo)) {
+            const semInfo = obtenerRangoSemanaIso(fecha);
+            if (semInfo) {
+                let maxCount = 0;
+                let cursoPeak = '';
+                alcance.cursos.forEach(c => {
+                    const k = `${semInfo.claveSemana}|${c}`;
+                    const nextVal = (cargaSemanal[k] || 0) + 1;
+                    cargaSemanal[k] = nextVal;
+                    if (nextVal > maxCount) {
+                        maxCount = nextVal;
+                        cursoPeak = c;
+                    }
+                });
+                if (maxCount >= 2) {
+                    semanasSobrecargaSet.add(`${semInfo.claveSemana}|${cursoPeak}`);
+                    alertaCarga = `${formatearCursoHumano(cursoPeak)} suma ${maxCount} eval. esa semana`;
+                }
+            }
+        }
+
         aniosSet.add(Number(fecha.slice(0, 4)));
 
         eventos.push({
             fila: i + 1,
             fecha,
             titulo,
+            tituloHumano: humano.tituloHumano,
             categoria,
+            familia: sem.familia,
+            etiquetaFamilia: sem.etiquetaCorta,
+            icono: sem.icono,
+            colorSemantico: sem.color,
             bloques,
             cursos,
+            cursoBadge: alcance.cursoBadge,
+            cursosInferidos,
             recurso,
+            ubicacion,
+            responsable,
+            observaciones,
+            link_pauta,
+            alertaCarga,
             duplicado: esDuplicadoBD || esDuplicadoArchivo
         });
     }
@@ -362,6 +513,8 @@ async function previsualizarExcelCalendario(buffer, dbPath = DEFAULT_DB_PATH) {
             errores: errores.length,
             conBloqueo,
             categoriasConColor: categorias.length,
+            cursosAutoDetectados,
+            semanasConSobrecarga: semanasSobrecargaSet.size,
             aniosDetectados,
             existentesPorAnio: conteoPorAnio
         },
@@ -394,11 +547,11 @@ async function aplicarImportacionCalendario(payload = {}, req = null, usuario = 
     try {
         await queryRun(db, 'BEGIN IMMEDIATE TRANSACTION');
 
-        // 1. Upsert category colors
+        // 1. Upsert category colors forced to semantic 4-family palette
         for (const c of categoriasIn) {
             const cat = String(c && c.categoria ? c.categoria : '').trim();
-            const color = normalizarColorHex(c && c.color);
-            if (!cat || !color) continue;
+            if (!cat) continue;
+            const color = clasificarFamiliaSemantica(cat).color;
             await queryRun(
                 db,
                 `INSERT INTO eventos_categorias (categoria, color, actualizado_en)
@@ -442,14 +595,26 @@ async function aplicarImportacionCalendario(payload = {}, req = null, usuario = 
             }
 
             const bloques = ev.bloques ? normalizarBloqueo('si', ev.bloques) : null;
-            const cursos = String(ev.cursos || '').trim() || 'TODOS';
+            const rawCursosEv = String(ev.cursos || '').trim();
+            const alcance = inferirAlcanceEvento(titulo, categoria, rawCursosEv || 'TODOS');
+            const cursos = (!rawCursosEv || rawCursosEv.toUpperCase() === 'TODOS') && !alcance.esGeneral && alcance.cursos.length > 0
+                ? alcance.cursos.join(', ')
+                : (rawCursosEv || 'TODOS');
+            const humano = humanizarEvento(titulo, categoria, alcance, {
+                ubicacion: String(ev.ubicacion || '').trim(),
+                observaciones: String(ev.observaciones || '').trim()
+            });
             const recurso = String(ev.recurso || '').trim() || null;
+            const ubicacion = String(ev.ubicacion || '').trim() || humano.ubicacionExtraida || null;
+            const responsable = String(ev.responsable || '').trim() || null;
+            const observaciones = String(ev.observaciones || '').trim() || null;
+            const link_pauta = String(ev.link_pauta || '').trim() || null;
 
             await queryRun(
                 db,
-                `INSERT INTO eventos (fecha, titulo, categoria, bloques, creador_email, cursos, externos, recurso)
-                 VALUES (?, ?, ?, ?, ?, ?, '[]', ?)`,
-                [fecha, titulo, categoria, bloques, emailCreador, cursos, recurso]
+                `INSERT INTO eventos (fecha, titulo, categoria, bloques, creador_email, cursos, externos, recurso, ubicacion, responsable, observaciones, link_pauta)
+                 VALUES (?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, ?, ?)`,
+                [fecha, titulo, categoria, bloques, emailCreador, cursos, recurso, ubicacion, responsable, observaciones, link_pauta]
             );
             clavesSet.add(clave);
             insertados++;
@@ -496,13 +661,13 @@ async function generarPlantillaCalendarioXlsx({ incluirDatosActuales = false, an
             if (anio) {
                 eventosRows = await queryAll(
                     db,
-                    `SELECT fecha, titulo, categoria, bloques, cursos, recurso FROM eventos WHERE fecha LIKE ? ORDER BY fecha ASC, id ASC`,
+                    `SELECT fecha, titulo, categoria, bloques, cursos, recurso, ubicacion, responsable, observaciones, link_pauta FROM eventos WHERE fecha LIKE ? ORDER BY fecha ASC, id ASC`,
                     [`${anio}-%`]
                 );
             } else {
                 eventosRows = await queryAll(
                     db,
-                    `SELECT fecha, titulo, categoria, bloques, cursos, recurso FROM eventos ORDER BY fecha ASC, id ASC`
+                    `SELECT fecha, titulo, categoria, bloques, cursos, recurso, ubicacion, responsable, observaciones, link_pauta FROM eventos ORDER BY fecha ASC, id ASC`
                 );
             }
         }
@@ -510,7 +675,7 @@ async function generarPlantillaCalendarioXlsx({ incluirDatosActuales = false, an
         db.close();
     }
 
-    const headerDatos = ['Fecha', 'Evento', 'Tipo', 'Bloquea evaluaciones', 'Bloques sin evaluaciones', 'Cursos', 'Recurso'];
+    const headerDatos = ['Fecha', 'Evento', 'Tipo', 'Bloquea evaluaciones', 'Bloques sin evaluaciones', 'Cursos', 'Recurso', 'Sala / Modalidad', 'Responsable', 'Observaciones', 'Enlace Pauta'];
     const datosAoA = [headerDatos];
 
     if (incluirDatosActuales && eventosRows.length > 0) {
@@ -523,18 +688,22 @@ async function generarPlantillaCalendarioXlsx({ incluirDatosActuales = false, an
                 tieneBloqueo ? 'Sí' : '',
                 tieneBloqueo ? e.bloques : '',
                 e.cursos || 'TODOS',
-                e.recurso || ''
+                e.recurso || '',
+                e.ubicacion || '',
+                e.responsable || '',
+                e.observaciones || '',
+                e.link_pauta || ''
             ]);
         }
     } else if (!incluirDatosActuales) {
-        datosAoA.push(['2026-03-02', 'Inicio Unidad 1', 'HITO', '', '', 'TODOS', '']);
-        datosAoA.push(['2026-05-08', 'Día del Alumno', 'ACTO', 'Sí', 'TODOS', 'TODOS', '']);
-        datosAoA.push(['2026-06-18', 'Último día clases Semestre 1', 'HITO', 'Sí', '7, 8, 9, 10', 'TODOS', '']);
+        datosAoA.push(['2026-03-02', 'Inicio Unidad 1', 'HITO', '', '', 'TODOS', '', '', 'UTP', '', '']);
+        datosAoA.push(['2026-05-08', 'Día del Alumno', 'ACTO', 'Sí', 'TODOS', 'TODOS', '', 'Patio Central', 'Convivencia Escolar', '', '']);
+        datosAoA.push(['2026-06-18', 'Evaluación Institucional', 'Evaluacion Institucional', 'Sí', '1, 2', '7° BASICO A', '', 'Impreso en sala', 'Depto. Matemática', 'Cobertura Unidad 1 y 2', '']);
     }
 
     const configAoA = [['Categoría', 'Color (Hex)']];
     const catsToExport = categoriasRows.length > 0
-        ? categoriasRows.map(c => [c.categoria, c.color])
+        ? categoriasRows.map(c => [c.categoria, clasificarFamiliaSemantica(c.categoria).color])
         : CATEGORIAS_BASE;
     catsToExport.forEach(c => configAoA.push(c));
 
@@ -545,9 +714,13 @@ async function generarPlantillaCalendarioXlsx({ incluirDatosActuales = false, an
         { wch: 45 },
         { wch: 24 },
         { wch: 22 },
-        { wch: 26 },
-        { wch: 20 },
-        { wch: 20 }
+        { wch: 24 },
+        { wch: 24 },
+        { wch: 18 },
+        { wch: 22 },
+        { wch: 22 },
+        { wch: 36 },
+        { wch: 30 }
     ];
     xlsx.utils.book_append_sheet(wb, wsDatos, 'DatosWeb');
 

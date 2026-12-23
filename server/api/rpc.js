@@ -4,6 +4,18 @@ const sqlite3 = require('sqlite3').verbose();
 const nodemailer = require('nodemailer');
 const mailer = require('../services/mailer');
 const auditoria = require('../services/auditoria');
+const {
+    CURSOS_CANONICOS,
+    FAMILIAS_SEMANTICAS,
+    obtenerCicloDeCurso,
+    ordenarCursos,
+    formatearCursoHumano,
+    clasificarFamiliaSemantica,
+    inferirAlcanceEvento,
+    humanizarEvento,
+    obtenerRangoSemanaIso,
+    normalizarToken
+} = require('../services/calendario_normalizer');
 const path = require('path');
 const transporter = mailer.crearTransporter();
 const dbPath = path.join(__dirname, '../db/colegio.db');
@@ -688,171 +700,538 @@ router.post('/:functionName', async (req, res) => {
         }
 
         // ================= CALENDARIO ONLINE =================
+        const parseFechaLocalCal = (rawFecha) => {
+            const s = String(rawFecha || '').trim().split(/[ T]/)[0];
+            if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+                const [y, m, d] = s.split('-').map(Number);
+                return { anio: y, mes: m - 1, dia: d, iso: s };
+            }
+            if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(s)) {
+                const p = s.split('/').map(Number);
+                const esUS = String(rawFecha).includes('12:00:00') || p[1] > 12;
+                const mo = esUS ? p[0] : p[1];
+                const d = esUS ? p[1] : p[0];
+                const iso = `${p[2]}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                return { anio: p[2], mes: mo - 1, dia: d, iso };
+            }
+            const dt = new Date(rawFecha);
+            const y = dt.getFullYear(), mo = dt.getMonth() + 1, d = dt.getDate();
+            return { anio: y, mes: mo - 1, dia: d, iso: `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}` };
+        };
+
+        const obtenerPermisosCalendarioRpc = async () => {
+            const rolesList = await queryAll("SELECT * FROM roles_config WHERE nombre = ?", [user.rol]);
+            let permisos = { esAdminGeneral: false, puedeAgendarSinRestricciones: false };
+            if (rolesList.length > 0) {
+                try {
+                    const p = JSON.parse(rolesList[0].permisos);
+                    permisos = { ...permisos, ...p };
+                    if (permisos.ignorarMalla || permisos.esAdminGeneral) {
+                        permisos.puedeAgendarSinRestricciones = true;
+                    }
+                    if (permisos.categorias === undefined && (permisos.esAdminGeneral || permisos.puedeAgendarSinRestricciones)) {
+                        permisos.categorias = '*';
+                    }
+                } catch (_) {}
+            } else {
+                const r = String(user.rol || '').toLowerCase();
+                permisos = {
+                    esAdminGeneral: r.includes('admin') || r.includes('directiv'),
+                    puedeAgendarSinRestricciones: r.includes('admin') || r.includes('directiv') || r.includes('convivencia') || r.includes('coordinaci'),
+                    categorias: (r.includes('admin') || r.includes('directiv') || r.includes('coordinaci')) ? '*' : (r.includes('convivencia') ? 'Convivencia Escolar' : '')
+                };
+            }
+            const isAdmin = !!(permisos.esAdminGeneral || permisos.puedeAgendarSinRestricciones);
+            const esEditorCalendario = !!(isAdmin || (permisos.categorias && String(permisos.categorias).trim() !== ''));
+            return { permisos, isAdmin, esEditorCalendario };
+        };
+
         if (functionName === 'obtenerDatosCompletos') {
-             const data = await queryAll("SELECT * FROM eventos");
-             const catsDb = await queryAll("SELECT categoria, color FROM eventos_categorias").catch(() => []);
+             const [data, catsDb, allHorarios, evalsDb, tiposDb, topesDb] = await Promise.all([
+                 queryAll("SELECT * FROM eventos"),
+                 queryAll("SELECT categoria, color FROM eventos_categorias").catch(() => []),
+                 queryAll("SELECT curso, asignatura, profesor, anno FROM horarios WHERE (anno = 2026 OR anno IS NULL)").catch(() => []),
+                 queryAll("SELECT id, fecha, curso, asignatura, tipo, recurso, profesor_email, profesor_nombre, detalles, temario, link_doc FROM evaluaciones WHERE tipo NOT LIKE '%BLOQUEO%'").catch(() => []),
+                 queryAll("SELECT nombre, es_prueba FROM config_tipos_evaluacion").catch(() => []),
+                 queryAll("SELECT * FROM config_topes").catch(() => [])
+             ]);
 
-             const coloresUnicos = {};
-             catsDb.forEach(c => {
-                 if (c.categoria && c.color) coloresUnicos[c.categoria] = c.color;
-             });
+             const { permisos, isAdmin, esEditorCalendario } = await obtenerPermisosCalendarioRpc();
 
-             const paleta = ['#e74c3c', '#2ecc71', '#3498db', '#f1c40f', '#9b59b6', '#34495e', '#e67e22', '#1abc9c', '#95a5a6'];
-             let cIdx = 0;
-             data.forEach(e => {
-                 if (!coloresUnicos[e.categoria]) {
-                     coloresUnicos[e.categoria] = paleta[cIdx % paleta.length];
-                     cIdx++;
+             // Build course list & teacher profile
+             const cursosSet = new Set(CURSOS_CANONICOS);
+             const misCursosSet = new Set();
+             const misAsignaturasSet = new Set();
+             const misJefaturasSet = new Set();
+
+             allHorarios.forEach(h => {
+                 const c = h.curso ? normalizarToken(h.curso) : '';
+                 const a = h.asignatura ? normalizarToken(h.asignatura) : '';
+                 if (c) cursosSet.add(c);
+                 if (c && sonMismoProfesor(h.profesor, user)) {
+                     misCursosSet.add(c);
+                     if (a) misAsignaturasSet.add(a);
+                     if (
+                         a === 'ORIENTACION' ||
+                         a.includes('DECISION VOCACIONAL') ||
+                         a.includes('DESICION VOCACIONAL') ||
+                         (c.startsWith('KINDER') && (a === 'KDPYS' || a === 'LV'))
+                     ) {
+                         misJefaturasSet.add(c);
+                     }
                  }
              });
 
-             const parseFechaLocal = (rawFecha) => {
-                 const s = String(rawFecha || '').trim().split(/[ T]/)[0];
-                 if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
-                     const [y, m, d] = s.split('-').map(Number);
-                     return { anio: y, mes: m - 1, dia: d };
-                 }
-                 if (/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(s)) {
-                     const p = s.split('/').map(Number);
-                     const esUS = String(rawFecha).includes('12:00:00') || p[1] > 12;
-                     const mo = esUS ? p[0] : p[1];
-                     const d = esUS ? p[1] : p[0];
-                     return { anio: p[2], mes: mo - 1, dia: d };
-                 }
-                 const dt = new Date(rawFecha);
-                 return { anio: dt.getFullYear(), mes: dt.getMonth(), dia: dt.getDate() };
+             const todosCursos = ordenarCursos(Array.from(cursosSet));
+             const misCursos = ordenarCursos(Array.from(misCursosSet));
+             const misJefaturas = ordenarCursos(Array.from(misJefaturasSet));
+             const misAsignaturas = Array.from(misAsignaturasSet).sort();
+             const misCiclos = Array.from(new Set([...misCursos, ...misJefaturas].map(obtenerCicloDeCurso)));
+
+             const rLower = String(user.rol || '').toLowerCase();
+             const esInstitucionalPorRol = !!(
+                 permisos.esAdminGeneral ||
+                 rLower.includes('admin') ||
+                 rLower.includes('directiv') ||
+                 rLower.includes('coordinaci')
+             );
+
+             const perfilUsuario = {
+                 nombre: user.nombre || user.email,
+                 email: user.email,
+                 rol: user.rol || 'Profesor',
+                 esAdmin: isAdmin,
+                 esEditorCalendario,
+                 vistaInicial: esInstitucionalPorRol ? 'institucional' : 'mi_agenda',
+                 misCursos,
+                 misCursosHumanos: misCursos.map(formatearCursoHumano),
+                 misJefaturas,
+                 misJefaturasHumanos: misJefaturas.map(formatearCursoHumano),
+                 misAsignaturas,
+                 misCiclos
              };
 
+             // Always map colors strictly to the 4 semantic families
+             const coloresUnicos = {};
+             catsDb.forEach(c => {
+                 if (c.categoria) coloresUnicos[c.categoria] = clasificarFamiliaSemantica(c.categoria).color;
+             });
+             data.forEach(e => {
+                 if (e.categoria && !coloresUnicos[e.categoria]) {
+                     coloresUnicos[e.categoria] = clasificarFamiliaSemantica(e.categoria, e.titulo).color;
+                 }
+             });
+
              const eventos = data.map(e => {
-                 const pf = parseFechaLocal(e.fecha);
+                 const pf = parseFechaLocalCal(e.fecha);
                  const tieneBloqueo = e.bloques && String(e.bloques).trim() !== '';
+                 const sem = clasificarFamiliaSemantica(e.categoria, e.titulo);
+                 const alcance = inferirAlcanceEvento(e.titulo, e.categoria, e.cursos || 'TODOS', todosCursos);
+                 const humano = humanizarEvento(e.titulo, e.categoria, alcance, {
+                     ubicacion: e.ubicacion || '',
+                     observaciones: e.observaciones || ''
+                 });
+                 const bloquesDb = tieneBloqueo ? String(e.bloques).trim() : '';
                  return {
                      id: e.id,
+                     fechaIso: pf.iso,
                      dia: pf.dia,
                      mes: pf.mes,
                      anio: pf.anio,
                      texto: e.titulo,
+                     tituloHumano: humano.tituloHumano,
+                     rangoDias: humano.rangoDias,
                      tipo: e.categoria,
+                     familia: sem.familia,
+                     etiquetaFamilia: sem.etiquetaFamilia,
+                     etiquetaCorta: sem.etiquetaCorta,
+                     icono: sem.icono,
+                     esPlazoFatal: sem.esPlazoFatal,
+                     esEvaluacionConTope: sem.esEvaluacionConTope,
+                     color: sem.color,
+                     bgColor: sem.bgColor,
+                     textColor: sem.textColor,
+                     borderColor: sem.borderColor,
+                     claveAgrupacion: humano.claveAgrupacion,
                      bloquea: tieneBloqueo ? 'si' : '',
-                     bloques: tieneBloqueo ? String(e.bloques).trim() : '',
-                     cursos: e.cursos || 'TODOS',
+                     bloques: bloquesDb,
+                     bloquesEfectivos: bloquesDb || humano.bloquesExtraidos || '',
+                     cursos: alcance.esGeneral ? 'TODOS' : alcance.cursos.join(', '),
+                     listaCursos: alcance.cursos,
+                     listaCursosHumanos: alcance.listaCursosHumanos,
+                     esGeneral: alcance.esGeneral,
+                     cursoBadge: alcance.cursoBadge,
+                     ciclos: alcance.ciclos,
+                     asignaturasDetectadas: alcance.asignaturasDetectadas,
+                     inferidoDesdeTexto: alcance.inferidoDesdeTexto,
+                     ubicacion: humano.ubicacionFinal || '',
+                     responsable: e.responsable || '',
+                     observaciones: e.observaciones || '',
+                     observacionesEfectivas: humano.observacionesEfectivas || '',
+                     link_pauta: e.link_pauta || '',
                      externos: e.externos || '[]',
                      recurso: e.recurso || '',
-                     color: coloresUnicos[e.categoria] || '#e74c3c'
+                     creador_email: e.creador_email || ''
                  };
              });
 
-             
-              const rolesList = await queryAll("SELECT * FROM roles_config WHERE nombre = ?", [user.rol]);
-              let permisos = { esAdminGeneral: false, puedeAgendarSinRestricciones: false };
-              if (rolesList.length > 0) {
-                  try { 
-                        permisos = JSON.parse(rolesList[0].permisos); 
-                        if (permisos.ignorarMalla || permisos.esAdminGeneral) {
-                            permisos.puedeAgendarSinRestricciones = true;
-                        }
-                    } catch(e){}
-              } else {
-                  // Fallback
-                  const r = user.rol.toLowerCase();
-                  permisos = {
-                      esAdminGeneral: r.includes('admin') || r.includes('directivo'),
-                      puedeAgendarSinRestricciones: r.includes('admin') || r.includes('directivo') || r.includes('convivencia') || r.includes('coordinaci')
-                  };
-              }
-              const isAdmin = permisos.esAdminGeneral || permisos.puedeAgendarSinRestricciones; // Basic legacy map for Calendario
+             // Map evaluation types to know which are formal tests
+             const pruebaSet = new Set();
+             tiposDb.forEach(t => {
+                 if (t.es_prueba) pruebaSet.add(normalizarToken(t.nombre));
+             });
+             const uEmailLower = String(user.email || '').toLowerCase();
+             const evaluacionesAsignatura = evalsDb.map(ev => {
+                 const pf = parseFechaLocalCal(ev.fecha);
+                 const cursoNorm = normalizarToken(ev.curso || '');
+                 const tipoNorm = normalizarToken(ev.tipo || '');
+                 const esPruebaEscrita = pruebaSet.has(tipoNorm) || /prueba|exposici|simce|paes|institucional|dia\b/i.test(tipoNorm);
+                 const esMio =
+                     (ev.profesor_email && String(ev.profesor_email).toLowerCase() === uEmailLower) ||
+                     sonMismoProfesor(ev.profesor_nombre, user);
+                 const semEval = FAMILIAS_SEMANTICAS.evaluacion;
+                 return {
+                     id: `eval-${ev.id}`,
+                     evalId: ev.id,
+                     origen: 'evaluacion',
+                     fechaIso: pf.iso,
+                     dia: pf.dia,
+                     mes: pf.mes,
+                     anio: pf.anio,
+                     curso: cursoNorm,
+                     cursoHumano: formatearCursoHumano(cursoNorm),
+                     ciclo: obtenerCicloDeCurso(cursoNorm),
+                     asignatura: ev.asignatura || '',
+                     tipo: String(ev.tipo || 'Evaluación').replace(/^[^\wÁÉÍÓÚáéíóúÑñ]+/, '').trim() || 'Evaluación',
+                     esPruebaEscrita,
+                     profesor_email: ev.profesor_email || '',
+                     profesor_nombre: ev.profesor_nombre || '',
+                     detalles: ev.detalles || '',
+                     temario: ev.temario || '',
+                     link_doc: ev.link_doc || '',
+                     recurso: ev.recurso || '',
+                     esMio,
+                     familia: 'evaluacion',
+                     etiquetaFamilia: semEval.etiquetaFamilia,
+                     color: semEval.color,
+                     bgColor: semEval.bgColor,
+                     textColor: semEval.textColor,
+                     borderColor: semEval.borderColor,
+                     icono: 'bi-journal-check'
+                 };
+             });
 
-             
-             return res.json({ result: { eventos, esAdmin: isAdmin, colores: coloresUnicos, usuario: user.email } });
+             return res.json({
+                 result: {
+                     eventos,
+                     evaluacionesAsignatura,
+                     todosCursos,
+                     perfilUsuario,
+                     esAdmin: isAdmin,
+                     esEditorCalendario,
+                     colores: coloresUnicos,
+                     familias: FAMILIAS_SEMANTICAS,
+                     usuario: user.email,
+                     topes: topesDb
+                 }
+             });
         }
 
         if (functionName === 'procesarEvento') {
-             const datos = args[0];
-             const rolesListP = await queryAll("SELECT * FROM roles_config WHERE nombre = ?", [user.rol]);
-               let permisosP = {};
-               if (rolesListP.length > 0) {
-                   try { 
-                        const p = JSON.parse(rolesListP[0].permisos); 
-                        permisosP = { ...permisosP, ...p };
-                        if (permisosP.categorias === undefined && (p.esAdminGeneral || p.puedeAgendarSinRestricciones)) {
-                            permisosP.categorias = '*'; // Legacy fallback
-                        }
-                    } catch(e){}
-               } else {
-                   const r = user.rol.toLowerCase();
-                   permisosP.categorias = (r.includes('admin') || r.includes('directivo')) ? '*' : (r.includes('convivencia') ? 'Convivencia Escolar' : '');
-               }
-               
-               if (datos.tipo === 'otra' && datos.tipoNuevo && String(datos.tipoNuevo).trim() !== '') {
-                   datos.tipo = String(datos.tipoNuevo).trim();
-                   const colorHex = /^#[0-9a-fA-F]{6}$/.test(String(datos.colorNuevo || '').trim())
-                       ? String(datos.colorNuevo).trim().toLowerCase()
-                       : '#3498db';
-                   await run(
-                       `INSERT INTO eventos_categorias (categoria, color, actualizado_en)
-                        VALUES (?, ?, CURRENT_TIMESTAMP)
-                        ON CONFLICT(categoria) DO UPDATE SET color = excluded.color, actualizado_en = CURRENT_TIMESTAMP`,
-                       [datos.tipo, colorHex]
-                   );
-               }
+             const datos = args[0] || {};
+             const { permisos } = await obtenerPermisosCalendarioRpc();
 
-               if (!permisosP.categorias) throw new Error("Sin permisos para crear eventos institucionales.");
-               if (permisosP.categorias !== '*' && !permisosP.categorias.split(',').map(x=>x.trim().toLowerCase()).includes(datos.tipo.toLowerCase())) {
-                   throw new Error("Sin permisos para crear eventos de tipo: " + datos.tipo);
-               }
-             
+             if (datos.tipo === 'otra' && datos.tipoNuevo && String(datos.tipoNuevo).trim() !== '') {
+                 datos.tipo = String(datos.tipoNuevo).trim();
+                 const semColor = clasificarFamiliaSemantica(datos.tipo, datos.texto).color;
+                 await run(
+                     `INSERT INTO eventos_categorias (categoria, color, actualizado_en)
+                      VALUES (?, ?, CURRENT_TIMESTAMP)
+                      ON CONFLICT(categoria) DO UPDATE SET color = excluded.color, actualizado_en = CURRENT_TIMESTAMP`,
+                     [datos.tipo, semColor]
+                 );
+             }
+
+             if (!permisos.categorias) throw new Error("Sin permisos para crear eventos institucionales.");
+             if (permisos.categorias !== '*' && !permisos.categorias.split(',').map(x => x.trim().toLowerCase()).includes(String(datos.tipo || '').toLowerCase())) {
+                 throw new Error("Sin permisos para crear eventos de tipo: " + datos.tipo);
+             }
+
              const fechaRaw = String(datos.fecha || '').trim();
              const fecha = /^\d{4}-\d{2}-\d{2}$/.test(fechaRaw)
                  ? fechaRaw
                  : new Date(fechaRaw + "T12:00:00").toISOString().split('T')[0];
              const externosStr = datos.externos ? JSON.stringify(datos.externos) : '[]';
-                 const rec = datos.recurso || null;
-                 if (datos.idEditar) {
-                     await run("UPDATE eventos SET fecha = ?, titulo = ?, categoria = ?, bloques = ?, cursos = ?, externos = ?, recurso = ? WHERE id = ?", 
-                         [fecha, datos.texto, datos.tipo, datos.bloquea ? datos.bloques : null, datos.cursos || 'TODOS', externosStr, rec, datos.idEditar]);
-                 } else {
-                     await run("INSERT INTO eventos (fecha, titulo, categoria, bloques, creador_email, cursos, externos, recurso) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                         [fecha, datos.texto, datos.tipo, datos.bloquea ? datos.bloques : null, user.email, datos.cursos || 'TODOS', externosStr, rec]);
+             const rec = datos.recurso || null;
+             const cursosVal = String(datos.cursos || '').trim() || 'TODOS';
+             const ubicacionVal = String(datos.ubicacion || '').trim() || null;
+             const responsableVal = String(datos.responsable || '').trim() || null;
+             const observacionesVal = String(datos.observaciones || '').trim() || null;
+             const linkPautaVal = String(datos.link_pauta || '').trim() || null;
+             const bloquesVal = datos.bloquea ? (datos.bloques || 'TODOS') : null;
+
+             if (datos.idEditar) {
+                 await run(
+                     `UPDATE eventos SET fecha = ?, titulo = ?, categoria = ?, bloques = ?, cursos = ?, externos = ?, recurso = ?, ubicacion = ?, responsable = ?, observaciones = ?, link_pauta = ? WHERE id = ?`,
+                     [fecha, datos.texto, datos.tipo, bloquesVal, cursosVal, externosStr, rec, ubicacionVal, responsableVal, observacionesVal, linkPautaVal, datos.idEditar]
+                 );
+             } else {
+                 await run(
+                     `INSERT INTO eventos (fecha, titulo, categoria, bloques, creador_email, cursos, externos, recurso, ubicacion, responsable, observaciones, link_pauta) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                     [fecha, datos.texto, datos.tipo, bloquesVal, user.email, cursosVal, externosStr, rec, ubicacionVal, responsableVal, observacionesVal, linkPautaVal]
+                 );
+             }
+
+             if (datos.externos && datos.externos.length > 0) {
+                 const confRows = await queryAll("SELECT valor FROM config_global WHERE clave = 'emails_activados'");
+                 const emailsActivados = confRows.length > 0 ? confRows[0].valor === 'true' : true;
+
+                 if (emailsActivados) {
+                     const htmlList = datos.externos.map(ex => `<li><b>Nombre:</b> ${ex.nombre} | <b>RUT:</b> ${ex.rut} | <b>Motivo:</b> ${ex.motivo}</li>`).join('');
+                     const listaHtml = `<ul style="margin: 0; padding-left: 20px;">${htmlList}</ul>`;
+                     const directorEmail = process.env.DIRECTOR_EMAIL || 'direccion@colegio.edu';
+
+                     mailer.enviarConPlantilla({
+                         clave: 'evento_visitas_externas',
+                         variables: {
+                             usuario_email: user.email,
+                             evento_texto: datos.texto,
+                             fecha: fecha,
+                             lista_externos_html: listaHtml
+                         },
+                         destinatario: directorEmail,
+                         modulo: 'Calendario'
+                     }).catch(e => console.error("Error encolando mail visación externas:", e.message));
+                 }
+             }
+
+             auditoria.registrarAuditoria({
+                 req,
+                 usuario: user,
+                 modulo: 'Calendario',
+                 accion: datos.idEditar ? 'Modificar Evento' : 'Crear Evento Institucional',
+                 nivel: datos.bloquea ? 'warning' : 'info',
+                 entidad: 'eventos',
+                 entidad_id: datos.idEditar ? String(datos.idEditar) : null,
+                 descripcion: `Evento de calendario ${datos.idEditar ? 'modificado' : 'creado'}: "${datos.texto}" (${fecha}) - Categoría: ${datos.tipo}${datos.bloquea ? ' [BLOQUEO ACTIVO]' : ''}`,
+                 detalles: { id: datos.idEditar, fecha, titulo: datos.texto, categoria: datos.tipo, bloquea: !!datos.bloquea, cursos: cursosVal, ubicacion: ubicacionVal, responsable: responsableVal, recurso: datos.recurso }
+             });
+
+             return res.json({ result: datos.idEditar ? "Evento editado exitosamente." : "Evento guardado exitosamente." });
+        }
+
+        if (functionName === 'moverFechaEvento') {
+             const { id, nuevaFecha } = args[0] || {};
+             const { permisos } = await obtenerPermisosCalendarioRpc();
+             if (!permisos.categorias) throw new Error("Sin permisos para reprogramar eventos.");
+
+             const fechaIso = String(nuevaFecha || '').trim();
+             if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaIso)) {
+                 throw new Error("Formato de fecha inválido (se requiere YYYY-MM-DD).");
+             }
+             const rows = await queryAll("SELECT id, fecha, titulo, categoria FROM eventos WHERE id = ?", [id]);
+             if (rows.length === 0) throw new Error("Evento no encontrado.");
+             const evActual = rows[0];
+
+             if (permisos.categorias !== '*' && !permisos.categorias.split(',').map(x => x.trim().toLowerCase()).includes(String(evActual.categoria || '').toLowerCase())) {
+                 throw new Error("Sin permisos para mover eventos de tipo: " + evActual.categoria);
+             }
+
+             const fechaAnterior = parseFechaLocalCal(evActual.fecha).iso;
+             await run("UPDATE eventos SET fecha = ? WHERE id = ?", [fechaIso, id]);
+
+             auditoria.registrarAuditoria({
+                 req,
+                 usuario: user,
+                 modulo: 'Calendario',
+                 accion: 'Mover Fecha Evento',
+                 nivel: 'info',
+                 entidad: 'eventos',
+                 entidad_id: String(id),
+                 descripcion: `Evento "${evActual.titulo}" movido de ${fechaAnterior} a ${fechaIso}`,
+                 detalles: { id, fechaAnterior, nuevaFecha: fechaIso }
+             });
+
+             return res.json({ result: { ok: true, id, fechaAnterior, nuevaFecha: fechaIso } });
+        }
+
+        if (functionName === 'evaluarConflictosCalendario') {
+             const payload = args[0] || {};
+             const fechaIso = String(payload.fecha || '').trim();
+             if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaIso)) {
+                 return res.json({ result: { alertas: [], diasSugeridos: [] } });
+             }
+             const semRango = obtenerRangoSemanaIso(fechaIso);
+             const excludeId = payload.excludeId ? Number(payload.excludeId) : null;
+             const categoria = String(payload.categoria || '').trim();
+             const titulo = String(payload.titulo || '').trim();
+             const semNuevo = clasificarFamiliaSemantica(categoria, titulo);
+             const alcanceNuevo = inferirAlcanceEvento(titulo, categoria, payload.cursos || 'TODOS');
+
+             const [todosEventos, todasEvals, topesDb] = await Promise.all([
+                 queryAll("SELECT id, fecha, titulo, categoria, bloques, cursos FROM eventos"),
+                 queryAll("SELECT id, fecha, curso, asignatura, tipo FROM evaluaciones WHERE tipo NOT LIKE '%BLOQUEO%'").catch(() => []),
+                 queryAll("SELECT * FROM config_topes").catch(() => [])
+             ]);
+
+             const topesMap = {};
+             topesDb.forEach(t => { topesMap[normalizarToken(t.curso)] = t; });
+
+             const alertas = [];
+             const feriadosFechas = new Set();
+
+             // Check same-day holidays and blocking events
+             todosEventos.forEach(ev => {
+                 if (excludeId && Number(ev.id) === excludeId) return;
+                 const pf = parseFechaLocalCal(ev.fecha).iso;
+                 const semEv = clasificarFamiliaSemantica(ev.categoria, ev.titulo);
+                 if (semEv.familia === 'feriado') feriadosFechas.add(pf);
+                 if (pf !== fechaIso) return;
+
+                 if (semEv.familia === 'feriado') {
+                     alertas.push({
+                         nivel: 'high',
+                         tipo: 'feriado',
+                         mensaje: `Ese día es feriado o sin clases: «${humanizarEvento(ev.titulo, ev.categoria).tituloHumano}».`
+                     });
+                 } else if (ev.bloques && String(ev.bloques).trim() !== '' && payload.bloques) {
+                     const alcEv = inferirAlcanceEvento(ev.titulo, ev.categoria, ev.cursos || 'TODOS');
+                     const hayCruce = alcEv.esGeneral || alcanceNuevo.esGeneral ||
+                         alcEv.cursos.some(c => alcanceNuevo.cursos.includes(c));
+                     if (hayCruce) {
+                         alertas.push({
+                             nivel: 'warning',
+                             tipo: 'bloqueo',
+                             mensaje: `Ya existe un bloqueo horario ese día: «${humanizarEvento(ev.titulo, ev.categoria, alcEv).tituloHumano}» (Bloques: ${ev.bloques}).`
+                         });
+                     }
+                 }
+             });
+
+             // Weekly & daily evaluation overload check (friendly, non-blocking)
+             const diasSugeridos = [];
+             if (semNuevo.esEvaluacionConTope && !alcanceNuevo.esGeneral && alcanceNuevo.cursos.length > 0 && semRango) {
+                 const evalsPorCursoDia = {}; // `${curso}|${fecha}` -> [{label}]
+                 const evalsPorCursoSem = {}; // `${curso}` -> [{fecha, label}]
+
+                 const addItem = (cursoNorm, fIso, label) => {
+                     const kd = `${cursoNorm}|${fIso}`;
+                     if (!evalsPorCursoDia[kd]) evalsPorCursoDia[kd] = [];
+                     evalsPorCursoDia[kd].push(label);
+                     if (fIso >= semRango.inicio && fIso <= semRango.finViernes) {
+                         if (!evalsPorCursoSem[cursoNorm]) evalsPorCursoSem[cursoNorm] = [];
+                         evalsPorCursoSem[cursoNorm].push({ fecha: fIso, label });
+                     }
+                 };
+
+                 todasEvals.forEach(ev => {
+                     const cNorm = normalizarToken(ev.curso || '');
+                     if (!alcanceNuevo.cursos.includes(cNorm)) return;
+                     const fIso = parseFechaLocalCal(ev.fecha).iso;
+                     addItem(cNorm, fIso, ev.asignatura || ev.tipo || 'Evaluación');
+                 });
+
+                 todosEventos.forEach(ev => {
+                     if (excludeId && Number(ev.id) === excludeId) return;
+                     const semEv = clasificarFamiliaSemantica(ev.categoria, ev.titulo);
+                     if (!semEv.esEvaluacionConTope) return;
+                     const alcEv = inferirAlcanceEvento(ev.titulo, ev.categoria, ev.cursos || 'TODOS');
+                     if (alcEv.esGeneral) return;
+                     const fIso = parseFechaLocalCal(ev.fecha).iso;
+                     const hEv = humanizarEvento(ev.titulo, ev.categoria, alcEv);
+                     alcEv.cursos.forEach(cNorm => {
+                         if (alcanceNuevo.cursos.includes(cNorm)) {
+                             addItem(cNorm, fIso, hEv.tituloHumano);
+                         }
+                     });
+                 });
+
+                 const diaNombreCorto = (iso) => {
+                     const [y, m, d] = iso.split('-').map(Number);
+                     const dt = new Date(Date.UTC(y, m - 1, d));
+                     return dt.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', timeZone: 'UTC' }).replace('.', '');
+                 };
+
+                 const cursosConAlerta = [];
+                 for (const cNorm of alcanceNuevo.cursos) {
+                     const delDia = evalsPorCursoDia[`${cNorm}|${fechaIso}`] || [];
+                     const deSem = evalsPorCursoSem[cNorm] || [];
+                     const topeCurso = topesMap[cNorm];
+                     const maxDia = topeCurso ? (parseInt(topeCurso.max_dia_escritas, 10) || 2) : ((cNorm.includes('BASICO') && parseInt(cNorm, 10) <= 6) ? 1 : 2);
+
+                     if (delDia.length >= maxDia) {
+                         cursosConAlerta.push({ curso: cNorm, nivel: 'high', countSem: deSem.length, countDia: delDia.length, items: delDia, motivo: 'dia' });
+                     } else if (deSem.length >= 2) {
+                         cursosConAlerta.push({ curso: cNorm, nivel: deSem.length >= 3 ? 'high' : 'warning', countSem: deSem.length, countDia: delDia.length, items: deSem, motivo: 'semana' });
+                     }
                  }
 
-               if (datos.externos && datos.externos.length > 0) {
-                    const confRows = await queryAll("SELECT valor FROM config_global WHERE clave = 'emails_activados'");
-               const emailsActivados = confRows.length > 0 ? confRows[0].valor === 'true' : true;
-               
-               if (emailsActivados) {
-                         const htmlList = datos.externos.map(ex => `<li><b>Nombre:</b> ${ex.nombre} | <b>RUT:</b> ${ex.rut} | <b>Motivo:</b> ${ex.motivo}</li>`).join('');
-                         const listaHtml = `<ul style="margin: 0; padding-left: 20px;">${htmlList}</ul>`;
-                         const directorEmail = process.env.DIRECTOR_EMAIL || 'direccion@colegio.edu';
+                 cursosConAlerta.slice(0, 4).forEach(al => {
+                     const nombreC = formatearCursoHumano(al.curso);
+                     if (al.motivo === 'dia') {
+                         alertas.push({
+                             nivel: 'high',
+                             tipo: 'tope_diario',
+                             mensaje: `Ojo: ${nombreC} ya tiene ${al.countDia} ${al.countDia === 1 ? 'evaluación' : 'evaluaciones'} ese mismo día (${al.items.slice(0, 2).join(', ')}).`
+                         });
+                     } else {
+                         const detalle = al.items.slice(0, 3).map(x => `${x.label} (${diaNombreCorto(x.fecha)})`).join(', ');
+                         alertas.push({
+                             nivel: al.nivel,
+                             tipo: 'carga_semanal',
+                             mensaje: `Ojo: el ${nombreC} ya tiene ${al.countSem} evaluaciones esta semana (${detalle}).`
+                         });
+                     }
+                 });
 
-                         mailer.enviarConPlantilla({
-                             clave: 'evento_visitas_externas',
-                             variables: {
-                                 usuario_email: user.email,
-                                 evento_texto: datos.texto,
-                                 fecha: fecha,
-                                 lista_externos_html: listaHtml
-                             },
-                             destinatario: directorEmail,
-                             modulo: 'Calendario'
-                         }).catch(e => console.error("Error encolando mail visación externas:", e.message));
-               }
-               }
+                 // Suggest up to 3 lighter weekdays within ±7 days
+                 const [yy, mm, dd] = fechaIso.split('-').map(Number);
+                 const baseDt = new Date(Date.UTC(yy, mm - 1, dd));
+                 const candidates = [];
+                 for (let offset = -4; offset <= 10; offset++) {
+                     if (offset === 0) continue;
+                     const cd = new Date(baseDt);
+                     cd.setUTCDate(baseDt.getUTCDate() + offset);
+                     const wd = cd.getUTCDay();
+                     if (wd === 0 || wd === 6) continue;
+                     const cIso = `${cd.getUTCFullYear()}-${String(cd.getUTCMonth() + 1).padStart(2, '0')}-${String(cd.getUTCDate()).padStart(2, '0')}`;
+                     if (feriadosFechas.has(cIso)) continue;
+                     let cargaTotal = 0;
+                     alcanceNuevo.cursos.forEach(cn => {
+                         cargaTotal += (evalsPorCursoDia[`${cn}|${cIso}`] || []).length;
+                     });
+                     candidates.push({ fecha: cIso, carga: cargaTotal, dist: Math.abs(offset), label: diaNombreCorto(cIso) });
+                 }
+                 candidates.sort((a, b) => (a.carga - b.carga) || (a.dist - b.dist));
+                 candidates.slice(0, 3).forEach(c => diasSugeridos.push(c));
+             }
 
-               auditoria.registrarAuditoria({
-                   req,
-                   usuario: user,
-                   modulo: 'Calendario',
-                   accion: datos.idEditar ? 'Modificar Evento' : 'Crear Evento Institucional',
-                   nivel: datos.bloquea ? 'warning' : 'info',
-                   entidad: 'eventos',
-                   entidad_id: datos.idEditar ? String(datos.idEditar) : null,
-                   descripcion: `Evento de calendario ${datos.idEditar ? 'modificado' : 'creado'}: "${datos.texto}" (${fecha}) - Categoría: ${datos.tipo}${datos.bloquea ? ' [BLOQUEO ACTIVO]' : ''}`,
-                   detalles: { id: datos.idEditar, fecha, titulo: datos.texto, categoria: datos.tipo, bloquea: !!datos.bloquea, cursos: datos.cursos, recurso: datos.recurso }
-               });
-
-               return res.json({ result: datos.idEditar ? "Evento editado exitosamente." : "Evento guardado exitosamente." });
+             return res.json({ result: { alertas, diasSugeridos } });
         }
-        
+
+        if (functionName === 'unificarEventos') {
+             const idsArray = Array.isArray(args[0]) ? args[0] : [];
+             const { permisos } = await obtenerPermisosCalendarioRpc();
+             if (!permisos.categorias) throw new Error("Sin permisos para editar eventos.");
+             if (idsArray.length < 2) throw new Error("Selecciona al menos 2 eventos.");
+
+             const refRows = await queryAll("SELECT titulo FROM eventos WHERE id = ?", [idsArray[0]]);
+             if (refRows.length === 0) throw new Error("Evento de referencia no encontrado.");
+             const tituloBase = refRows[0].titulo;
+             for (let i = 1; i < idsArray.length; i++) {
+                 await run("UPDATE eventos SET titulo = ? WHERE id = ?", [tituloBase, idsArray[i]]);
+             }
+             auditoria.registrarAuditoria({
+                 req,
+                 usuario: user,
+                 modulo: 'Calendario',
+                 accion: 'Unificar Texto Eventos',
+                 nivel: 'info',
+                 descripcion: `Texto unificado a "${tituloBase}" en ${idsArray.length} eventos (IDs: ${idsArray.join(', ')})`
+             });
+             return res.json({ result: "Eventos unificados." });
+        }
+
         if (functionName === 'borrarEvento') {
              const id = args[0];
              await run("DELETE FROM eventos WHERE id = ?", [id]);
