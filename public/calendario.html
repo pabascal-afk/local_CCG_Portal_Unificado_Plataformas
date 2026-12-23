@@ -391,7 +391,68 @@
       margin: 14px auto 0;
       padding: 0 14px;
     }
-    .cal-main.wide { max-width: 1400px; }
+    .cal-main.wide { max-width: 98vw; }
+
+    /* Multi-column panoramic Agenda */
+    #calendar-content.agenda-multi {
+      display: grid;
+      gap: 14px;
+      align-items: start;
+    }
+    #calendar-content.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #calendar-content.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    #calendar-content.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    #calendar-content.cols-auto { grid-template-columns: repeat(auto-fill, minmax(335px, 1fr)); }
+    #calendar-content.agenda-multi .month-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      margin-bottom: 0;
+      box-shadow: var(--shadow-sm);
+    }
+    #calendar-content.agenda-multi .day-date-col { width: 52px; }
+    #calendar-content.agenda-multi .day-num { font-size: 18px; }
+    #calendar-content.agenda-multi .ev-card { padding: 7px 9px; gap: 8px; }
+    #calendar-content.agenda-multi .ev-title-line { font-size: 13px; }
+
+    /* Integration micro-badges & drawer cards */
+    .badge-integ {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: #f1f5f9;
+      color: #334155;
+      border: 1px solid #e2e8f0;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .badge-integ.ok { background: #ecfdf5; color: #065f46; border-color: #a7f3d0; }
+    .badge-integ.warn { background: #fffbeb; color: #92400e; border-color: #fde68a; }
+    .drawer-integ-box {
+      margin-top: 6px;
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .drawer-integ-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 10px;
+      font-size: 12.5px;
+    }
+    .drawer-integ-item .integ-meta { min-width: 0; }
+    .drawer-integ-item .integ-title { font-weight: 700; color: var(--text); display: flex; align-items: center; gap: 6px; }
+    .drawer-integ-item .integ-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
 
     /* EMPTY STATE */
     .empty-state {
@@ -1086,6 +1147,8 @@
 
     /* Responsive Mobile */
     @media (max-width: 768px) {
+      #calendar-content.agenda-multi { grid-template-columns: 1fr !important; }
+      #selectColsAgenda { display: none !important; }
       .cal-header { padding: 8px 10px; }
       .seg-btn { padding: 6px 9px; font-size: 12px; }
       .search-box input, .search-box input:focus { width: 155px; }
@@ -1143,6 +1206,13 @@
               <i class="bi bi-calendar3"></i> Mes
             </button>
           </div>
+          <select id="selectColsAgenda" class="select-compact" onchange="cambiarColumnasAgenda(this.value)" title="Columnas de meses en Agenda">
+            <option value="1">1 columna</option>
+            <option value="2">2 meses</option>
+            <option value="3">3 meses</option>
+            <option value="4">4 meses</option>
+            <option value="auto">Multi-mes (Auto)</option>
+          </select>
           <button type="button" class="btn-pill" onclick="irAHoy()" title="Ir a hoy">
             <i class="bi bi-crosshair"></i> Hoy
           </button>
@@ -1160,11 +1230,11 @@
               <button type="button" class="dropdown-item-cal" onclick="abrirModalExportar()">
                 <i class="bi bi-download"></i> Exportar PDF / Excel
               </button>
-              <div class="dropdown-sep editor-only"></div>
-              <button type="button" class="dropdown-item-cal editor-only" onclick="abrirModalImportar()">
+              <div class="dropdown-sep editor-only admin-full-only"></div>
+              <button type="button" class="dropdown-item-cal editor-only admin-full-only" onclick="abrirModalImportar()">
                 <i class="bi bi-upload"></i> Importar calendario (.xlsx)
               </button>
-              <button type="button" class="dropdown-item-cal editor-only" onclick="toggleSelectMode()">
+              <button type="button" class="dropdown-item-cal editor-only admin-full-only" onclick="toggleSelectMode()">
                 <i class="bi bi-check2-square"></i> Seleccionar por lote
               </button>
               <div class="dropdown-sep"></div>
@@ -1222,6 +1292,12 @@
   <!-- Selection Bar -->
   <div id="selectionBar">
     <span style="font-weight:700;" id="selCount">0 seleccionados</span>
+    <button type="button" class="btn-pill" style="background:#059669;border-color:#059669;color:#fff;" onclick="integrarLotePlanificacion()">
+      <i class="bi bi-journal-bookmark"></i> A Planificación
+    </button>
+    <button type="button" class="btn-pill" style="background:#dc2626;border-color:#dc2626;color:#fff;" onclick="integrarLotePruebas()">
+      <i class="bi bi-journal-check"></i> A Cal. Pruebas
+    </button>
     <button type="button" class="btn-pill" style="background:#ea580c;border-color:#ea580c;color:#fff;" onclick="fusionarRango()">
       <i class="bi bi-link-45deg"></i> Fusionar rango
     </button>
@@ -1458,6 +1534,88 @@
     </div>
   </div>
 
+  <!-- Integrate with Planificacion Modal -->
+  <div class="modal-overlay" id="modalIntegrarPlanificacion">
+    <div class="modal" style="max-width:680px;">
+      <div class="modal-head">
+        <h4><i class="bi bi-journal-bookmark"></i> Enviar a Planificación Curricular</h4>
+        <button type="button" onclick="cerrarModal('modalIntegrarPlanificacion')">&times;</button>
+      </div>
+      <form id="formIntegrarPlan" class="modal-body" onsubmit="guardarIntegracionPlanificacion(event)">
+        <input type="hidden" id="intPlanEventoId">
+        <input type="hidden" id="intPlanExactIni">
+        <input type="hidden" id="intPlanExactFin">
+        <input type="hidden" id="intPlanSemIni">
+        <input type="hidden" id="intPlanSemFin">
+
+        <div class="form-grid-3">
+          <div>
+            <label class="field-label" for="intPlanIcono">Ícono</label>
+            <input type="text" id="intPlanIcono" class="form-control" value="🎭" maxlength="4">
+          </div>
+          <div>
+            <label class="field-label" for="intPlanTitulo">Título del Hito Curricular</label>
+            <input type="text" id="intPlanTitulo" class="form-control" required>
+          </div>
+          <div>
+            <label class="field-label" for="intPlanTipo">Tipo de Hito</label>
+            <select id="intPlanTipo" class="form-control">
+              <option value="Efeméride Institucional">Efeméride Institucional</option>
+              <option value="Semana Temática">Semana Temática</option>
+              <option value="Proyecto Interdisciplinario">Proyecto Interdisciplinario</option>
+              <option value="Hito Pedagógico">Hito Pedagógico</option>
+              <option value="Evaluación Institucional">Evaluación Institucional</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="margin-top:10px;">
+          <label class="field-label">Alcance temporal en Planificaciones</label>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+            <button type="button" class="btn-pill" onclick="setRangoHitoPlan('exacto')">Día / Rango del evento</button>
+            <button type="button" class="btn-pill" onclick="setRangoHitoPlan('semana')">Semana completa (Lun–Vie)</button>
+          </div>
+          <div class="form-grid-2">
+            <div>
+              <label class="field-label" for="intPlanIni">Fecha inicio</label>
+              <input type="date" id="intPlanIni" class="form-control" required>
+            </div>
+            <div>
+              <label class="field-label" for="intPlanFin">Fecha término</label>
+              <input type="date" id="intPlanFin" class="form-control" required>
+            </div>
+          </div>
+        </div>
+
+        <div style="margin-top:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+            <label class="field-label" style="margin:0;">Asignaturas destinatarias</label>
+            <label class="toggle-inline"><input type="checkbox" id="intPlanTodasAsig" onchange="document.getElementById('intPlanAsigBox').classList.toggle('hidden', this.checked)"> Todas las asignaturas</label>
+          </div>
+          <div id="intPlanAsigBox" class="cursos-box" style="max-height:130px;"></div>
+        </div>
+
+        <div style="margin-top:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+            <label class="field-label" style="margin:0;">Cursos afectados</label>
+            <label class="toggle-inline"><input type="checkbox" id="intPlanTodosCursos" onchange="document.getElementById('intPlanCursosBox').classList.toggle('hidden', this.checked)"> Todos los cursos</label>
+          </div>
+          <div id="intPlanCursosBox" class="cursos-box" style="max-height:120px;"></div>
+        </div>
+
+        <div style="margin-top:10px;">
+          <label class="field-label" for="intPlanLineamientos">Lineamientos pedagógicos para el docente</label>
+          <textarea id="intPlanLineamientos" class="form-control" rows="2"></textarea>
+        </div>
+
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;padding-top:10px;border-top:1px solid var(--border);">
+          <button type="button" class="btn-pill" onclick="cerrarModal('modalIntegrarPlanificacion')">Cancelar</button>
+          <button type="submit" id="btnGuardarIntPlan" class="btn-pill primary">Guardar Hito en Planificaciones</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Export Modal -->
   <div class="modal-overlay" id="modalExportar">
     <div class="modal" style="max-width:440px;">
@@ -1509,11 +1667,13 @@
     let mapaColores = {};
     let perfilUsuario = null;
     let esEditor = false;
+    let categoriasPermitidas = '*';
     let usuarioEmail = '';
     let topesCursos = {};
 
     let perspectivaActual = 'institucional'; // 'mi_agenda' | 'curso' | 'institucional'
     let modoVista = 'agenda';                  // 'agenda' | 'mes'
+    let columnasAgenda = '1';                  // '1' | '2' | '3' | '4' | 'auto'
     let filtroFamilia = 'todas';               // 'todas' | 'evaluacion' | 'pedagogico' | 'actividad' | 'feriado'
     let verTodoAno = false;
     let agruparMultiCurso = true;
@@ -1635,6 +1795,9 @@
       mapaColores = respuesta.colores || {};
       perfilUsuario = respuesta.perfilUsuario || { vistaInicial: 'mi_agenda', misCursos: [], misJefaturas: [], misCiclos: [], misAsignaturas: [] };
       esEditor = !!(respuesta.esEditorCalendario ?? respuesta.esAdmin);
+      categoriasPermitidas = respuesta.categoriasPermitidas !== undefined
+        ? respuesta.categoriasPermitidas
+        : (respuesta.esAdmin ? '*' : []);
       usuarioEmail = respuesta.usuario || '';
 
       topesCursos = {};
@@ -1643,6 +1806,9 @@
       });
 
       document.body.classList.toggle('read-only', !esEditor);
+      document.querySelectorAll('.admin-full-only').forEach(el => {
+        el.classList.toggle('hidden', categoriasPermitidas !== '*');
+      });
       document.getElementById('usuarioInfoMenu').innerText = `${perfilUsuario.nombre || usuarioEmail} (${perfilUsuario.rol || (esEditor ? 'Editor' : 'Docente')})`;
 
       // Detect active academic year in events
@@ -1660,6 +1826,10 @@
           perspectivaActual = savedPersp;
         } else {
           perspectivaActual = perfilUsuario.vistaInicial || 'mi_agenda';
+        }
+        const savedCols = localStorage.getItem('ccg_cal_cols_' + usuarioEmail);
+        if (savedCols && ['1', '2', '3', '4', 'auto'].includes(savedCols)) {
+          columnasAgenda = savedCols;
         }
         // If current month has no events in agenda mode, jump view gracefully
         const hasUpcoming = eventos.some(e => e.fechaIso >= HOY_ISO);
@@ -1718,6 +1888,13 @@
       renderizar();
     }
 
+    function cambiarColumnasAgenda(val) {
+      columnasAgenda = ['1', '2', '3', '4', 'auto'].includes(val) ? val : '1';
+      try { localStorage.setItem('ccg_cal_cols_' + usuarioEmail, columnasAgenda); } catch (_) {}
+      sincronizarBotonesHeader();
+      renderizar();
+    }
+
     function setFiltroFamilia(fam) {
       filtroFamilia = fam;
       document.querySelectorAll('.chip-filter').forEach(btn => {
@@ -1755,7 +1932,13 @@
       document.getElementById('selectCursoVista').classList.toggle('hidden', perspectivaActual !== 'curso');
       document.getElementById('view-agenda').classList.toggle('active', modoVista === 'agenda');
       document.getElementById('view-mes').classList.toggle('active', modoVista === 'mes');
-      document.getElementById('calMain').classList.toggle('wide', modoVista === 'mes');
+      const selCols = document.getElementById('selectColsAgenda');
+      if (selCols) {
+        selCols.classList.toggle('hidden', modoVista !== 'agenda');
+        selCols.value = columnasAgenda;
+      }
+      const esPanoramico = modoVista === 'mes' || (modoVista === 'agenda' && columnasAgenda !== '1');
+      document.getElementById('calMain').classList.toggle('wide', esPanoramico);
       document.getElementById('lblVerTodoAno').innerText = verTodoAno ? 'Ocultar meses pasados' : 'Ver meses pasados';
     }
 
@@ -1957,6 +2140,7 @@
 
     function renderizarAgenda(items) {
       const cont = document.getElementById('calendar-content');
+      cont.className = (columnasAgenda !== '1') ? `agenda-multi cols-${columnasAgenda}` : '';
       const mesActual = HOY_OBJ.getMonth();
       const hoySemana = obtenerClaveSemanaLunes(HOY_ISO);
 
@@ -2100,15 +2284,22 @@
       renderizar();
     }
 
+    function puedeEditarEvento(ev) {
+      if (!esEditor || !ev || ev.origen !== 'evento') return false;
+      if (ev.puedeEditar !== undefined) return !!ev.puedeEditar;
+      return true;
+    }
+
     function renderCardHtml(ev) {
       const esEvento = ev.origen === 'evento';
-      const canDrag = esEditor && esEvento && !isSelectionMode;
+      const editable = puedeEditarEvento(ev);
+      const canDrag = editable && !isSelectionMode;
       const isSelected = esEvento && selectedIds.has(ev.id);
       const dragAttrs = canDrag
         ? `draggable="true" ondragstart="handleDragStart(event, ${ev.id})" ondragend="handleDragEnd(event)"`
         : '';
 
-      const clickAction = isSelectionMode && esEvento
+      const clickAction = (isSelectionMode && editable)
         ? `document.getElementById('chk-${ev.id}').click()`
         : `abrirDrawer('${ev.origen}', '${ev.id}')`;
 
@@ -2118,12 +2309,20 @@
 
       const mioTag = (!esEvento && ev.esMio) ? `<span class="badge-mio">Mi evaluación</span>` : '';
       const badgeCursoCls = ev.esGeneral ? 'badge-curso general' : 'badge-curso';
+      let integTags = '';
+      if (esEvento && ev.integraciones) {
+        const ig = ev.integraciones;
+        if (ig.planificacionHitoId) integTags += `<span class="badge-integ ok" title="Vinculado a Planificación Curricular">📚</span>`;
+        if (ig.evaluacionesCount > 0) integTags += `<span class="badge-integ ok" title="${ig.evaluacionesCount} curso(s) en Cal. Pruebas">📝</span>`;
+        if (ig.diaExcluidoAsistencia || ig.diaExcluidoLibro) integTags += `<span class="badge-integ" title="Excluido en Asistencia/Libro">🚫</span>`;
+        if (ig.actividadId) integTags += `<span class="badge-integ ${ig.actividadEstado === 'Aprobada' ? 'ok' : 'warn'}" title="Logística: ${escapeHtml(ig.actividadEstado)}">🏛️</span>`;
+      }
 
       return `<div class="ev-card ${!esEvento ? 'is-eval-asig' : ''}"
                    style="border-left-color:${ev.color};"
                    ${dragAttrs}
                    onclick="${clickAction}">
-        ${esEvento ? `<input type="checkbox" class="select-check" id="chk-${ev.id}" ${isSelected ? 'checked' : ''} onclick="event.stopPropagation(); handleCheck(${ev.id}, this)">` : ''}
+        ${editable ? `<input type="checkbox" class="select-check" id="chk-${ev.id}" ${isSelected ? 'checked' : ''} onclick="event.stopPropagation(); handleCheck(${ev.id}, this)">` : ''}
         <div class="ev-icon-box" style="background:${ev.bgColor};color:${ev.color};" title="${escapeHtml(ev.etiquetaFamilia)}">
           <i class="bi ${ev.icono}"></i>
         </div>
@@ -2133,6 +2332,7 @@
             <span class="${badgeCursoCls}">${escapeHtml(ev.cursoBadge || 'General')}</span>
             ${mioTag}
             ${lockTag}
+            ${integTags}
           </div>
         </div>
         <div class="ev-right">
@@ -2144,6 +2344,7 @@
 
     function renderizarMes(items) {
       const cont = document.getElementById('calendar-content');
+      cont.className = '';
       const diasEnMes = new Date(anioVisible, mesVisible + 1, 0).getDate();
       const primerDia = new Date(anioVisible, mesVisible, 1).getDay();
       const inicioCol = primerDia === 0 ? 6 : primerDia - 1;
@@ -2189,8 +2390,7 @@
 
         let evHtml = '';
         dayList.slice(0, 5).forEach(ev => {
-          const esEv = ev.origen === 'evento';
-          const drag = (esEditor && esEv)
+          const drag = puedeEditarEvento(ev)
             ? `draggable="true" ondragstart="handleDragStart(event, ${ev.id})" ondragend="handleDragEnd(event)"`
             : '';
           evHtml += `<div class="grid-ev-pill" ${drag}
@@ -2310,6 +2510,50 @@
             bodyHtml += `<div class="drawer-field"><i class="bi bi-person-vcard"></i><div><div class="drawer-field-label">Invitados externos</div><div class="drawer-field-val">${exts.map(x => `• ${escapeHtml(x.nombre)} (${escapeHtml(x.rut)}) — ${escapeHtml(x.motivo)}`).join('\n')}</div></div></div>`;
           }
         } catch (_) {}
+
+        // Cross-module integrations hub (for full admin / UTP / coordination)
+        if (esEditor && categoriasPermitidas === '*') {
+          const ig = item.integraciones || {};
+          bodyHtml += `
+            <div class="drawer-integ-box">
+              <div class="drawer-field-label" style="margin:0;">Conectar con otros módulos</div>
+              <div class="drawer-integ-item">
+                <div class="integ-meta">
+                  <div class="integ-title">📚 Planificación Curricular</div>
+                  <div class="integ-sub">${ig.planificacionHitoId ? `Vinculado: ${escapeHtml(ig.planificacionTitulo || 'Hito activo')}` : 'Guía unidades y clases docentes'}</div>
+                </div>
+                <button type="button" class="btn-pill ${ig.planificacionHitoId ? '' : 'primary'}" onclick="abrirModalIntegrarPlanificacion(${item.id})">${ig.planificacionHitoId ? 'Editar hito' : 'Crear hito'}</button>
+              </div>
+              <div class="drawer-integ-item">
+                <div class="integ-meta">
+                  <div class="integ-title">📝 Calendario de Pruebas</div>
+                  <div class="integ-sub">${ig.evaluacionesCount > 0 ? `${ig.evaluacionesCount} curso(s) sincronizados` : 'Publicar y contar en topes'}</div>
+                </div>
+                <button type="button" class="btn-pill" onclick="integrarEnPruebas(${item.id})">${ig.evaluacionesCount > 0 ? 'Resincronizar' : 'Publicar'}</button>
+              </div>
+              <div class="drawer-integ-item">
+                <div class="integ-meta">
+                  <div class="integ-title">🚫 Asistencia y Libro</div>
+                  <div class="integ-sub">${(ig.diaExcluidoAsistencia || ig.diaExcluidoLibro) ? 'Día excluido de asistencia/libro' : 'Marcar como feriado o sin clases'}</div>
+                </div>
+                <button type="button" class="btn-pill" onclick="integrarDiaSinClases(${item.id})">${(ig.diaExcluidoAsistencia || ig.diaExcluidoLibro) ? 'Sincronizado' : 'Excluir día'}</button>
+              </div>
+              <div class="drawer-integ-item">
+                <div class="integ-meta">
+                  <div class="integ-title">🏛️ Espacios y Materiales</div>
+                  <div class="integ-sub">${ig.actividadId ? `Estado: ${escapeHtml(ig.actividadEstado)}` : 'Solicitar sala o recursos'}</div>
+                </div>
+                <button type="button" class="btn-pill" onclick="integrarLogisticaPrompt(${item.id})">${ig.actividadId ? 'Nueva sol.' : 'Solicitar'}</button>
+              </div>
+              <div class="drawer-integ-item">
+                <div class="integ-meta">
+                  <div class="integ-title">📢 Muro de Inicio</div>
+                  <div class="integ-sub">Difundir aviso en el tablero docente</div>
+                </div>
+                <button type="button" class="btn-pill" onclick="integrarMuroAvisoPrompt(${item.id})">Publicar</button>
+              </div>
+            </div>`;
+        }
       } else {
         // Asignatura evaluation details
         bodyHtml += `
@@ -2332,13 +2576,17 @@
       document.getElementById('drawerBody').innerHTML = bodyHtml;
 
       const footer = document.getElementById('drawerFooter');
-      if (origen === 'evento' && esEditor) {
+      const itemConOrigen = { ...item, origen };
+      if (origen === 'evento' && puedeEditarEvento(itemConOrigen)) {
         footer.classList.remove('hidden');
         footer.innerHTML = `
           <button type="button" class="drawer-btn primary" onclick="cerrarDrawer(); abrirModalEventos(${item.id});"><i class="bi bi-pencil"></i> Editar</button>
           <button type="button" class="drawer-btn" onclick="moverEventoPrompt(${item.id})"><i class="bi bi-calendar2-week"></i> Mover</button>
           <button type="button" class="drawer-btn" onclick="cerrarDrawer(); abrirModalDuplicar(${item.id});"><i class="bi bi-files"></i> Duplicar</button>
           <button type="button" class="drawer-btn danger" onclick="borrar(${item.id})"><i class="bi bi-trash"></i></button>`;
+      } else if (origen === 'evento' && esEditor) {
+        footer.classList.remove('hidden');
+        footer.innerHTML = `<div style="font-size:12px;color:#64748b;display:flex;align-items:center;gap:6px;"><i class="bi bi-shield-lock"></i> Solo lectura (pertenece al área: <b>${escapeHtml(item.tipo)}</b>)</div>`;
       } else {
         footer.classList.add('hidden');
         footer.innerHTML = '';
@@ -2416,13 +2664,28 @@
             </div>`;
           }
 
+          const ig = ev.integraciones || {};
+          const mods = [];
+          if (ig.planificacionHitoId) mods.push('Planificación Curricular');
+          if (ig.evaluacionesCount > 0) mods.push('Calendario de Pruebas');
+          if (ig.actividadId) mods.push('Actividades');
+          if (ig.diaExcluidoAsistencia || ig.diaExcluidoLibro) mods.push('Asistencia/Libro');
+          const propHtml = mods.length > 0
+            ? `<div style="margin-top:10px;text-align:left;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:8px 10px;font-size:12.5px;">
+                 <label style="display:flex;align-items:center;gap:6px;font-weight:600;color:#1e40af;cursor:pointer;">
+                   <input type="checkbox" id="swal-propagar-integ" checked>
+                   Actualizar también fecha en: ${escapeHtml(mods.join(', '))}
+                 </label>
+               </div>`
+            : '';
+
           let fechaElegida = nuevaFechaIso;
           const conf = await Swal.fire({
             title: '¿Reprogramar hito?',
             html: `<div style="font-size:13.5px;"><b>${escapeHtml(ev.tituloHumano || ev.texto)}</b><br>
                    <span style="color:#64748b;">${escapeHtml(formatearFechaCorta(ev.fechaIso))}</span>
                    <i class="bi bi-arrow-right"></i>
-                   <b style="color:#2563eb;">${escapeHtml(formatearFechaCorta(nuevaFechaIso))}</b></div>${extraHtml}`,
+                   <b style="color:#2563eb;">${escapeHtml(formatearFechaCorta(nuevaFechaIso))}</b></div>${extraHtml}${propHtml}`,
             icon: alertas.length > 0 ? 'warning' : 'question',
             showCancelButton: true,
             confirmButtonText: 'Sí, mover',
@@ -2439,7 +2702,9 @@
             }
           });
           if (!conf.isConfirmed) return;
-          ejecutarMovimiento(ev, fechaElegida, true);
+          const chkProp = document.getElementById('swal-propagar-integ');
+          const propagar = chkProp ? chkProp.checked : true;
+          ejecutarMovimiento(ev, fechaElegida, true, propagar);
         })
         .withFailureHandler(() => ejecutarMovimiento(ev, nuevaFechaIso, true))
         .evaluarConflictosCalendario({
@@ -2452,10 +2717,10 @@
         });
     }
 
-    function ejecutarMovimiento(ev, nuevaFechaIso, registrarUndo) {
+    function ejecutarMovimiento(ev, nuevaFechaIso, registrarUndo, propagarIntegraciones = true) {
       const fechaAnterior = ev.fechaIso;
       google.script.run
-        .withSuccessHandler(() => {
+        .withSuccessHandler((res) => {
           const [y, m, d] = nuevaFechaIso.split('-').map(Number);
           ev.fechaIso = nuevaFechaIso;
           ev.anio = y;
@@ -2463,12 +2728,13 @@
           ev.dia = d;
           renderizar();
           if (registrarUndo) {
-            ultimoMovimiento = { id: ev.id, fechaAnterior, titulo: ev.tituloHumano || ev.texto };
-            mostrarUndoToast(`Movido al ${formatearFechaCorta(nuevaFechaIso)}`);
+            ultimoMovimiento = { id: ev.id, fechaAnterior, titulo: ev.tituloHumano || ev.texto, propagarIntegraciones };
+            const propTxt = (res && res.propagados && res.propagados.length > 0) ? ` (+ ${res.propagados.join(', ')})` : '';
+            mostrarUndoToast(`Movido al ${formatearFechaCorta(nuevaFechaIso)}${propTxt}`);
           }
         })
         .withFailureHandler(err => Swal.fire('No se pudo mover', err.message, 'error'))
-        .moverFechaEvento({ id: ev.id, nuevaFecha: nuevaFechaIso });
+        .moverFechaEvento({ id: ev.id, nuevaFecha: nuevaFechaIso, propagarIntegraciones });
     }
 
     function mostrarUndoToast(msg) {
@@ -2481,11 +2747,11 @@
 
     function deshacerUltimoMovimiento() {
       if (!ultimoMovimiento) return;
-      const { id, fechaAnterior } = ultimoMovimiento;
+      const { id, fechaAnterior, propagarIntegraciones } = ultimoMovimiento;
       ultimoMovimiento = null;
       document.getElementById('undoToast').classList.remove('visible');
       const ev = eventos.find(x => x.id === id);
-      if (ev) ejecutarMovimiento(ev, fechaAnterior, false);
+      if (ev) ejecutarMovimiento(ev, fechaAnterior, false, propagarIntegraciones !== false);
     }
 
     // ---- SELECTION MODE ----
@@ -2507,7 +2773,254 @@
     }
     function actualizarBarraSeleccion() {
       document.getElementById('selCount').innerText = `${selectedIds.size} seleccionados`;
-      document.getElementById('selectionBar').classList.toggle('visible', isSelectionMode && selectedIds.size > 0);
+      document.getElementById('selectionBar').classList.toggle('visible', isSelectionMode);
+    }
+
+    // ---- CROSS-MODULE INTEGRATIONS ----
+    async function abrirModalIntegrarPlanificacion(eventoId) {
+      try {
+        const res = await fetch(`/api/calendario/integraciones/sugerir-hito/${eventoId}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'No se pudo cargar sugerencia.');
+
+        const base = data.hitoExistente || data.sugerencia;
+        const sug = data.sugerencia;
+        document.getElementById('intPlanEventoId').value = eventoId;
+        document.getElementById('intPlanExactIni').value = sug.fecha_inicio;
+        document.getElementById('intPlanExactFin').value = sug.fecha_fin;
+        document.getElementById('intPlanSemIni').value = sug.semana_inicio;
+        document.getElementById('intPlanSemFin').value = sug.semana_fin;
+
+        document.getElementById('intPlanIcono').value = base.icono || '🎭';
+        document.getElementById('intPlanTitulo').value = base.titulo || '';
+        document.getElementById('intPlanTipo').value = base.tipo || 'Efeméride Institucional';
+        document.getElementById('intPlanIni').value = base.fecha_inicio || sug.fecha_inicio;
+        document.getElementById('intPlanFin').value = base.fecha_fin || sug.fecha_fin;
+        document.getElementById('intPlanLineamientos').value = base.lineamientos || '';
+
+        const todasAsig = !!base.todas_asignaturas;
+        document.getElementById('intPlanTodasAsig').checked = todasAsig;
+        const asigSet = new Set(base.asignaturas || []);
+        const asigBox = document.getElementById('intPlanAsigBox');
+        asigBox.classList.toggle('hidden', todasAsig);
+        asigBox.innerHTML = (data.catalogoAsignaturas || []).map(a =>
+          `<label style="display:flex;align-items:center;gap:5px;margin:0;"><input type="checkbox" class="chk-int-asig" value="${escapeHtml(a)}" ${asigSet.has(a) ? 'checked' : ''}> ${escapeHtml(a)}</label>`
+        ).join('');
+
+        const todosCur = !!base.todos_cursos;
+        document.getElementById('intPlanTodosCursos').checked = todosCur;
+        const curSet = new Set(base.cursos || []);
+        const curBox = document.getElementById('intPlanCursosBox');
+        curBox.classList.toggle('hidden', todosCur);
+        curBox.innerHTML = todosCursos.map(c =>
+          `<label style="display:flex;align-items:center;gap:5px;margin:0;"><input type="checkbox" class="chk-int-curso" value="${escapeHtml(c)}" ${curSet.has(c) ? 'checked' : ''}> ${escapeHtml(fmtCursoHumano(c))}</label>`
+        ).join('');
+
+        document.getElementById('modalIntegrarPlanificacion').style.display = 'flex';
+      } catch (err) {
+        Swal.fire('Error', err.message, 'error');
+      }
+    }
+
+    function setRangoHitoPlan(modo) {
+      if (modo === 'semana') {
+        document.getElementById('intPlanIni').value = document.getElementById('intPlanSemIni').value;
+        document.getElementById('intPlanFin').value = document.getElementById('intPlanSemFin').value;
+      } else {
+        document.getElementById('intPlanIni').value = document.getElementById('intPlanExactIni').value;
+        document.getElementById('intPlanFin').value = document.getElementById('intPlanExactFin').value;
+      }
+    }
+
+    async function guardarIntegracionPlanificacion(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btnGuardarIntPlan');
+      btn.disabled = true; btn.innerText = 'Guardando…';
+      try {
+        const eventoId = Number(document.getElementById('intPlanEventoId').value);
+        const todasAsig = document.getElementById('intPlanTodasAsig').checked;
+        const todosCur = document.getElementById('intPlanTodosCursos').checked;
+        const payload = {
+          eventoId,
+          opciones: {
+            titulo: document.getElementById('intPlanTitulo').value.trim(),
+            tipo: document.getElementById('intPlanTipo').value,
+            icono: document.getElementById('intPlanIcono').value.trim() || '🎭',
+            fecha_inicio: document.getElementById('intPlanIni').value,
+            fecha_fin: document.getElementById('intPlanFin').value,
+            todas_asignaturas: todasAsig ? 1 : 0,
+            asignaturas: todasAsig ? [] : Array.from(document.querySelectorAll('.chk-int-asig:checked')).map(c => c.value),
+            todos_cursos: todosCur ? 1 : 0,
+            cursos: todosCur ? [] : Array.from(document.querySelectorAll('.chk-int-curso:checked')).map(c => c.value),
+            lineamientos: document.getElementById('intPlanLineamientos').value.trim()
+          }
+        };
+        const res = await fetch('/api/calendario/integraciones/planificacion', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Error al integrar con Planificación.');
+        cerrarModal('modalIntegrarPlanificacion');
+        cerrarDrawer();
+        Swal.fire('¡Integrado!', `Hito "${data.titulo}" ${data.accion} en Planificación Curricular.`, 'success');
+        cargarTodo();
+      } catch (err) {
+        Swal.fire('Error', err.message, 'error');
+      } finally {
+        btn.disabled = false; btn.innerText = 'Guardar Hito en Planificaciones';
+      }
+    }
+
+    async function integrarLotePlanificacion() {
+      if (selectedIds.size === 0) return Swal.fire('Atención', 'Selecciona al menos un evento.', 'info');
+      const conf = await Swal.fire({
+        title: `¿Enviar ${selectedIds.size} evento(s) a Planificación?`,
+        text: 'Se crearán o actualizarán hitos institucionales con asignaturas y cursos sugeridos automáticamente.',
+        icon: 'question', showCancelButton: true, confirmButtonText: 'Enviar lote'
+      });
+      if (!conf.isConfirmed) return;
+      try {
+        const res = await fetch('/api/calendario/integraciones/planificacion', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ eventoIds: Array.from(selectedIds) })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Error al enviar lote.');
+        toggleSelectMode();
+        Swal.fire('¡Listo!', `${data.count} hito(s) integrados en Planificación Curricular.`, 'success');
+        cargarTodo();
+      } catch (err) { Swal.fire('Error', err.message, 'error'); }
+    }
+
+    async function integrarEnPruebas(eventoId) {
+      const ev = eventos.find(x => x.id === eventoId);
+      if (!ev) return;
+      const { value: asig } = await Swal.fire({
+        title: 'Publicar en Calendario de Pruebas',
+        html: `<div style="font-size:13px;margin-bottom:8px;color:#475569;">${escapeHtml(ev.tituloHumano || ev.texto)} (${escapeHtml(ev.cursoBadge)})</div>
+               <input id="swal-eval-asig" class="form-control" placeholder="Nombre visible / Asignatura" value="${escapeHtml(ev.tituloHumano || ev.texto)}">`,
+        showCancelButton: true, confirmButtonText: 'Publicar', cancelButtonText: 'Cancelar',
+        preConfirm: () => document.getElementById('swal-eval-asig').value.trim()
+      });
+      if (!asig) return;
+      try {
+        const res = await fetch('/api/calendario/integraciones/evaluaciones', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ eventoId, opciones: { asignatura: asig } })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Error al publicar en pruebas.');
+        cerrarDrawer();
+        Swal.fire('Sincronizado', `Publicado en Calendario de Pruebas para ${data.count} curso(s).`, 'success');
+        cargarTodo();
+      } catch (err) { Swal.fire('Error', err.message, 'error'); }
+    }
+
+    async function integrarLotePruebas() {
+      if (selectedIds.size === 0) return Swal.fire('Atención', 'Selecciona al menos un evento.', 'info');
+      const conf = await Swal.fire({
+        title: `¿Publicar ${selectedIds.size} evento(s) en Cal. Pruebas?`,
+        icon: 'question', showCancelButton: true, confirmButtonText: 'Publicar lote'
+      });
+      if (!conf.isConfirmed) return;
+      try {
+        const res = await fetch('/api/calendario/integraciones/evaluaciones', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ eventoIds: Array.from(selectedIds) })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Error al publicar lote.');
+        toggleSelectMode();
+        Swal.fire('Sincronizado', `${data.eventosCount} evento(s) publicados (${data.totalCursos} registros por curso).`, 'success');
+        cargarTodo();
+      } catch (err) { Swal.fire('Error', err.message, 'error'); }
+    }
+
+    async function integrarDiaSinClases(eventoId) {
+      try {
+        const res = await fetch('/api/calendario/integraciones/dia-sin-clases', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ eventoId, excluirAsistencia: true, excluirLibro: true })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Error al excluir día.');
+        cerrarDrawer();
+        Swal.fire('Día excluido', `Se sincronizaron ${data.fechas.length} día(s) con Asistencia Diaria y Llenado de Libro.`, 'success');
+        cargarTodo();
+      } catch (err) { Swal.fire('Error', err.message, 'error'); }
+    }
+
+    async function integrarLogisticaPrompt(eventoId) {
+      const espChecks = Array.from(document.querySelectorAll('#listaEspaciosCal label')).map(l => {
+        const cb = l.querySelector('input');
+        return cb ? { id: cb.value, nombre: l.innerText.trim() } : null;
+      }).filter(Boolean);
+      const matChecks = Array.from(document.querySelectorAll('#listaMaterialesCal label')).map(l => {
+        const cb = l.querySelector('input');
+        return cb ? { id: cb.value, nombre: l.innerText.trim() } : null;
+      }).filter(Boolean);
+
+      const { value: sel } = await Swal.fire({
+        title: 'Solicitar Espacios / Materiales',
+        html: `<div style="text-align:left;font-size:12.5px;">
+          <label class="field-label">Bloques</label>
+          <input id="swal-log-bloques" class="form-control" value="1, 2" style="margin-bottom:8px;">
+          <label class="field-label">Espacios</label>
+          <div style="max-height:90px;overflow-y:auto;border:1px solid #e2e8f0;padding:6px;border-radius:6px;margin-bottom:8px;">
+            ${espChecks.length ? espChecks.map(e => `<label style="display:block;"><input type="checkbox" class="swal-log-esp" value="${escapeHtml(e.id)}"> ${escapeHtml(e.nombre)}</label>`).join('') : '<span style="color:#94a3b8;">Sin espacios configurados</span>'}
+          </div>
+          <label class="field-label">Materiales</label>
+          <div style="max-height:90px;overflow-y:auto;border:1px solid #e2e8f0;padding:6px;border-radius:6px;">
+            ${matChecks.length ? matChecks.map(m => `<label style="display:block;"><input type="checkbox" class="swal-log-mat" value="${escapeHtml(m.id)}"> ${escapeHtml(m.nombre)}</label>`).join('') : '<span style="color:#94a3b8;">Sin materiales configurados</span>'}
+          </div>
+        </div>`,
+        showCancelButton: true, confirmButtonText: 'Enviar solicitud',
+        preConfirm: () => ({
+          bloques: document.getElementById('swal-log-bloques').value.trim() || '1',
+          espacios: Array.from(document.querySelectorAll('.swal-log-esp:checked')).map(c => c.value),
+          materiales: Array.from(document.querySelectorAll('.swal-log-mat:checked')).map(c => ({ id: c.value, cantidad: 1 }))
+        })
+      });
+      if (!sel) return;
+      try {
+        const res = await fetch('/api/calendario/integraciones/logistica', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ eventoId, ...sel })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Error al solicitar logística.');
+        cerrarDrawer();
+        Swal.fire('Solicitud enviada', `Se creó la solicitud de actividad (${data.reqsCreadas} ítems).`, 'success');
+        cargarTodo();
+      } catch (err) { Swal.fire('Error', err.message, 'error'); }
+    }
+
+    async function integrarMuroAvisoPrompt(eventoId) {
+      const ev = eventos.find(x => x.id === eventoId);
+      if (!ev) return;
+      const { value: fv } = await Swal.fire({
+        title: 'Publicar en Muro de Inicio',
+        html: `<input id="swal-av-tit" class="form-control" value="${escapeHtml(ev.tituloHumano || ev.texto)}" style="margin-bottom:8px;">
+               <textarea id="swal-av-msg" class="form-control" rows="3">Recordatorio (${escapeHtml(formatearFechaCorta(ev.fechaIso))}): ${escapeHtml(ev.observacionesEfectivas || ev.tituloHumano || ev.texto)}</textarea>
+               <select id="swal-av-imp" class="form-control" style="margin-top:8px;"><option value="Normal">Prioridad Normal</option><option value="Alta">Prioridad Alta</option></select>`,
+        showCancelButton: true, confirmButtonText: 'Publicar aviso',
+        preConfirm: () => ({
+          titulo: document.getElementById('swal-av-tit').value.trim(),
+          mensaje: document.getElementById('swal-av-msg').value.trim(),
+          importancia: document.getElementById('swal-av-imp').value
+        })
+      });
+      if (!fv || !fv.titulo) return;
+      try {
+        const res = await fetch('/api/calendario/integraciones/aviso', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ eventoId, ...fv })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Error al publicar aviso.');
+        cerrarDrawer();
+        Swal.fire('Aviso publicado', 'Visible ahora en el Muro de Inicio docente.', 'success');
+      } catch (err) { Swal.fire('Error', err.message, 'error'); }
     }
     function unificarTexto() {
       if (selectedIds.size < 2) { Swal.fire('Atención', 'Selecciona al menos 2 eventos.', 'info'); return; }
@@ -2561,10 +3074,19 @@
         const u = String(cat || '').toUpperCase();
         if (u.includes('FERIADO')) return 'feriado';
         if (u.includes('EVAL') || u.includes('SIMCE') || u.includes('PAES')) return 'evaluacion';
-        if (u.includes('ACTIVIDAD') || u.includes('ACTO') || u.includes('APODERADO') || u.includes('EXTENSION')) return 'actividad';
+        if (u.includes('ACTIVIDAD') || u.includes('ACTO') || u.includes('APODERADO') || u.includes('EXTENSION') || u.includes('CONVIVENCIA')) return 'actividad';
         return 'pedagogico';
       };
-      Object.keys(mapaColores).forEach(cat => grupos[inferFamLocal(cat)].push(cat));
+
+      const normCat = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+      let catsDisponibles = Object.keys(mapaColores);
+      if (Array.isArray(categoriasPermitidas)) {
+        const permNorm = new Set(categoriasPermitidas.map(normCat));
+        const filtradas = catsDisponibles.filter(c => permNorm.has(normCat(c)));
+        const faltantes = categoriasPermitidas.filter(c => !filtradas.some(f => normCat(f) === normCat(c)));
+        catsDisponibles = [...filtradas, ...faltantes];
+      }
+      catsDisponibles.forEach(cat => grupos[inferFamLocal(cat)].push(cat));
 
       let html = '';
       Object.entries(FAM_META).forEach(([k, meta]) => {
@@ -2575,7 +3097,9 @@
         });
         html += `</optgroup>`;
       });
-      html += `<option value="otra">+ Crear nueva categoría…</option>`;
+      if (categoriasPermitidas === '*') {
+        html += `<option value="otra">+ Crear nueva categoría…</option>`;
+      }
       sel.innerHTML = html;
       toggleNuevaCat(sel);
     }
@@ -2713,7 +3237,7 @@
 
       if (id) {
         const ev = eventos.find(e => e.id === id);
-        if (!ev) return;
+        if (!ev || !puedeEditarEvento({ ...ev, origen: 'evento' })) return;
         document.getElementById('modalTitle').innerHTML = '<i class="bi bi-pencil-square"></i> Editar Hito';
         document.getElementById('idEditar').value = ev.id;
         document.getElementById('inputFecha').value = ev.fechaIso;
@@ -2737,7 +3261,10 @@
       } else {
         document.getElementById('modalTitle').innerHTML = '<i class="bi bi-calendar-plus"></i> Nuevo Hito';
         document.getElementById('inputFecha').value = fechaPre || HOY_ISO;
-        llenarSelectCategorias(Object.keys(mapaColores)[0] || 'HITO');
+        const catDefault = Array.isArray(categoriasPermitidas) && categoriasPermitidas.length > 0
+          ? categoriasPermitidas[0]
+          : (Object.keys(mapaColores)[0] || 'HITO');
+        llenarSelectCategorias(catDefault);
         document.querySelectorAll('.chk-curso').forEach(cb => cb.checked = true);
       }
 

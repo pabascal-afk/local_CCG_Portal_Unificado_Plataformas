@@ -4,6 +4,7 @@ const multer = require('multer');
 const path = require('path');
 const sqlite3 = require('sqlite3').verbose();
 const calendarioImport = require('../services/calendario_import');
+const calendarioIntegraciones = require('../services/calendario_integraciones');
 
 const dbPath = path.join(__dirname, '..', 'db', 'colegio.db');
 
@@ -29,7 +30,6 @@ function resolverPermisosCalendario(rolNombre) {
                 const p = JSON.parse(row.permisos);
                 const esAdmin = !!(
                     p.esAdminGeneral ||
-                    p.puedeAgendarSinRestricciones ||
                     p.categorias === '*' ||
                     fallback
                 );
@@ -116,6 +116,81 @@ router.post('/importar/aplicar', requireAdminCalendario, async (req, res) => {
     try {
         const result = await calendarioImport.aplicarImportacionCalendario(req.body || {}, req, req.user);
         res.json({ success: true, ...result });
+    } catch (e) {
+        res.status(400).json({ error: e.message });
+    }
+});
+
+// --- INTEGRACIONES TRANSVERSALES DESDE CALENDARIO ---
+router.get('/integraciones/sugerir-hito/:eventoId', requireAdminCalendario, async (req, res) => {
+    try {
+        const data = await calendarioIntegraciones.sugerirDatosHitoDesdeEvento(Number(req.params.eventoId));
+        res.json(data);
+    } catch (e) {
+        res.status(400).json({ error: e.message });
+    }
+});
+
+router.post('/integraciones/planificacion', requireAdminCalendario, async (req, res) => {
+    try {
+        const body = req.body || {};
+        if (Array.isArray(body.eventoIds) && body.eventoIds.length > 0) {
+            const results = [];
+            for (const eid of body.eventoIds) {
+                results.push(await calendarioIntegraciones.enviarAPlanificacionHito(Number(eid), body.opciones || {}, req.user));
+            }
+            return res.json({ success: true, lote: true, count: results.length, results });
+        }
+        const r = await calendarioIntegraciones.enviarAPlanificacionHito(Number(body.eventoId), body.opciones || body, req.user);
+        res.json({ success: true, ...r });
+    } catch (e) {
+        res.status(400).json({ error: e.message });
+    }
+});
+
+router.post('/integraciones/evaluaciones', requireAdminCalendario, async (req, res) => {
+    try {
+        const body = req.body || {};
+        if (Array.isArray(body.eventoIds) && body.eventoIds.length > 0) {
+            let totalCursos = 0;
+            for (const eid of body.eventoIds) {
+                const r = await calendarioIntegraciones.enviarACalendarioPruebas(Number(eid), body.opciones || {}, req.user);
+                totalCursos += r.count || 0;
+            }
+            return res.json({ success: true, lote: true, eventosCount: body.eventoIds.length, totalCursos });
+        }
+        const r = await calendarioIntegraciones.enviarACalendarioPruebas(Number(body.eventoId), body.opciones || body, req.user);
+        res.json({ success: true, ...r });
+    } catch (e) {
+        res.status(400).json({ error: e.message });
+    }
+});
+
+router.post('/integraciones/dia-sin-clases', requireAdminCalendario, async (req, res) => {
+    try {
+        const body = req.body || {};
+        const r = await calendarioIntegraciones.sincronizarDiaSinClases(Number(body.eventoId), body, req.user);
+        res.json({ success: true, ...r });
+    } catch (e) {
+        res.status(400).json({ error: e.message });
+    }
+});
+
+router.post('/integraciones/logistica', requireAdminCalendario, async (req, res) => {
+    try {
+        const body = req.body || {};
+        const r = await calendarioIntegraciones.solicitarLogisticaActividad(Number(body.eventoId), body, req.user);
+        res.json({ success: true, ...r });
+    } catch (e) {
+        res.status(400).json({ error: e.message });
+    }
+});
+
+router.post('/integraciones/aviso', requireAdminCalendario, async (req, res) => {
+    try {
+        const body = req.body || {};
+        const r = await calendarioIntegraciones.publicarEnMuroAvisos(Number(body.eventoId), body, req.user);
+        res.json({ success: true, ...r });
     } catch (e) {
         res.status(400).json({ error: e.message });
     }

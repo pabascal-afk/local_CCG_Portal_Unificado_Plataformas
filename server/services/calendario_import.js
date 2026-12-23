@@ -304,6 +304,15 @@ async function inicializarCalendarioDB(dbPath = DEFAULT_DB_PATH) {
     } finally {
         db.close();
     }
+
+    if (feriadosNuevosIds.length > 0) {
+        try {
+            const calendarioIntegraciones = require('./calendario_integraciones');
+            for (const fId of feriadosNuevosIds) {
+                await calendarioIntegraciones.sincronizarDiaSinClases(fId, { excluirAsistencia: true, excluirLibro: true }, usuario, dbPath);
+            }
+        } catch (_) {}
+    }
 }
 
 async function previsualizarExcelCalendario(buffer, dbPath = DEFAULT_DB_PATH) {
@@ -376,6 +385,15 @@ async function previsualizarExcelCalendario(buffer, dbPath = DEFAULT_DB_PATH) {
         });
     } finally {
         db.close();
+    }
+
+    if (feriadosNuevosIds.length > 0) {
+        try {
+            const calendarioIntegraciones = require('./calendario_integraciones');
+            for (const fId of feriadosNuevosIds) {
+                await calendarioIntegraciones.sincronizarDiaSinClases(fId, { excluirAsistencia: true, excluirLibro: true }, usuario, dbPath);
+            }
+        } catch (_) {}
     }
 
     const eventos = [];
@@ -543,6 +561,7 @@ async function aplicarImportacionCalendario(payload = {}, req = null, usuario = 
     let omitidos = 0;
     let eliminados = 0;
     let coloresActualizados = 0;
+    const feriadosNuevosIds = [];
 
     try {
         await queryRun(db, 'BEGIN IMMEDIATE TRANSACTION');
@@ -610,7 +629,7 @@ async function aplicarImportacionCalendario(payload = {}, req = null, usuario = 
             const observaciones = String(ev.observaciones || '').trim() || null;
             const link_pauta = String(ev.link_pauta || '').trim() || null;
 
-            await queryRun(
+            const insRes = await queryRun(
                 db,
                 `INSERT INTO eventos (fecha, titulo, categoria, bloques, creador_email, cursos, externos, recurso, ubicacion, responsable, observaciones, link_pauta)
                  VALUES (?, ?, ?, ?, ?, ?, '[]', ?, ?, ?, ?, ?)`,
@@ -618,6 +637,9 @@ async function aplicarImportacionCalendario(payload = {}, req = null, usuario = 
             );
             clavesSet.add(clave);
             insertados++;
+            if (categoria.toUpperCase() === 'FERIADO' && insRes && insRes.lastID) {
+                feriadosNuevosIds.push(insRes.lastID);
+            }
         }
 
         await queryRun(db, 'COMMIT');
@@ -628,6 +650,15 @@ async function aplicarImportacionCalendario(payload = {}, req = null, usuario = 
         throw err;
     } finally {
         db.close();
+    }
+
+    if (feriadosNuevosIds.length > 0) {
+        try {
+            const calendarioIntegraciones = require('./calendario_integraciones');
+            for (const fId of feriadosNuevosIds) {
+                await calendarioIntegraciones.sincronizarDiaSinClases(fId, { excluirAsistencia: true, excluirLibro: true }, usuario, dbPath);
+            }
+        } catch (_) {}
     }
 
     if (req || usuario) {
@@ -673,6 +704,15 @@ async function generarPlantillaCalendarioXlsx({ incluirDatosActuales = false, an
         }
     } finally {
         db.close();
+    }
+
+    if (feriadosNuevosIds.length > 0) {
+        try {
+            const calendarioIntegraciones = require('./calendario_integraciones');
+            for (const fId of feriadosNuevosIds) {
+                await calendarioIntegraciones.sincronizarDiaSinClases(fId, { excluirAsistencia: true, excluirLibro: true }, usuario, dbPath);
+            }
+        } catch (_) {}
     }
 
     const headerDatos = ['Fecha', 'Evento', 'Tipo', 'Bloquea evaluaciones', 'Bloques sin evaluaciones', 'Cursos', 'Recurso', 'Sala / Modalidad', 'Responsable', 'Observaciones', 'Enlace Pauta'];

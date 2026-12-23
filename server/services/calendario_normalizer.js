@@ -553,9 +553,11 @@ function humanizarEvento(titulo, categoria, alcance = null, extras = {}) {
     // Remove noisy quotes / double spaces / trailing punctuation
     t = t
         .replace(/^["“]+|["”]+$/g, '')
+        .replace(/\(\s*([^)]*?):\s*\)/g, '($1)')
         .replace(/\s+/g, ' ')
         .replace(/\s+([.,;:])/g, '$1')
         .replace(/([:])\s*$/g, '')
+        .replace(/:\s*\)/g, ')')
         .replace(/^[-–•·:]+\s*/, '')
         .replace(/\s*[-–•·]+$/, '')
         .replace(/\.$/, '')
@@ -632,6 +634,38 @@ function obtenerRangoSemanaIso(fechaIso) {
     };
 }
 
+function expandirFechasEvento(fechaIso, titulo = '') {
+    const s = String(fechaIso || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return [];
+    const [y, m, d] = s.split('-').map(Number);
+
+    const mRango = String(titulo || '').match(/^\s*\[(\d{1,2})-(\d{1,2})\]/);
+    if (mRango) {
+        const dIni = parseInt(mRango[1], 10);
+        const dFin = parseInt(mRango[2], 10);
+        const startDt = new Date(Date.UTC(y, m - 1, dIni));
+        let endMonth = m - 1;
+        let endYear = y;
+        if (dFin < dIni) {
+            // Cross-month range, e.g. [22-5] Receso Invierno -> Jun 22 to Jul 5
+            endMonth = m;
+            if (endMonth > 11) { endMonth = 0; endYear++; }
+        }
+        const endDt = new Date(Date.UTC(endYear, endMonth, dFin));
+        const diffDays = Math.round((endDt - startDt) / 86400000);
+        if (diffDays >= 0 && diffDays <= 45) {
+            const out = [];
+            for (let i = 0; i <= diffDays; i++) {
+                const cur = new Date(startDt);
+                cur.setUTCDate(startDt.getUTCDate() + i);
+                out.push(`${cur.getUTCFullYear()}-${String(cur.getUTCMonth() + 1).padStart(2, '0')}-${String(cur.getUTCDate()).padStart(2, '0')}`);
+            }
+            if (out.length > 0) return out;
+        }
+    }
+    return [s];
+}
+
 module.exports = {
     CURSOS_CANONICOS,
     FAMILIAS_SEMANTICAS,
@@ -642,6 +676,7 @@ module.exports = {
     inferirAlcanceEvento,
     humanizarEvento,
     obtenerRangoSemanaIso,
+    expandirFechasEvento,
     normalizarToken,
     stripAccents
 };

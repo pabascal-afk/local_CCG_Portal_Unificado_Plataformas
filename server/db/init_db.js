@@ -391,6 +391,13 @@ db.serialize(() => {
     db.run("ALTER TABLE eventos ADD COLUMN responsable TEXT", () => {});
     db.run("ALTER TABLE eventos ADD COLUMN observaciones TEXT", () => {});
     db.run("ALTER TABLE eventos ADD COLUMN link_pauta TEXT", () => {});
+    db.run("ALTER TABLE planificaciones_hitos ADD COLUMN evento_calendario_id INTEGER", () => {});
+    db.run("ALTER TABLE evaluaciones ADD COLUMN evento_calendario_id INTEGER", () => {});
+    db.run("ALTER TABLE actividades ADD COLUMN evento_calendario_id INTEGER", () => {});
+    db.run("ALTER TABLE asistencia_dias_especiales ADD COLUMN evento_calendario_id INTEGER", () => {});
+    db.run("CREATE INDEX IF NOT EXISTS idx_hitos_cal_ev ON planificaciones_hitos(evento_calendario_id)", () => {});
+    db.run("CREATE INDEX IF NOT EXISTS idx_eval_cal_ev ON evaluaciones(evento_calendario_id)", () => {});
+    db.run("CREATE INDEX IF NOT EXISTS idx_act_cal_ev ON actividades(evento_calendario_id)", () => {});
     db.run("INSERT OR IGNORE INTO config_global (clave, valor) VALUES ('emails_activados', 'true')", () => {});
     db.run("INSERT OR IGNORE INTO config_global (clave, valor) VALUES ('anno_activo_predeterminado', '2026')", () => {});
     db.run(`INSERT OR IGNORE INTO roles_config (nombre, permisos) VALUES ('Inspectoría', ?)`, [

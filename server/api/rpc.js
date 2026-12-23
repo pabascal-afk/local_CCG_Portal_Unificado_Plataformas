@@ -4,6 +4,7 @@ const sqlite3 = require('sqlite3').verbose();
 const nodemailer = require('nodemailer');
 const mailer = require('../services/mailer');
 const auditoria = require('../services/auditoria');
+const calendarioIntegraciones = require('../services/calendario_integraciones');
 const {
     CURSOS_CANONICOS,
     FAMILIAS_SEMANTICAS,
@@ -719,9 +720,27 @@ router.post('/:functionName', async (req, res) => {
             return { anio: y, mes: mo - 1, dia: d, iso: `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}` };
         };
 
+        const normalizarCatPerm = (s) => String(s || '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .trim();
+
+        const puedeGestionarCategoriaEvento = (permisos, categoria) => {
+            if (!permisos) return false;
+            if (permisos.esAdminGeneral || permisos.categorias === '*') return true;
+            const raw = String(permisos.categorias || '').trim();
+            if (!raw) return false;
+            const catTarget = normalizarCatPerm(categoria);
+            if (!catTarget) return false;
+            const permitidas = raw.split(',').map(normalizarCatPerm).filter(Boolean);
+            return permitidas.includes(catTarget);
+        };
+
         const obtenerPermisosCalendarioRpc = async () => {
             const rolesList = await queryAll("SELECT * FROM roles_config WHERE nombre = ?", [user.rol]);
             let permisos = { esAdminGeneral: false, puedeAgendarSinRestricciones: false };
+            const r = String(user.rol || '').toLowerCase();
             if (rolesList.length > 0) {
                 try {
                     const p = JSON.parse(rolesList[0].permisos);
@@ -729,31 +748,37 @@ router.post('/:functionName', async (req, res) => {
                     if (permisos.ignorarMalla || permisos.esAdminGeneral) {
                         permisos.puedeAgendarSinRestricciones = true;
                     }
-                    if (permisos.categorias === undefined && (permisos.esAdminGeneral || permisos.puedeAgendarSinRestricciones)) {
-                        permisos.categorias = '*';
+                    if (permisos.categorias === undefined) {
+                        if (permisos.esAdminGeneral || r.includes('admin') || r.includes('directiv') || r.includes('coordinaci')) {
+                            permisos.categorias = '*';
+                        } else if (r.includes('convivencia')) {
+                            permisos.categorias = 'Convivencia Escolar, ACTIVIDAD, ACTO';
+                        } else {
+                            permisos.categorias = '';
+                        }
                     }
                 } catch (_) {}
             } else {
-                const r = String(user.rol || '').toLowerCase();
                 permisos = {
                     esAdminGeneral: r.includes('admin') || r.includes('directiv'),
                     puedeAgendarSinRestricciones: r.includes('admin') || r.includes('directiv') || r.includes('convivencia') || r.includes('coordinaci'),
-                    categorias: (r.includes('admin') || r.includes('directiv') || r.includes('coordinaci')) ? '*' : (r.includes('convivencia') ? 'Convivencia Escolar' : '')
+                    categorias: (r.includes('admin') || r.includes('directiv') || r.includes('coordinaci')) ? '*' : (r.includes('convivencia') ? 'Convivencia Escolar, ACTIVIDAD, ACTO' : '')
                 };
             }
-            const isAdmin = !!(permisos.esAdminGeneral || permisos.puedeAgendarSinRestricciones);
+            const isAdmin = !!(permisos.esAdminGeneral || permisos.categorias === '*');
             const esEditorCalendario = !!(isAdmin || (permisos.categorias && String(permisos.categorias).trim() !== ''));
             return { permisos, isAdmin, esEditorCalendario };
         };
 
         if (functionName === 'obtenerDatosCompletos') {
-             const [data, catsDb, allHorarios, evalsDb, tiposDb, topesDb] = await Promise.all([
+             const [data, catsDb, allHorarios, evalsDb, tiposDb, topesDb, estadoIntegraciones] = await Promise.all([
                  queryAll("SELECT * FROM eventos"),
                  queryAll("SELECT categoria, color FROM eventos_categorias").catch(() => []),
                  queryAll("SELECT curso, asignatura, profesor, anno FROM horarios WHERE (anno = 2026 OR anno IS NULL)").catch(() => []),
                  queryAll("SELECT id, fecha, curso, asignatura, tipo, recurso, profesor_email, profesor_nombre, detalles, temario, link_doc FROM evaluaciones WHERE tipo NOT LIKE '%BLOQUEO%'").catch(() => []),
                  queryAll("SELECT nombre, es_prueba FROM config_tipos_evaluacion").catch(() => []),
-                 queryAll("SELECT * FROM config_topes").catch(() => [])
+                 queryAll("SELECT * FROM config_topes").catch(() => []),
+                 calendarioIntegraciones.obtenerEstadoIntegracionesEventos().catch(() => ({}))
              ]);
 
              const { permisos, isAdmin, esEditorCalendario } = await obtenerPermisosCalendarioRpc();
@@ -871,7 +896,9 @@ router.post('/:functionName', async (req, res) => {
                      link_pauta: e.link_pauta || '',
                      externos: e.externos || '[]',
                      recurso: e.recurso || '',
-                     creador_email: e.creador_email || ''
+                     creador_email: e.creador_email || '',
+                     puedeEditar: puedeGestionarCategoriaEvento(permisos, e.categoria),
+                     integraciones: estadoIntegraciones[e.id] || null
                  };
              });
 
@@ -929,6 +956,9 @@ router.post('/:functionName', async (req, res) => {
                      perfilUsuario,
                      esAdmin: isAdmin,
                      esEditorCalendario,
+                     categoriasPermitidas: (permisos.esAdminGeneral || permisos.categorias === '*')
+                         ? '*'
+                         : String(permisos.categorias || '').split(',').map(x => x.trim()).filter(Boolean),
                      colores: coloresUnicos,
                      familias: FAMILIAS_SEMANTICAS,
                      usuario: user.email,
@@ -942,6 +972,9 @@ router.post('/:functionName', async (req, res) => {
              const { permisos } = await obtenerPermisosCalendarioRpc();
 
              if (datos.tipo === 'otra' && datos.tipoNuevo && String(datos.tipoNuevo).trim() !== '') {
+                 if (!permisos.esAdminGeneral && permisos.categorias !== '*') {
+                     throw new Error("Solo Administración o Coordinación pueden crear nuevas categorías.");
+                 }
                  datos.tipo = String(datos.tipoNuevo).trim();
                  const semColor = clasificarFamiliaSemantica(datos.tipo, datos.texto).color;
                  await run(
@@ -952,9 +985,15 @@ router.post('/:functionName', async (req, res) => {
                  );
              }
 
-             if (!permisos.categorias) throw new Error("Sin permisos para crear eventos institucionales.");
-             if (permisos.categorias !== '*' && !permisos.categorias.split(',').map(x => x.trim().toLowerCase()).includes(String(datos.tipo || '').toLowerCase())) {
-                 throw new Error("Sin permisos para crear eventos de tipo: " + datos.tipo);
+             if (!puedeGestionarCategoriaEvento(permisos, datos.tipo)) {
+                 throw new Error("Sin permisos para crear o guardar eventos en la categoría: " + (datos.tipo || 'Sin categoría'));
+             }
+             if (datos.idEditar) {
+                 const prevRows = await queryAll("SELECT id, categoria FROM eventos WHERE id = ?", [datos.idEditar]);
+                 if (prevRows.length === 0) throw new Error("Evento no encontrado.");
+                 if (!puedeGestionarCategoriaEvento(permisos, prevRows[0].categoria)) {
+                     throw new Error("Sin permisos para modificar eventos del área: " + prevRows[0].categoria);
+                 }
              }
 
              const fechaRaw = String(datos.fecha || '').trim();
@@ -970,16 +1009,21 @@ router.post('/:functionName', async (req, res) => {
              const linkPautaVal = String(datos.link_pauta || '').trim() || null;
              const bloquesVal = datos.bloquea ? (datos.bloques || 'TODOS') : null;
 
+             let eventoIdTarget = datos.idEditar ? Number(datos.idEditar) : null;
              if (datos.idEditar) {
                  await run(
                      `UPDATE eventos SET fecha = ?, titulo = ?, categoria = ?, bloques = ?, cursos = ?, externos = ?, recurso = ?, ubicacion = ?, responsable = ?, observaciones = ?, link_pauta = ? WHERE id = ?`,
                      [fecha, datos.texto, datos.tipo, bloquesVal, cursosVal, externosStr, rec, ubicacionVal, responsableVal, observacionesVal, linkPautaVal, datos.idEditar]
                  );
              } else {
-                 await run(
+                 eventoIdTarget = await run(
                      `INSERT INTO eventos (fecha, titulo, categoria, bloques, creador_email, cursos, externos, recurso, ubicacion, responsable, observaciones, link_pauta) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                      [fecha, datos.texto, datos.tipo, bloquesVal, user.email, cursosVal, externosStr, rec, ubicacionVal, responsableVal, observacionesVal, linkPautaVal]
                  );
+             }
+
+             if (String(datos.tipo || '').toUpperCase().trim() === 'FERIADO' && datos.autoExcluirFeriado !== false && eventoIdTarget) {
+                 calendarioIntegraciones.sincronizarDiaSinClases(eventoIdTarget, { excluirAsistencia: true, excluirLibro: true }, user).catch(() => {});
              }
 
              if (datos.externos && datos.externos.length > 0) {
@@ -1021,7 +1065,7 @@ router.post('/:functionName', async (req, res) => {
         }
 
         if (functionName === 'moverFechaEvento') {
-             const { id, nuevaFecha } = args[0] || {};
+             const { id, nuevaFecha, propagarIntegraciones = true } = args[0] || {};
              const { permisos } = await obtenerPermisosCalendarioRpc();
              if (!permisos.categorias) throw new Error("Sin permisos para reprogramar eventos.");
 
@@ -1033,12 +1077,18 @@ router.post('/:functionName', async (req, res) => {
              if (rows.length === 0) throw new Error("Evento no encontrado.");
              const evActual = rows[0];
 
-             if (permisos.categorias !== '*' && !permisos.categorias.split(',').map(x => x.trim().toLowerCase()).includes(String(evActual.categoria || '').toLowerCase())) {
-                 throw new Error("Sin permisos para mover eventos de tipo: " + evActual.categoria);
+             if (!puedeGestionarCategoriaEvento(permisos, evActual.categoria)) {
+                 throw new Error("Sin permisos para mover eventos del área: " + evActual.categoria);
              }
 
              const fechaAnterior = parseFechaLocalCal(evActual.fecha).iso;
              await run("UPDATE eventos SET fecha = ? WHERE id = ?", [fechaIso, id]);
+
+             let propagados = [];
+             if (propagarIntegraciones) {
+                 const propRes = await calendarioIntegraciones.propagarCambioFechaIntegraciones(id, fechaAnterior, fechaIso, user).catch(() => ({ actualizados: [] }));
+                 propagados = propRes.actualizados || [];
+             }
 
              auditoria.registrarAuditoria({
                  req,
@@ -1049,10 +1099,10 @@ router.post('/:functionName', async (req, res) => {
                  entidad: 'eventos',
                  entidad_id: String(id),
                  descripcion: `Evento "${evActual.titulo}" movido de ${fechaAnterior} a ${fechaIso}`,
-                 detalles: { id, fechaAnterior, nuevaFecha: fechaIso }
+                 detalles: { id, fechaAnterior, nuevaFecha: fechaIso, propagados }
              });
 
-             return res.json({ result: { ok: true, id, fechaAnterior, nuevaFecha: fechaIso } });
+             return res.json({ result: { ok: true, id, fechaAnterior, nuevaFecha: fechaIso, propagados } });
         }
 
         if (functionName === 'evaluarConflictosCalendario') {
@@ -1215,9 +1265,16 @@ router.post('/:functionName', async (req, res) => {
              if (!permisos.categorias) throw new Error("Sin permisos para editar eventos.");
              if (idsArray.length < 2) throw new Error("Selecciona al menos 2 eventos.");
 
-             const refRows = await queryAll("SELECT titulo FROM eventos WHERE id = ?", [idsArray[0]]);
+             const placeholders = idsArray.map(() => '?').join(',');
+             const refRows = await queryAll(`SELECT id, titulo, categoria FROM eventos WHERE id IN (${placeholders})`, idsArray);
              if (refRows.length === 0) throw new Error("Evento de referencia no encontrado.");
-             const tituloBase = refRows[0].titulo;
+             for (const r of refRows) {
+                 if (!puedeGestionarCategoriaEvento(permisos, r.categoria)) {
+                     throw new Error("Sin permisos para unificar eventos del área: " + r.categoria);
+                 }
+             }
+             const firstRow = refRows.find(r => String(r.id) === String(idsArray[0])) || refRows[0];
+             const tituloBase = firstRow.titulo;
              for (let i = 1; i < idsArray.length; i++) {
                  await run("UPDATE eventos SET titulo = ? WHERE id = ?", [tituloBase, idsArray[i]]);
              }
@@ -1234,6 +1291,13 @@ router.post('/:functionName', async (req, res) => {
 
         if (functionName === 'borrarEvento') {
              const id = args[0];
+             const { permisos } = await obtenerPermisosCalendarioRpc();
+             const evRows = await queryAll("SELECT id, titulo, categoria FROM eventos WHERE id = ?", [id]);
+             if (evRows.length === 0) throw new Error("Evento no encontrado.");
+             const ev = evRows[0];
+             if (!puedeGestionarCategoriaEvento(permisos, ev.categoria)) {
+                 throw new Error("Sin permisos para eliminar eventos del área: " + ev.categoria);
+             }
              await run("DELETE FROM eventos WHERE id = ?", [id]);
 
              auditoria.registrarAuditoria({
@@ -1244,7 +1308,7 @@ router.post('/:functionName', async (req, res) => {
                  nivel: 'warning',
                  entidad: 'eventos',
                  entidad_id: String(id),
-                 descripcion: `Evento institucional eliminado del calendario (ID: ${id})`
+                 descripcion: `Evento institucional eliminado del calendario: "${ev.titulo}" (ID: ${id}, Área: ${ev.categoria})`
              });
 
              return res.json({ result: "Evento eliminado." });
