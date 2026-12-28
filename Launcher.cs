@@ -4,9 +4,11 @@ using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Net.Http;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using Microsoft.Win32;
 
 namespace Launcher {
     static class Program {
@@ -24,7 +26,7 @@ namespace Launcher {
     }
 
     public class MainForm : Form {
-        public const string CURRENT_VERSION = "1.2.0";
+        public const string CURRENT_VERSION = "1.3.0";
         private const string GITHUB_VERSION_URL = "https://raw.githubusercontent.com/pabascal-afk/local_CCG_Portal_Unificado_Plataformas/main/launcher_version.json";
         private const string GAS_DB_URL = "https://script.google.com/macros/s/AKfycbwzszh_oyXrFY8S5tQhg5_JkyXL7q97jVzYHgLnMn_K0-qVowwwel0hxhdZIIMi-YWD/exec";
 
@@ -33,6 +35,11 @@ namespace Launcher {
         private ProgressBar progressBar;
         private Panel pnlGitActions;
         private Panel pnlErrorActions;
+        private Panel pnlActivation;
+        private TextBox txtKey;
+        private Button btnActivar;
+        private Label lblKeyError;
+        private string pendingBaseUrl;
         private Button btnActualizarPlataforma;
         private Button btnOmitirGit;
         private Button btnReintentar;
@@ -172,11 +179,62 @@ namespace Launcher {
             pnlErrorActions.Controls.Add(btnReintentar);
             pnlErrorActions.Controls.Add(btnCerrar);
 
+            // Panel de Activación por Key
+            pnlActivation = new Panel() {
+                Dock = DockStyle.Bottom,
+                Height = 118,
+                Padding = new Padding(22, 6, 22, 10),
+                Visible = false,
+                BackColor = Color.Transparent
+            };
+
+            Label lblKeyPrompt = new Label() {
+                Text = "Key de Activación (solicítala a Administración):",
+                Dock = DockStyle.Top,
+                Height = 20,
+                ForeColor = Color.FromArgb(51, 65, 85),
+                Font = new Font("Segoe UI", 8.5f, FontStyle.Bold)
+            };
+
+            txtKey = new TextBox() {
+                Dock = DockStyle.Top,
+                Font = new Font("Consolas", 10.5f, FontStyle.Bold),
+                CharacterCasing = CharacterCasing.Upper,
+                MaxLength = 32
+            };
+
+            lblKeyError = new Label() {
+                Text = "",
+                Dock = DockStyle.Top,
+                Height = 26,
+                ForeColor = Color.FromArgb(220, 38, 38),
+                Font = new Font("Segoe UI", 8f, FontStyle.Regular)
+            };
+
+            btnActivar = new Button() {
+                Text = "Activar y Conectar",
+                Dock = DockStyle.Bottom,
+                Height = 32,
+                BackColor = Color.FromArgb(37, 99, 235),
+                ForeColor = Color.White,
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font("Segoe UI", 9f, FontStyle.Bold),
+                Cursor = Cursors.Hand
+            };
+            btnActivar.FlatAppearance.BorderSize = 0;
+            btnActivar.Click += async (s, e) => await OnActivarClick();
+
+            pnlActivation.Controls.Add(btnActivar);
+            pnlActivation.Controls.Add(lblKeyError);
+            pnlActivation.Controls.Add(txtKey);
+            pnlActivation.Controls.Add(lblKeyPrompt);
+
             this.Controls.Add(pnlProgress);
             this.Controls.Add(statusLabel);
             this.Controls.Add(titleLabel);
             this.Controls.Add(pnlGitActions);
             this.Controls.Add(pnlErrorActions);
+            this.Controls.Add(pnlActivation);
 
             this.Load += async (s, e) => await CheckConnections();
         }
@@ -223,21 +281,21 @@ namespace Launcher {
                 // Paso 1: Localhost (servidor en este mismo equipo)
                 statusLabel.Text = "Buscando servidor en este equipo (Localhost)...";
                 if (await ValidateTarget(localClient, localhostUrl)) {
-                    OpenUrl(localhostUrl);
+                    await VerificarYConectar(localhostUrl);
                     return;
                 }
 
                 // Paso 2: Red local institucional vía mDNS
                 statusLabel.Text = "Buscando en la red local del colegio (mDNS)...";
                 if (await ValidateTarget(localClient, localMdnsUrl)) {
-                    OpenUrl(localMdnsUrl);
+                    await VerificarYConectar(localMdnsUrl);
                     return;
                 }
 
                 // Paso 3: Red local institucional vía IP directa
                 statusLabel.Text = "Verificando IP interna del colegio (192.168.3.16)...";
                 if (await ValidateTarget(localClient, fallbackIpUrl)) {
-                    OpenUrl(fallbackIpUrl);
+                    await VerificarYConectar(fallbackIpUrl);
                     return;
                 }
             }
@@ -255,7 +313,7 @@ namespace Launcher {
                             
                             // VALIDAR ESTRICTAMENTE que apunte a la Plataforma Unificada
                             if (await ValidateTarget(cloudClient, cfUrl)) {
-                                OpenUrl(cfUrl);
+                                await VerificarYConectar(cfUrl);
                                 return;
                             } else {
                                 // El túnel remoto existe en el DNS pero no responde a la plataforma o caducó
@@ -414,6 +472,150 @@ namespace Launcher {
                 titleLabel.ForeColor = Color.FromArgb(185, 28, 28);
             }
             pnlErrorActions.Visible = true;
+        }
+
+        private static string GetConfigDir() {
+            string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PlataformaCCG");
+            if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+            return dir;
+        }
+
+        private static string GetOrCreateDeviceId() {
+            try {
+                string idPath = Path.Combine(GetConfigDir(), "device_id.txt");
+                if (File.Exists(idPath)) {
+                    string existing = File.ReadAllText(idPath, Encoding.UTF8).Trim();
+                    if (!string.IsNullOrEmpty(existing)) return existing;
+                }
+                string machineGuid = null;
+                try {
+                    using (RegistryKey rk = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64)
+                        .OpenSubKey(@"SOFTWARE\Microsoft\Cryptography")) {
+                        if (rk != null) machineGuid = rk.GetValue("MachineGuid") as string;
+                    }
+                } catch {}
+                string finalId = !string.IsNullOrEmpty(machineGuid)
+                    ? "win-" + machineGuid.Trim()
+                    : "win-" + Guid.NewGuid().ToString("N");
+                File.WriteAllText(idPath, finalId, Encoding.UTF8);
+                return finalId;
+            } catch {
+                return "win-" + Environment.MachineName;
+            }
+        }
+
+        private static string LoadSavedKey() {
+            try {
+                string keyPath = Path.Combine(GetConfigDir(), "launcher_key.txt");
+                if (File.Exists(keyPath)) return File.ReadAllText(keyPath, Encoding.UTF8).Trim();
+            } catch {}
+            return "";
+        }
+
+        private static void SaveKey(string key) {
+            try {
+                string keyPath = Path.Combine(GetConfigDir(), "launcher_key.txt");
+                File.WriteAllText(keyPath, (key ?? "").Trim().ToUpperInvariant(), Encoding.UTF8);
+            } catch {}
+        }
+
+        private static void ClearKey() {
+            try {
+                string keyPath = Path.Combine(GetConfigDir(), "launcher_key.txt");
+                if (File.Exists(keyPath)) File.Delete(keyPath);
+            } catch {}
+        }
+
+        private static string EscapeJson(string s) {
+            if (string.IsNullOrEmpty(s)) return "";
+            return s.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "").Replace("\n", " ");
+        }
+
+        private async Task VerificarYConectar(string baseUrl) {
+            pendingBaseUrl = baseUrl;
+            string savedKey = LoadSavedKey();
+            if (string.IsNullOrEmpty(savedKey)) {
+                MostrarActivacion("Ingresa tu Key para activar este equipo.", "");
+                return;
+            }
+
+            statusLabel.ForeColor = Color.FromArgb(15, 23, 42);
+            statusLabel.Text = "Verificando licencia del dispositivo...";
+            string errMsg = null;
+            bool ok = await ValidarKeyEnServidor(baseUrl, savedKey, msg => errMsg = msg);
+            if (ok) {
+                OpenUrl(baseUrl);
+            } else {
+                ClearKey();
+                MostrarActivacion("Activación requerida", errMsg);
+            }
+        }
+
+        private void MostrarActivacion(string tituloEstado, string errorMsg) {
+            progressBar.Style = ProgressBarStyle.Blocks;
+            progressBar.Value = 100;
+            statusLabel.ForeColor = Color.FromArgb(30, 58, 138);
+            statusLabel.Text = tituloEstado;
+            lblKeyError.Text = errorMsg ?? "";
+            this.Height = 295;
+            pnlActivation.Visible = true;
+            txtKey.Focus();
+        }
+
+        private async Task OnActivarClick() {
+            string key = (txtKey.Text ?? "").Trim().ToUpperInvariant();
+            if (string.IsNullOrEmpty(key)) {
+                lblKeyError.Text = "Ingresa una Key válida.";
+                return;
+            }
+            btnActivar.Enabled = false;
+            lblKeyError.Text = "";
+            statusLabel.Text = "Validando Key en el servidor...";
+
+            string errMsg = null;
+            bool ok = await ValidarKeyEnServidor(pendingBaseUrl, key, msg => errMsg = msg);
+            btnActivar.Enabled = true;
+
+            if (ok) {
+                SaveKey(key);
+                pnlActivation.Visible = false;
+                this.Height = 215;
+                OpenUrl(pendingBaseUrl);
+            } else {
+                lblKeyError.Text = string.IsNullOrEmpty(errMsg) ? "Key inválida o rechazada." : errMsg;
+                statusLabel.Text = "Activación rechazada";
+            }
+        }
+
+        private async Task<bool> ValidarKeyEnServidor(string baseUrl, string key, Action<string> onError) {
+            string url = baseUrl.TrimEnd('/') + "/api/launcher/validar-key";
+            string deviceId = GetOrCreateDeviceId();
+            string payload = "{"
+                + "\"key\":\"" + EscapeJson(key) + "\","
+                + "\"device_id\":\"" + EscapeJson(deviceId) + "\","
+                + "\"device_name\":\"" + EscapeJson(Environment.MachineName) + "\","
+                + "\"plataforma\":\"windows\","
+                + "\"os_version\":\"" + EscapeJson(Environment.OSVersion.ToString()) + "\","
+                + "\"app_version\":\"" + EscapeJson(CURRENT_VERSION) + "\""
+                + "}";
+
+            try {
+                using (HttpClient client = new HttpClient(CreateHandler())) {
+                    client.Timeout = TimeSpan.FromSeconds(6);
+                    var content = new StringContent(payload, Encoding.UTF8, "application/json");
+                    HttpResponseMessage res = await client.PostAsync(url, content);
+                    string body = await res.Content.ReadAsStringAsync();
+                    if (res.IsSuccessStatusCode && body.IndexOf("\"ok\":true", StringComparison.OrdinalIgnoreCase) >= 0) {
+                        return true;
+                    }
+                    string msg = ExtractJsonValue(body, "message");
+                    onError(!string.IsNullOrEmpty(msg) ? msg : "Key no válida o revocada.");
+                    return false;
+                }
+            } catch (Exception ex) {
+                onError("Error de conexión: " + ex.Message);
+                return false;
+            }
         }
 
         private void OpenUrl(string url) {

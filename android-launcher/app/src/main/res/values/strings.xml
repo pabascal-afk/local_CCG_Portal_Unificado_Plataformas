@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Plataforma CCG</string>
+    <string name="subtitle">Colegio Cerro Grande · Iniciador Inteligente</string>
+    <string name="status_starting">Detectando red del colegio...</string>
+    <string name="btn_open_portal">Abrir Portal Unificado</string>
+    <string name="btn_open_asistencia">Tomar Asistencia (Móvil)</string>
+    <string name="btn_retry">Detectar red nuevamente</string>
+    <string name="activation_title">Activación de Dispositivo</string>
+    <string name="activation_hint">CCG-XXXX-XXXX-XXXX</string>
+    <string name="btn_activate">Activar y Continuar</string>
+    <string name="shortcut_portal_short">Portal CCG</string>
+    <string name="shortcut_portal_long">Abrir Portal Unificado</string>
+    <string name="shortcut_asistencia_short">Asistencia</string>
+    <string name="shortcut_asistencia_long">Tomar Asistencia Diaria</string>
+</resources>

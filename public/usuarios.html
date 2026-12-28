@@ -19,6 +19,7 @@
       <div>
         <button class="btn btn-outline-primary fw-bold me-2" onclick="window.location.href='/correos.html'"><i class="bi bi-envelope-check"></i> Centro de Correos</button>
         <button class="btn btn-outline-secondary fw-bold me-2" onclick="abrirModalSmtp()"><i class="bi bi-envelope-at"></i> Servidor de Correos</button>
+        <button class="btn btn-outline-dark fw-bold me-2" onclick="abrirModalKeys()"><i class="bi bi-key"></i> Keys y Dispositivos</button>
         <button class="btn btn-outline-secondary fw-bold me-2" onclick="abrirModalRoles()"><i class="bi bi-shield-lock"></i> Gestionar Roles</button>
         <button class="btn btn-primary fw-bold" onclick="abrirModal()">+ Nuevo Usuario</button>
       </div>
@@ -323,20 +324,23 @@
       }
     }
 
+    let usuariosCache = [];
     function cargarUsuarios() {
       
       fetch('/api/usuarios')
         .then(res => res.json())
         .then(data => {
+          usuariosCache = Array.isArray(data) ? data : [];
           const tbody = document.getElementById('tablaUsuarios');
           tbody.innerHTML = '';
-          data.forEach(u => {
+          usuariosCache.forEach(u => {
             let tr = document.createElement('tr');
             tr.innerHTML = `
               <td class="fw-semibold">${u.nombre}</td>
               <td class="text-muted">${u.email}</td>
               <td><span class="badge bg-secondary">${u.rol}</span></td>
               <td class="text-end">
+                <button class="btn btn-sm btn-outline-dark me-2" title="Keys y Dispositivos" onclick="abrirModalKeys('${u.email}')"><i class="bi bi-key"></i></button>
                 <button class="btn btn-sm btn-outline-primary me-2" onclick="editar('${u.email}', '${u.nombre}', '${u.rol}')"><i class="bi bi-pencil"></i></button>
                 <button class="btn btn-sm btn-outline-danger" onclick="eliminar('${u.email}')"><i class="bi bi-trash"></i></button>
               </td>
@@ -504,6 +508,205 @@
       </div>
     </div>
   </div>
+
+  <!-- Modal Keys y Dispositivos -->
+  <div class="modal fade" id="modalLauncherKeys" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+      <div class="modal-content shadow-lg">
+        <div class="modal-header bg-dark text-white border-0">
+          <h5 class="modal-title fw-bold"><i class="bi bi-key-fill me-2"></i>Keys de Lanzador y Dispositivos Vinculados</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <form onsubmit="generarLauncherKey(event)" class="row g-2 align-items-end mb-3 p-3 bg-light rounded border">
+            <div class="col-md-5">
+              <label class="form-label small fw-bold mb-1">Usuario</label>
+              <select id="keyUsuarioSelect" class="form-select form-select-sm" required></select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-bold mb-1">Nota / Equipo esperado (opcional)</label>
+              <input type="text" id="keyNotasInput" class="form-control form-control-sm" placeholder="Ej: Notebook Sala 3 / Celular">
+            </div>
+            <div class="col-md-3">
+              <button type="submit" class="btn btn-primary btn-sm w-100 fw-bold">
+                <i class="bi bi-plus-circle me-1"></i>Generar Nueva Key
+              </button>
+            </div>
+          </form>
+
+          <div id="keyRecienCreada" class="alert alert-success d-none justify-content-between align-items-center py-2">
+            <div>
+              <strong>Key generada:</strong> <code id="keyRecienCreadaCode" class="fs-6 ms-1"></code>
+              <span class="small text-muted ms-2">(1 Key = 1 dispositivo)</span>
+            </div>
+            <button type="button" class="btn btn-sm btn-success fw-bold" onclick="copiarKey(document.getElementById('keyRecienCreadaCode').innerText)">
+              <i class="bi bi-clipboard"></i> Copiar
+            </button>
+          </div>
+
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <div class="small text-muted" id="keysFiltroInfo">Mostrando todas las Keys registradas</div>
+            <button type="button" id="btnVerTodasKeys" class="btn btn-sm btn-link d-none p-0" onclick="cargarLauncherKeys('')">Ver todas</button>
+          </div>
+
+          <div class="table-responsive" style="max-height: 420px;">
+            <table class="table table-sm table-hover align-middle">
+              <thead class="table-light">
+                <tr>
+                  <th>Key</th>
+                  <th>Usuario</th>
+                  <th>Estado</th>
+                  <th>Dispositivo</th>
+                  <th>Último acceso / IP</th>
+                  <th class="text-end">Acciones</th>
+                </tr>
+              </thead>
+              <tbody id="tablaLauncherKeys">
+                <tr><td colspan="6" class="text-center text-muted">Cargando...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let modalKeysEl;
+    let filtroEmailKeys = '';
+
+    async function abrirModalKeys(emailFiltro = '') {
+      if (!modalKeysEl) modalKeysEl = new bootstrap.Modal(document.getElementById('modalLauncherKeys'));
+      filtroEmailKeys = emailFiltro || '';
+      const sel = document.getElementById('keyUsuarioSelect');
+      sel.innerHTML = '';
+      usuariosCache.forEach(u => {
+        const opt = document.createElement('option');
+        opt.value = u.email;
+        opt.textContent = `${u.nombre} (${u.email})`;
+        if (emailFiltro && u.email.toLowerCase() === emailFiltro.toLowerCase()) opt.selected = true;
+        sel.appendChild(opt);
+      });
+      document.getElementById('keyRecienCreada').classList.add('d-none');
+      document.getElementById('keyNotasInput').value = '';
+      modalKeysEl.show();
+      await cargarLauncherKeys(filtroEmailKeys);
+    }
+
+    async function cargarLauncherKeys(emailFiltro = '') {
+      filtroEmailKeys = emailFiltro || '';
+      const infoEl = document.getElementById('keysFiltroInfo');
+      const btnTodas = document.getElementById('btnVerTodasKeys');
+      if (filtroEmailKeys) {
+        infoEl.textContent = `Filtrado por: ${filtroEmailKeys}`;
+        btnTodas.classList.remove('d-none');
+      } else {
+        infoEl.textContent = 'Mostrando todas las Keys registradas';
+        btnTodas.classList.add('d-none');
+      }
+
+      const url = filtroEmailKeys ? `/api/launcher/keys?email=${encodeURIComponent(filtroEmailKeys)}` : '/api/launcher/keys';
+      const tbody = document.getElementById('tablaLauncherKeys');
+      tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">Cargando...</td></tr>';
+      try {
+        const res = await fetch(url);
+        const rows = await res.json();
+        if (!res.ok) throw new Error(rows.error || 'Error cargando Keys');
+        if (!rows.length) {
+          tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">No hay Keys registradas.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = '';
+        rows.forEach(k => {
+          const revocada = k.estado !== 'activa';
+          const vinculada = !!k.device_id;
+          let badgeEstado = '<span class="badge bg-warning text-dark">Pendiente</span>';
+          if (revocada) badgeEstado = '<span class="badge bg-danger">Revocada</span>';
+          else if (vinculada) badgeEstado = '<span class="badge bg-success">Activa</span>';
+
+          const platIcon = k.plataforma === 'android' ? 'bi-phone' : (k.plataforma === 'windows' ? 'bi-pc-display' : 'bi-hdd');
+          const dispHtml = vinculada
+            ? `<div><i class="bi ${platIcon} me-1"></i><strong>${k.device_name || 'Dispositivo'}</strong></div>
+               <small class="text-muted">${k.plataforma || ''} ${k.app_version ? 'v' + k.app_version : ''}</small>`
+            : '<span class="text-muted small">Sin vincular</span>';
+
+          const accesoHtml = k.ultimo_acceso
+            ? `<div class="small">${k.ultimo_acceso}</div><small class="text-muted">${k.ultima_ip || ''}</small>`
+            : '<span class="text-muted small">-</span>';
+
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td>
+              <code class="fw-bold">${k.key_code}</code>
+              <button type="button" class="btn btn-sm btn-link p-0 ms-1" title="Copiar Key" onclick="copiarKey('${k.key_code}')"><i class="bi bi-clipboard"></i></button>
+              ${k.notas ? `<div class="small text-muted">${k.notas}</div>` : ''}
+            </td>
+            <td>
+              <div class="fw-semibold small">${k.usuario_nombre || ''}</div>
+              <small class="text-muted">${k.usuario_email}</small>
+            </td>
+            <td>${badgeEstado}</td>
+            <td>${dispHtml}</td>
+            <td>${accesoHtml}</td>
+            <td class="text-end text-nowrap">
+              ${vinculada ? `<button type="button" class="btn btn-sm btn-outline-secondary me-1" title="Desvincular dispositivo" onclick="accionLauncherKey(${k.id}, 'desvincular')"><i class="bi bi-link-45deg"></i></button>` : ''}
+              ${revocada
+                ? `<button type="button" class="btn btn-sm btn-outline-success me-1" title="Reactivar Key" onclick="accionLauncherKey(${k.id}, 'reactivar')"><i class="bi bi-check-circle"></i></button>`
+                : `<button type="button" class="btn btn-sm btn-outline-warning me-1" title="Revocar Key" onclick="accionLauncherKey(${k.id}, 'revocar')"><i class="bi bi-slash-circle"></i></button>`}
+              <button type="button" class="btn btn-sm btn-outline-danger" title="Eliminar Key" onclick="eliminarLauncherKey(${k.id})"><i class="bi bi-trash"></i></button>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+      } catch (e) {
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center text-danger">${e.message}</td></tr>`;
+      }
+    }
+
+    async function generarLauncherKey(e) {
+      e.preventDefault();
+      const usuario_email = document.getElementById('keyUsuarioSelect').value;
+      const notas = document.getElementById('keyNotasInput').value.trim();
+      const res = await fetch('/api/launcher/keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ usuario_email, notas })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        Swal.fire('Error', data.error || 'No se pudo generar la Key', 'error');
+        return;
+      }
+      document.getElementById('keyRecienCreadaCode').innerText = data.key_code;
+      const box = document.getElementById('keyRecienCreada');
+      box.classList.remove('d-none');
+      box.classList.add('d-flex');
+      document.getElementById('keyNotasInput').value = '';
+      await cargarLauncherKeys(filtroEmailKeys);
+    }
+
+    function copiarKey(texto) {
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(texto);
+        Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Key copiada', showConfirmButton: false, timer: 1400 });
+      }
+    }
+
+    async function accionLauncherKey(id, accion) {
+      const res = await fetch(`/api/launcher/keys/${id}/${accion}`, { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) return Swal.fire('Error', data.error || 'No se pudo completar la acción', 'error');
+      await cargarLauncherKeys(filtroEmailKeys);
+    }
+
+    async function eliminarLauncherKey(id) {
+      if (!confirm('¿Eliminar definitivamente esta Key?')) return;
+      const res = await fetch(`/api/launcher/keys/${id}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (!res.ok) return Swal.fire('Error', data.error || 'No se pudo eliminar', 'error');
+      await cargarLauncherKeys(filtroEmailKeys);
+    }
+  </script>
 
 </body>
 </html>

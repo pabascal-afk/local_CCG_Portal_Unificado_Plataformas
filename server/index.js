@@ -102,6 +102,26 @@ db.serialize(() => {
   db.run("ALTER TABLE planificaciones_unidades ADD COLUMN tags TEXT DEFAULT '[]'", () => {});
   db.run("ALTER TABLE horarios ADD COLUMN anno INTEGER DEFAULT 2026", () => {});
   db.run("ALTER TABLE usuarios ADD COLUMN activo INTEGER DEFAULT 1", () => {});
+  db.run(`CREATE TABLE IF NOT EXISTS launcher_keys (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    key_code TEXT UNIQUE NOT NULL,
+    usuario_email TEXT NOT NULL,
+    usuario_nombre TEXT,
+    estado TEXT NOT NULL DEFAULT 'activa',
+    device_id TEXT,
+    device_name TEXT,
+    plataforma TEXT,
+    os_version TEXT,
+    app_version TEXT,
+    ultima_ip TEXT,
+    creado_por TEXT,
+    creado_en DATETIME DEFAULT CURRENT_TIMESTAMP,
+    activado_en DATETIME,
+    ultimo_acceso DATETIME,
+    notas TEXT
+  )`, () => {});
+  db.run("CREATE INDEX IF NOT EXISTS idx_launcher_keys_email ON launcher_keys(usuario_email)", () => {});
+  db.run("CREATE INDEX IF NOT EXISTS idx_launcher_keys_device ON launcher_keys(device_id)", () => {});
   db.run(`CREATE TABLE IF NOT EXISTS annos_escolares (
     anno INTEGER PRIMARY KEY,
     nombre TEXT NOT NULL,
@@ -1437,6 +1457,9 @@ app.use('/api/sync', syncRouter);
 
 const calendarioRouter = require('./api/calendario');
 app.use('/api/calendario', calendarioRouter);
+
+const createLauncherKeysRouter = require('./api/launcher_keys');
+app.use('/api/launcher', createLauncherKeysRouter(db));
 
 
 // --- Roles Config ---

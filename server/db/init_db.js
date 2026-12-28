@@ -398,6 +398,26 @@ db.serialize(() => {
     db.run("CREATE INDEX IF NOT EXISTS idx_hitos_cal_ev ON planificaciones_hitos(evento_calendario_id)", () => {});
     db.run("CREATE INDEX IF NOT EXISTS idx_eval_cal_ev ON evaluaciones(evento_calendario_id)", () => {});
     db.run("CREATE INDEX IF NOT EXISTS idx_act_cal_ev ON actividades(evento_calendario_id)", () => {});
+    db.run(`CREATE TABLE IF NOT EXISTS launcher_keys (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      key_code TEXT UNIQUE NOT NULL,
+      usuario_email TEXT NOT NULL,
+      usuario_nombre TEXT,
+      estado TEXT NOT NULL DEFAULT 'activa',
+      device_id TEXT,
+      device_name TEXT,
+      plataforma TEXT,
+      os_version TEXT,
+      app_version TEXT,
+      ultima_ip TEXT,
+      creado_por TEXT,
+      creado_en DATETIME DEFAULT CURRENT_TIMESTAMP,
+      activado_en DATETIME,
+      ultimo_acceso DATETIME,
+      notas TEXT
+    )`, () => {});
+    db.run("CREATE INDEX IF NOT EXISTS idx_launcher_keys_email ON launcher_keys(usuario_email)", () => {});
+    db.run("CREATE INDEX IF NOT EXISTS idx_launcher_keys_device ON launcher_keys(device_id)", () => {});
     db.run("INSERT OR IGNORE INTO config_global (clave, valor) VALUES ('emails_activados', 'true')", () => {});
     db.run("INSERT OR IGNORE INTO config_global (clave, valor) VALUES ('anno_activo_predeterminado', '2026')", () => {});
     db.run(`INSERT OR IGNORE INTO roles_config (nombre, permisos) VALUES ('Inspectoría', ?)`, [
