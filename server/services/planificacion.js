@@ -742,10 +742,110 @@ async function obtenerCursosDocente(usuarioEmail, usuarioNombre, anio = 2026) {
         }
     });
 
+    // 4b. Herencia de cursos por Reemplazos Docentes activos (licencias)
+    const reemplazosQueCubro = [];
+    try {
+        const reemplazosActivos = await cargaDocenteService.obtenerReemplazosActivosAnno(anioNum);
+        const misReemplazos = reemplazosActivos.filter(r =>
+            cargaDocenteService.coincideFilaCargaConDocente(
+                { docente_email: r.reemplazante_email, docente_nombre: r.reemplazante_nombre, docente_norm: r.reemplazante_norm },
+                usuarioEmail,
+                usuarioNombre
+            )
+        );
+        if (misReemplazos.length > 0) {
+            const cargaAllReemp = await cargaDocenteService.obtenerCargaDocenteResumenPorEmail(anioNum);
+            const horariosAnioReemp = await queryAll(
+                `SELECT DISTINCT curso, asignatura, profesor FROM horarios WHERE (anno = ? OR (anno IS NULL AND ? = 2026)) AND curso IS NOT NULL AND TRIM(curso) != ''`,
+                [anioNum, anioNum]
+            );
+            for (const r of misReemplazos) {
+                const fechasLbl = (r.fecha_inicio || r.fecha_fin) ? `${r.fecha_inicio || '...'} al ${r.fecha_fin || '...'}` : '';
+                reemplazosQueCubro.push({
+                    id: r.id,
+                    titular_nombre: r.titular_nombre,
+                    titular_email: r.titular_email || '',
+                    motivo: r.motivo || 'Licencia médica',
+                    fecha_inicio: r.fecha_inicio || '',
+                    fecha_fin: r.fecha_fin || '',
+                    es_temporal: r.es_temporal === 1
+                });
+
+                const agregarCursoReemp = (curso, asignatura, clasesSem = null) => {
+                    const kNorm = `${normalizar(curso)}___${normalizar(asignatura)}`;
+                    const existing = misAsignaciones.find(a => `${normalizar(a.curso)}___${normalizar(a.asignatura)}` === kNorm);
+                    if (existing) {
+                        existing.es_reemplazo = true;
+                        existing.reemplazando_a = r.titular_nombre;
+                        existing.reemplazo_motivo = r.motivo || 'Licencia médica';
+                        existing.reemplazo_fechas = fechasLbl;
+                        if (!existing.clases_semanales && clasesSem) existing.clases_semanales = clasesSem;
+                        return;
+                    }
+                    const kExact = `${curso}___${normalizar(asignatura)}`;
+                    const plan = planMap[kExact] || planMap[kNorm] || null;
+                    let colabs = [];
+                    if (plan && plan.docentes_colaboradores) {
+                        try { colabs = typeof plan.docentes_colaboradores === 'string' ? JSON.parse(plan.docentes_colaboradores) : plan.docentes_colaboradores; } catch (e) { colabs = []; }
+                    }
+                    keysEnAsignaciones.add(kExact);
+                    misAsignaciones.push({
+                        curso,
+                        asignatura,
+                        nivel: inferirNivelDesdeCurso(curso),
+                        clases_semanales: clasesSem,
+                        planificacion_id: plan ? plan.id : null,
+                        titulo: plan ? plan.titulo : null,
+                        estado: plan ? plan.estado : 'Sin iniciar',
+                        total_unidades: plan ? plan.total_unidades : 0,
+                        avance_semanal: plan ? (avancePorPlan.get(plan.id) || calcularAvanceSemanalUnidades([])) : null,
+                        actualizado_en: plan ? plan.actualizado_en : null,
+                        es_vinculado: plan ? !!plan.es_vinculado : false,
+                        curso_principal: plan ? plan.curso_principal : null,
+                        cursos_vinculados: plan ? plan.cursos_vinculados_arr : [],
+                        es_codocente: false,
+                        es_creador: false,
+                        es_reemplazo: true,
+                        reemplazando_a: r.titular_nombre,
+                        reemplazo_motivo: r.motivo || 'Licencia médica',
+                        reemplazo_fechas: fechasLbl,
+                        docente_responsable: plan ? plan.docente_responsable : r.titular_nombre,
+                        docentes_colaboradores: colabs,
+                        tiene_plan_anterior: false,
+                        plan_anterior_id: null,
+                        plan_anterior_anno: null,
+                        plan_anterior_titulo: null,
+                        plan_anterior_unidades: 0
+                    });
+                };
+
+                cargaAllReemp.detalles
+                    .filter(d => cargaDocenteService.coincideFilaCargaConDocente(d, r.titular_email, r.titular_nombre))
+                    .forEach(d => agregarCursoReemp(d.curso, d.asignatura, parseInt(d.clases_semanales, 10) || 1));
+
+                horariosAnioReemp
+                    .filter(h => cargaDocenteService.coincideFilaCargaConDocente({ docente_nombre: h.profesor, docente_email: '', docente_norm: '' }, r.titular_email, r.titular_nombre))
+                    .forEach(h => agregarCursoReemp(h.curso, h.asignatura, null));
+
+                planificacionesExistentes
+                    .filter(p => {
+                        const resp = String(p.docente_responsable || '');
+                        return cargaDocenteService.coincideFilaCargaConDocente(
+                            { docente_email: r.titular_email, docente_nombre: r.titular_nombre, docente_norm: r.titular_norm },
+                            resp.includes('@') ? resp : '',
+                            resp
+                        );
+                    })
+                    .forEach(p => agregarCursoReemp(p.curso, p.asignatura, null));
+            }
+        }
+    } catch (e) {}
+
     return {
         anio: anioNum,
         anno: anioNum,
         miCargaResumen,
+        reemplazosQueCubro,
         misAsignaciones,
         todosLosCursos,
         todasLasAsignaturas
@@ -1008,11 +1108,31 @@ async function listarPlanificaciones({ anio = 2026, curso = '', asignatura = '',
         WHERE p.anio = ?
     `, [anioNum]);
     const avancePorPlan = obtenerMapaAvancePorPlan(unidadesAnio);
+    const reemplazosActivos = await cargaDocenteService.obtenerReemplazosActivosAnno(anioNum).catch(() => []);
+    const buscarReemplazoDeDocente = (docNombre) => {
+        const dn = String(docNombre || '').trim();
+        if (!dn) return null;
+        const r = reemplazosActivos.find(x => cargaDocenteService.coincideFilaCargaConDocente(
+            { docente_email: x.titular_email, docente_nombre: x.titular_nombre, docente_norm: x.titular_norm },
+            dn.includes('@') ? dn : '',
+            dn
+        ));
+        return r ? {
+            id: r.id,
+            reemplazante_nombre: r.reemplazante_nombre,
+            reemplazante_email: r.reemplazante_email || '',
+            es_temporal: r.es_temporal === 1,
+            fecha_inicio: r.fecha_inicio || '',
+            fecha_fin: r.fecha_fin || '',
+            motivo: r.motivo || ''
+        } : null;
+    };
 
-    // Enriquecer cada plan con la métrica de cobertura básica, avance semanal y parsing de vinculados
+    // Enriquecer cada plan con la métrica de cobertura básica, avance semanal, reemplazo y parsing de vinculados
     for (const p of planes) {
         try { p.cursos_vinculados = JSON.parse(p.cursos_vinculados || '[]'); } catch (e) { p.cursos_vinculados = []; }
         p.avance_semanal = avancePorPlan.get(p.id) || calcularAvanceSemanalUnidades([]);
+        p.reemplazo_activo = buscarReemplazoDeDocente(p.docente_responsable);
         try {
             const cob = await calcularCoberturaCurricular({ anio: p.anio, curso: p.curso, asignatura: p.asignatura, planId: p.id });
             p.cobertura_oas_pct = cob.cobertura_oas_pct;
@@ -2307,6 +2427,26 @@ async function obtenerDashboardCoberturaColegio(anio = 2026) {
     ]);
 
     const avancePorPlan = obtenerMapaAvancePorPlan(unidadesAnio);
+    const reemplazosActivos = await cargaDocenteService.obtenerReemplazosActivosAnno(anioNum).catch(() => []);
+    const buscarReemplazoDeDocente = (docNombre) => {
+        const dn = String(docNombre || '').trim();
+        if (!dn || dn === 'Sin asignar') return null;
+        const limpio = dn.replace(/\s*\(Carga\)\s*$/i, '').trim();
+        const r = reemplazosActivos.find(x => cargaDocenteService.coincideFilaCargaConDocente(
+            { docente_email: x.titular_email, docente_nombre: x.titular_nombre, docente_norm: x.titular_norm },
+            limpio.includes('@') ? limpio : '',
+            limpio
+        ));
+        return r ? {
+            id: r.id,
+            reemplazante_nombre: r.reemplazante_nombre,
+            reemplazante_email: r.reemplazante_email || '',
+            es_temporal: r.es_temporal === 1,
+            fecha_inicio: r.fecha_inicio || '',
+            fecha_fin: r.fecha_fin || '',
+            motivo: r.motivo || ''
+        } : null;
+    };
     const docenteEsperadoMap = new Map();
     const paresMap = new Map();
 
@@ -2382,12 +2522,14 @@ async function obtenerDashboardCoberturaColegio(anio = 2026) {
 
         const avanceSem = p ? (avancePorPlan.get(p.id) || calcularAvanceSemanalUnidades([])) : calcularAvanceSemanalUnidades([]);
 
+        const docenteRespFinal = p ? p.docente_responsable : (docenteEsperadoMap.get(k) || 'Sin asignar');
         resultados.push({
             curso: item.curso,
             asignatura: item.asignatura,
             nivel: inferirNivelDesdeCurso(item.curso),
             planificacion_id: p ? p.id : null,
-            docente_responsable: p ? p.docente_responsable : (docenteEsperadoMap.get(k) || 'Sin asignar'),
+            docente_responsable: docenteRespFinal,
+            reemplazo_activo: buscarReemplazoDeDocente(docenteRespFinal),
             estado: p ? p.estado : 'Sin planificación',
             es_vinculado: p ? !!p.es_vinculado : false,
             curso_principal: p ? p.curso_principal : null,
@@ -4141,6 +4283,82 @@ async function obtenerPlanificadorSemanalDocente(usuario = {}, fechaStr = '', an
         });
     } catch (e) {}
 
+    // 2c. Reemplazos activos donde este docente reemplaza a un titular
+    try {
+        const reemplazosActivos = await cargaDocenteService.obtenerReemplazosActivosAnno(anioNum);
+        const misReemplazos = reemplazosActivos.filter(r =>
+            cargaDocenteService.coincideFilaCargaConDocente(
+                { docente_email: r.reemplazante_email, docente_nombre: r.reemplazante_nombre, docente_norm: r.reemplazante_norm },
+                userEmail,
+                userNombre
+            )
+        );
+        if (misReemplazos.length > 0) {
+            const cargaAll = await cargaDocenteService.obtenerCargaDocenteResumenPorEmail(anioNum);
+            const allHorariosAnio = await queryAll(
+                `SELECT curso, asignatura, bloque, dia, profesor FROM horarios WHERE (anno = ? OR (anno IS NULL AND ? = 2026)) AND curso IS NOT NULL AND TRIM(curso) != '' ORDER BY bloque ASC`,
+                [anioNum, anioNum]
+            );
+            for (const r of misReemplazos) {
+                const bloquesTitular = allHorariosAnio.filter(b => cargaDocenteService.coincideFilaCargaConDocente({ docente_nombre: b.profesor, docente_email: '', docente_norm: '' }, r.titular_email, r.titular_nombre));
+                const mapaTit = {};
+                bloquesTitular.forEach(b => {
+                    const cClean = (b.curso || '').trim();
+                    const aClean = (b.asignatura || '').trim();
+                    const kNorm = `${normalizar(cClean)}___${normalizar(aClean)}`;
+                    if (listaCursosAsig.some(g => `${normalizar(g.curso)}___${normalizar(g.asignatura)}` === kNorm)) return;
+                    if (!mapaTit[kNorm]) mapaTit[kNorm] = { key: `${cClean}___${aClean}`, curso: cClean, asignatura: aClean, profesor: r.titular_nombre, porDia: {}, esReemplazo: true, reemplazandoA: r.titular_nombre };
+                    const diaNom = normalizarDiaNombre(b.dia);
+                    if (!mapaTit[kNorm].porDia[diaNom]) mapaTit[kNorm].porDia[diaNom] = [];
+                    const nb = parseInt(b.bloque, 10);
+                    if (!mapaTit[kNorm].porDia[diaNom].includes(nb)) mapaTit[kNorm].porDia[diaNom].push(nb);
+                });
+                Object.values(mapaTit).forEach(grupo => {
+                    const diasOrd = Object.keys(grupo.porDia).sort((a, b) => (ordenDiaMap[a] || 9) - (ordenDiaMap[b] || 9));
+                    const sesionesH = [];
+                    let ns = 1;
+                    diasOrd.forEach(dia => {
+                        const bls = grupo.porDia[dia].sort((a, b) => a - b);
+                        const dInfo = diasSemana.find(d => d.nombre === dia) || diasSemana[0];
+                        let i = 0;
+                        while (i < bls.length) {
+                            const b1 = bls[i];
+                            if (i + 1 < bls.length && bls[i + 1] === b1 + 1) {
+                                const b2 = bls[i + 1];
+                                const i1 = HORARIOS_BLOQUES_OFICIALES[b1] || { inicio: '08:00', fin: '08:45' };
+                                const i2 = HORARIOS_BLOQUES_OFICIALES[b2] || { inicio: '08:45', fin: '09:30' };
+                                sesionesH.push({ numero: ns++, dia, diaOrden: ordenDiaMap[dia] || 1, fecha: dInfo.fecha, bloques: [b1, b2], bloquesTexto: `Bloques ${b1} y ${b2}`, horaInicio: i1.inicio, horaFin: i2.fin, horarioTexto: `${i1.inicio} - ${i2.fin}`, duracion: 90, label: `Clase ${ns - 1} (${dia} - 90 min)` });
+                                i += 2;
+                            } else {
+                                const info = HORARIOS_BLOQUES_OFICIALES[b1] || { inicio: '08:00', fin: '08:45' };
+                                sesionesH.push({ numero: ns++, dia, diaOrden: ordenDiaMap[dia] || 1, fecha: dInfo.fecha, bloques: [b1], bloquesTexto: `Bloque ${b1}`, horaInicio: info.inicio, horaFin: info.fin, horarioTexto: `${info.inicio} - ${info.fin}`, duracion: 45, label: `Clase ${ns - 1} (${dia} - 45 min)` });
+                                i += 1;
+                            }
+                        }
+                    });
+                    grupo.sesionesHorario = sesionesH;
+                    listaCursosAsig.push(grupo);
+                });
+
+                cargaAll.detalles
+                    .filter(d => cargaDocenteService.coincideFilaCargaConDocente(d, r.titular_email, r.titular_nombre))
+                    .forEach(d => {
+                        const cClean = (d.curso || '').trim();
+                        const aClean = (d.asignatura || '').trim();
+                        const normKey = `${normalizar(cClean)}___${normalizar(aClean)}`;
+                        const cantClases = Math.max(1, parseInt(d.clases_semanales, 10) || 1);
+                        if (!listaCursosAsig.some(g => `${normalizar(g.curso)}___${normalizar(g.asignatura)}` === normKey)) {
+                            const sArr = [];
+                            for (let k = 1; k <= cantClases; k++) {
+                                sArr.push({ numero: k, dia: '', diaOrden: 99, fecha: '', bloques: [], bloquesTexto: 'Carga docente', horaInicio: '', horaFin: '', horarioTexto: 'Sin día en horario', duracion: 90, label: `Clase ${k}` });
+                            }
+                            listaCursosAsig.push({ key: `${cClean}___${aClean}`, curso: cClean, asignatura: aClean, profesor: r.titular_nombre, porDia: {}, sesionesHorario: sArr, esReemplazo: true, reemplazandoA: r.titular_nombre });
+                        }
+                    });
+            }
+        }
+    } catch (e) {}
+
     // 3. Cargar planificaciones del año para vincular
     const planesAnio = await queryAll(`
         SELECT p.id, p.titulo, p.curso, p.cursos_vinculados, p.asignatura, p.anio,
@@ -4224,6 +4442,8 @@ async function obtenerPlanificadorSemanalDocente(usuario = {}, fechaStr = '', an
                 curso: grupo.curso,
                 asignatura: grupo.asignatura,
                 profesor: grupo.profesor,
+                esReemplazo: Boolean(grupo.esReemplazo),
+                reemplazandoA: grupo.reemplazandoA || '',
                 tienePlan: false,
                 evaluacionesSemana,
                 hitosSemana,
@@ -4245,6 +4465,8 @@ async function obtenerPlanificadorSemanalDocente(usuario = {}, fechaStr = '', an
                 curso: grupo.curso,
                 asignatura: grupo.asignatura,
                 profesor: grupo.profesor,
+                esReemplazo: Boolean(grupo.esReemplazo),
+                reemplazandoA: grupo.reemplazandoA || '',
                 tienePlan: false,
                 planId: planDet.id,
                 planSinUnidades: true,
@@ -4560,6 +4782,8 @@ async function obtenerPlanificadorSemanalDocente(usuario = {}, fechaStr = '', an
             curso: grupo.curso,
             asignatura: grupo.asignatura,
             profesor: grupo.profesor,
+            esReemplazo: Boolean(grupo.esReemplazo),
+            reemplazandoA: grupo.reemplazandoA || '',
             tienePlan: true,
             planId: planDet.id,
             planTitulo: planDet.titulo,
@@ -4849,6 +5073,467 @@ function calcularFechasInteligentesUnidades(unidades, annoConfig, opts = {}) {
     return { unidadesConFechas, advertencias };
 }
 
+// -------------------------------------------------------------
+// EXPORTACIÓN MASIVA XLSX, VACIADO ANUAL Y ASIGNACIÓN MASIVA
+// -------------------------------------------------------------
+async function exportarPlanificacionesMasivasExcel({ anio = 2026, curso = '', estado = '', soloMias = false, usuario = {} } = {}) {
+    const anioNum = parseInt(anio, 10) || 2026;
+    const where = ['p.anio = ?'];
+    const params = [anioNum];
+
+    if (curso && curso !== 'todos') {
+        where.push('(p.curso = ? OR p.cursos_vinculados LIKE ?)');
+        params.push(curso, `%"${curso}"%`);
+    }
+    if (estado && estado !== 'todos') {
+        where.push('p.estado = ?');
+        params.push(estado);
+    }
+
+    const planesRaw = await queryAll(`
+        SELECT p.*
+        FROM planificaciones p
+        WHERE ${where.join(' AND ')}
+        ORDER BY p.curso ASC, p.asignatura ASC
+    `, params);
+
+    const rolNorm = String((usuario && usuario.rol) || '').toLowerCase().trim();
+    const esAdminOCoord = rolNorm.includes('admin') || rolNorm.includes('directiv') || rolNorm.includes('coordinaci');
+    const reemplazosActivos = await cargaDocenteService.obtenerReemplazosActivosAnno(anioNum).catch(() => []);
+    const uEmail = String((usuario && usuario.email) || '').trim().toLowerCase();
+    const uNombre = String((usuario && usuario.nombre) || '').trim();
+
+    let planes = planesRaw;
+    if (soloMias || !esAdminOCoord) {
+        const titularesQueCubro = reemplazosActivos.filter(r =>
+            cargaDocenteService.coincideFilaCargaConDocente(
+                { docente_email: r.reemplazante_email, docente_nombre: r.reemplazante_nombre, docente_norm: r.reemplazante_norm },
+                uEmail, uNombre
+            )
+        );
+        planes = planesRaw.filter(p => {
+            const resp = String(p.docente_responsable || '');
+            const esResp = cargaDocenteService.coincideFilaCargaConDocente(
+                { docente_email: resp.includes('@') ? resp : '', docente_nombre: resp, docente_norm: '' },
+                uEmail, uNombre
+            );
+            const esCreador = uEmail && String(p.creado_por || '').toLowerCase().trim() === uEmail;
+            let colabs = [];
+            try { colabs = JSON.parse(p.docentes_colaboradores || '[]'); } catch (e) { colabs = []; }
+            const esColab = Array.isArray(colabs) && colabs.some(c => {
+                const txt = typeof c === 'string' ? c : (c && (c.email || c.nombre) || '');
+                return cargaDocenteService.coincideFilaCargaConDocente(
+                    { docente_email: String(txt).includes('@') ? txt : '', docente_nombre: String(txt), docente_norm: '' },
+                    uEmail, uNombre
+                );
+            });
+            const esPorReemp = titularesQueCubro.some(r =>
+                cargaDocenteService.coincideFilaCargaConDocente(
+                    { docente_email: r.titular_email, docente_nombre: r.titular_nombre, docente_norm: r.titular_norm },
+                    resp.includes('@') ? resp : '',
+                    resp
+                )
+            );
+            return esResp || esCreador || esColab || esPorReemp;
+        });
+    }
+
+    const planIds = planes.map(p => p.id);
+    const unidadesRows = planIds.length > 0
+        ? await queryAll(
+            `SELECT * FROM planificaciones_unidades WHERE planificacion_id IN (${planIds.map(() => '?').join(',')}) ORDER BY planificacion_id ASC, orden ASC, numero_unidad ASC`,
+            planIds
+        )
+        : [];
+
+    const unidadesPorPlan = new Map();
+    unidadesRows.forEach(u => {
+        if (!unidadesPorPlan.has(u.planificacion_id)) unidadesPorPlan.set(u.planificacion_id, []);
+        unidadesPorPlan.get(u.planificacion_id).push(u);
+    });
+
+    const sheetPlanificaciones = [];
+    const sheetUnidades = [];
+    const sheetSemanas = [];
+    const sheetClases = [];
+
+    for (const p of planes) {
+        const units = unidadesPorPlan.get(p.id) || [];
+        const avance = calcularAvanceSemanalUnidades(units);
+        let cobPct = 0;
+        try {
+            const cob = await calcularCoberturaCurricular({ anio: p.anio, curso: p.curso, asignatura: p.asignatura, planId: p.id });
+            cobPct = cob.cobertura_oas_pct || 0;
+        } catch (e) {}
+
+        let vincs = [];
+        try { vincs = JSON.parse(p.cursos_vinculados || '[]'); } catch (e) { vincs = []; }
+        let colabs = [];
+        try { colabs = JSON.parse(p.docentes_colaboradores || '[]'); } catch (e) { colabs = []; }
+        const respStr = String(p.docente_responsable || '');
+        const reemp = reemplazosActivos.find(r =>
+            cargaDocenteService.coincideFilaCargaConDocente(
+                { docente_email: r.titular_email, docente_nombre: r.titular_nombre, docente_norm: r.titular_norm },
+                respStr.includes('@') ? respStr : '',
+                respStr
+            )
+        );
+
+        sheetPlanificaciones.push({
+            id: p.id,
+            anio: p.anio,
+            curso: p.curso,
+            cursos_vinculados: Array.isArray(vincs) ? vincs.join(', ') : '',
+            asignatura: p.asignatura,
+            titulo: p.titulo,
+            docente_responsable: p.docente_responsable || '',
+            reemplazo_activo: reemp ? reemp.reemplazante_nombre : '',
+            docentes_colaboradores: Array.isArray(colabs) ? colabs.join(', ') : '',
+            estado: p.estado || 'En edición',
+            visado_por: p.visado_por || '',
+            horas_anuales: p.horas_anuales || 0,
+            total_unidades: units.length,
+            cobertura_oas_pct: cobPct,
+            avance_semanal_pct: avance.avance_semanal_pct,
+            semanas_completas: avance.semanas_completas,
+            total_semanas: avance.total_semanas,
+            tema_ok: avance.tema_ok,
+            oas_ok: avance.oas_ok,
+            dua_ok: avance.dua_ok,
+            metas_anuales: p.metas_anuales || '',
+            actualizado_en: p.actualizado_en || ''
+        });
+
+        for (const u of units) {
+            let oasSel = [];
+            try { oasSel = JSON.parse(u.oas_seleccionados || '[]'); } catch (e) { oasSel = []; }
+            let tagsU = [];
+            try { tagsU = JSON.parse(u.tags || '[]'); } catch (e) { tagsU = []; }
+            let desglose = [];
+            try { desglose = JSON.parse(u.desglose_semanal || '[]'); } catch (e) { desglose = []; }
+
+            sheetUnidades.push({
+                planificacion_id: p.id,
+                curso: p.curso,
+                asignatura: p.asignatura,
+                docente_responsable: p.docente_responsable || '',
+                numero_unidad: u.numero_unidad,
+                tipo_unidad: u.tipo_unidad || 'estandar',
+                nombre_unidad: u.nombre_unidad || '',
+                semestre: u.semestre || 1,
+                fecha_inicio: u.fecha_inicio || '',
+                fecha_fin: u.fecha_fin || '',
+                horas_estimadas: u.horas_estimadas || 0,
+                oas_seleccionados: Array.isArray(oasSel) ? oasSel.map(o => typeof o === 'object' ? o.codigo : o).join(', ') : '',
+                habilidades: u.habilidades || '',
+                actitudes: u.actitudes || '',
+                indicadores_evaluacion: u.indicadores_evaluacion || '',
+                instrumentos_evaluacion: u.instrumentos_evaluacion || '',
+                tags_dua: Array.isArray(tagsU) ? tagsU.join(', ') : ''
+            });
+
+            for (const s of (Array.isArray(desglose) ? desglose : [])) {
+                const clases = Array.isArray(s.clases) ? s.clases : [];
+                sheetSemanas.push({
+                    planificacion_id: p.id,
+                    curso: p.curso,
+                    asignatura: p.asignatura,
+                    docente_responsable: p.docente_responsable || '',
+                    numero_unidad: u.numero_unidad,
+                    semana: s.semana || '',
+                    fecha_inicio: s.fecha_inicio || '',
+                    fecha_fin: s.fecha_fin || '',
+                    tema: s.tema || '',
+                    oas_semana: Array.isArray(s.oas_semana) ? s.oas_semana.join(', ') : '',
+                    recursos: s.recursos || '',
+                    dua_tags: Array.isArray(s.tags) ? s.tags.join(', ') : '',
+                    dua_adecuaciones: s.dua_adecuaciones || '',
+                    dividir_clases: s.dividir_clases ? 'SI' : 'NO',
+                    n_clases: clases.length
+                });
+
+                clases.forEach((cl, cIdx) => {
+                    sheetClases.push({
+                        planificacion_id: p.id,
+                        curso: p.curso,
+                        asignatura: p.asignatura,
+                        numero_unidad: u.numero_unidad,
+                        semana: s.semana || '',
+                        clase_numero: cl.numero || (cIdx + 1),
+                        dia: cl.dia || '',
+                        duracion: cl.duracion || '',
+                        oas_tags: Array.isArray(cl.oas_tags) ? cl.oas_tags.join(', ') : '',
+                        habilidades_tags: Array.isArray(cl.habilidades_tags) ? cl.habilidades_tags.map(h => typeof h === 'object' ? (h.label || h.fullText || '') : String(h)).join(', ') : '',
+                        indicadores_tags: Array.isArray(cl.indicadores_tags) ? cl.indicadores_tags.join(' | ') : '',
+                        actividades: cl.actividades || '',
+                        recursos: cl.recursos || '',
+                        dua: cl.dua || ''
+                    });
+                });
+            }
+        }
+    }
+
+    const wb = xlsx.utils.book_new();
+    const mkSheet = (arr, emptyMsg) => xlsx.utils.json_to_sheet(arr.length > 0 ? arr : [{ Informacion: emptyMsg }]);
+    xlsx.utils.book_append_sheet(wb, mkSheet(sheetPlanificaciones, 'Sin planificaciones para los filtros seleccionados'), 'Planificaciones');
+    xlsx.utils.book_append_sheet(wb, mkSheet(sheetUnidades, 'Sin unidades registradas'), 'Unidades');
+    xlsx.utils.book_append_sheet(wb, mkSheet(sheetSemanas, 'Sin desglose semanal registrado'), 'Desglose_Semanal');
+    xlsx.utils.book_append_sheet(wb, mkSheet(sheetClases, 'Sin sesiones individuales registradas'), 'Sesiones_Clases');
+
+    const buffer = xlsx.write(wb, { type: 'buffer', bookType: 'xlsx' });
+    const sufijo = soloMias ? 'Mis_Planificaciones' : 'Planificaciones_Hechas';
+    return {
+        buffer,
+        filename: `${sufijo}_${anioNum}.xlsx`,
+        total_planificaciones: sheetPlanificaciones.length,
+        total_unidades: sheetUnidades.length,
+        total_semanas: sheetSemanas.length
+    };
+}
+
+async function vaciarPlanificacionesAnio(anio, usuario = {}) {
+    const anioNum = parseInt(anio, 10);
+    if (!anioNum || anioNum < 2000 || anioNum > 2200) {
+        throw new Error('Año escolar inválido.');
+    }
+
+    const cntPlanes = await queryGet('SELECT COUNT(*) AS c FROM planificaciones WHERE anio = ?', [anioNum]);
+    const cntUnidades = await queryGet(
+        'SELECT COUNT(*) AS c FROM planificaciones_unidades WHERE planificacion_id IN (SELECT id FROM planificaciones WHERE anio = ?)',
+        [anioNum]
+    );
+
+    const db = getDb();
+    await new Promise((resolve, reject) => {
+        db.serialize(() => {
+            db.run('BEGIN TRANSACTION');
+            db.run('DELETE FROM planificaciones_observaciones WHERE planificacion_id IN (SELECT id FROM planificaciones WHERE anio = ?)', [anioNum]);
+            db.run('DELETE FROM planificaciones_versiones WHERE planificacion_id IN (SELECT id FROM planificaciones WHERE anio = ?)', [anioNum]);
+            db.run('DELETE FROM planificaciones_unidades WHERE planificacion_id IN (SELECT id FROM planificaciones WHERE anio = ?)', [anioNum]);
+            db.run('DELETE FROM planificaciones WHERE anio = ?', [anioNum]);
+            db.run('COMMIT', (err) => {
+                if (err) db.run('ROLLBACK', () => reject(err));
+                else resolve();
+            });
+        });
+    });
+
+    auditoria.registrarAuditoria({
+        usuario,
+        modulo: 'PLANIFICACIONES',
+        accion: 'Vaciar Planificaciones Año',
+        nivel: 'danger',
+        descripcion: `Se vaciaron ${cntPlanes ? cntPlanes.c : 0} planificaciones y ${cntUnidades ? cntUnidades.c : 0} unidades del Año Escolar ${anioNum}.`,
+        detalles: { anio: anioNum, planificaciones_eliminadas: cntPlanes ? cntPlanes.c : 0, unidades_eliminadas: cntUnidades ? cntUnidades.c : 0 }
+    });
+
+    return {
+        success: true,
+        anio: anioNum,
+        planificaciones_eliminadas: cntPlanes ? cntPlanes.c : 0,
+        unidades_eliminadas: cntUnidades ? cntUnidades.c : 0
+    };
+}
+
+async function obtenerCandidatosAsignacion(anio, origen) {
+    const anioNum = parseInt(anio, 10) || 2026;
+    if (origen !== 'carga_docente' && origen !== 'horarios') {
+        throw new Error("Origen inválido. Use 'carga_docente' o 'horarios'.");
+    }
+
+    const candidatosMap = new Map();
+
+    if (origen === 'carga_docente') {
+        const rows = await queryAll(
+            'SELECT curso, asignatura, docente_nombre, docente_email, clases_semanales FROM carga_docente_detalle WHERE anno = ? ORDER BY curso ASC, asignatura ASC, id ASC',
+            [anioNum]
+        );
+        rows.forEach(r => {
+            const cur = String(r.curso || '').trim().toUpperCase();
+            const asig = String(r.asignatura || '').trim().toUpperCase();
+            if (!cur || !asig) return;
+            const k = `${normalizar(cur)}___${normalizar(asig)}`;
+            const clases = Math.max(1, parseInt(r.clases_semanales, 10) || 1);
+            if (!candidatosMap.has(k)) {
+                candidatosMap.set(k, {
+                    curso: cur,
+                    asignatura: asig,
+                    docente_responsable: String(r.docente_nombre || r.docente_email || 'Sin asignar').trim(),
+                    docentes_colaboradores: [],
+                    horas_anuales: clases * 2 * 38,
+                    origen_detalle: `${clases} cl./sem`
+                });
+            } else {
+                const entry = candidatosMap.get(k);
+                const nom = String(r.docente_nombre || '').trim();
+                if (nom && nom !== entry.docente_responsable && !entry.docentes_colaboradores.includes(nom)) {
+                    entry.docentes_colaboradores.push(nom);
+                }
+            }
+        });
+    } else {
+        const rows = await queryAll(
+            `SELECT curso, asignatura, profesor, COUNT(*) AS bloques
+             FROM horarios
+             WHERE (anno = ? OR (anno IS NULL AND ? = 2026))
+               AND curso IS NOT NULL AND TRIM(curso) != ''
+               AND asignatura IS NOT NULL AND TRIM(asignatura) != ''
+             GROUP BY curso, asignatura, profesor
+             ORDER BY curso ASC, asignatura ASC, bloques DESC`,
+            [anioNum, anioNum]
+        );
+        rows.forEach(r => {
+            const cur = String(r.curso || '').trim().toUpperCase();
+            const asig = String(r.asignatura || '').trim().toUpperCase();
+            const k = `${normalizar(cur)}___${normalizar(asig)}`;
+            const prof = String(r.profesor || 'Sin asignar').trim();
+            const bl = parseInt(r.bloques, 10) || 0;
+            if (!candidatosMap.has(k)) {
+                candidatosMap.set(k, {
+                    curso: cur,
+                    asignatura: asig,
+                    docente_responsable: prof,
+                    docentes_colaboradores: [],
+                    bloques_semanales: bl,
+                    horas_anuales: bl * 38,
+                    origen_detalle: `${bl} bl./sem`
+                });
+            } else {
+                const entry = candidatosMap.get(k);
+                entry.bloques_semanales += bl;
+                entry.horas_anuales = entry.bloques_semanales * 38;
+                entry.origen_detalle = `${entry.bloques_semanales} bl./sem`;
+                if (prof && prof !== entry.docente_responsable && !entry.docentes_colaboradores.includes(prof)) {
+                    entry.docentes_colaboradores.push(prof);
+                }
+            }
+        });
+    }
+
+    const planesExist = await queryAll('SELECT id, curso, asignatura, cursos_vinculados, docente_responsable, horas_anuales FROM planificaciones WHERE anio = ?', [anioNum]);
+    const planMap = new Map();
+    planesExist.forEach(p => {
+        planMap.set(`${normalizar(p.curso)}___${normalizar(p.asignatura)}`, p);
+        let vincs = [];
+        try { vincs = JSON.parse(p.cursos_vinculados || '[]'); } catch (e) { vincs = []; }
+        if (Array.isArray(vincs)) {
+            vincs.forEach(cv => planMap.set(`${normalizar(cv)}___${normalizar(p.asignatura)}`, p));
+        }
+    });
+
+    return Array.from(candidatosMap.values()).map(c => {
+        const k = `${normalizar(c.curso)}___${normalizar(c.asignatura)}`;
+        const p = planMap.get(k) || null;
+        return {
+            ...c,
+            ya_existe: Boolean(p),
+            planificacion_id: p ? p.id : null,
+            docente_actual: p ? (p.docente_responsable || '') : '',
+            horas_actuales: p ? (p.horas_anuales || 0) : 0
+        };
+    }).sort((a, b) => a.curso.localeCompare(b.curso, 'es') || a.asignatura.localeCompare(b.asignatura, 'es'));
+}
+
+async function previsualizarAsignacionMasiva(anio = 2026, origen = 'carga_docente') {
+    const annoNum = parseInt(anio, 10) || 2026;
+    const candidatos = await obtenerCandidatosAsignacion(annoNum, origen);
+    const yaExist = candidatos.filter(c => c.ya_existe).length;
+    return {
+        anio: annoNum,
+        origen,
+        total_detectados: candidatos.length,
+        nuevas: candidatos.length - yaExist,
+        ya_existentes: yaExist,
+        muestra: candidatos.slice(0, 50)
+    };
+}
+
+async function asignarPlanificacionesMasivas({ anio = 2026, origen = 'carga_docente', modo_existentes = 'omitir', precargar_unidades_curriculo = true } = {}, usuario = {}) {
+    const annoNum = parseInt(anio, 10) || 2026;
+    const candidatos = await obtenerCandidatosAsignacion(annoNum, origen);
+
+    let creadas = 0;
+    let actualizadas = 0;
+    let omitidas = 0;
+
+    for (const c of candidatos) {
+        if (c.ya_existe) {
+            if (modo_existentes === 'actualizar_docente' && c.planificacion_id) {
+                const nuevasHoras = c.horas_actuales > 0 ? c.horas_actuales : (c.horas_anuales || 152);
+                await queryRun(
+                    `UPDATE planificaciones SET docente_responsable = ?, docentes_colaboradores = ?, horas_anuales = ?, actualizado_en = CURRENT_TIMESTAMP WHERE id = ?`,
+                    [c.docente_responsable, JSON.stringify(c.docentes_colaboradores || []), nuevasHoras, c.planificacion_id]
+                );
+                actualizadas++;
+            } else {
+                omitidas++;
+            }
+            continue;
+        }
+
+        const pc = await buscarPlanCurricularCoincidente(c.curso, c.asignatura, annoNum);
+        const planCurricularId = pc ? pc.id : null;
+        const titulo = `Planificación Anual ${c.asignatura} - ${c.curso} (${annoNum})`;
+        const horasAnuales = parseInt(c.horas_anuales, 10) || 152;
+
+        const ins = await queryRun(`
+            INSERT INTO planificaciones
+            (anio, curso, asignatura, plan_curricular_id, titulo, docente_responsable, docentes_colaboradores, estado, metas_anuales, horas_anuales, creado_por)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 'En edición', '', ?, ?)
+        `, [annoNum, c.curso, c.asignatura, planCurricularId, titulo, c.docente_responsable, JSON.stringify(c.docentes_colaboradores || []), horasAnuales, usuario.email || 'sistema']);
+
+        const planId = ins.lastID;
+        let unidadesIniciales = [];
+        if (precargar_unidades_curriculo && planCurricularId) {
+            const planCurrRow = await queryGet('SELECT * FROM curriculo_planes WHERE id = ?', [planCurricularId]);
+            const oasPlanCurr = await queryAll(
+                'SELECT id, codigo, descripcion, categoria, unidad_sugerida, nombre_unidad_oficial, indicadores_sugeridos, orden FROM curriculo_objetivos WHERE plan_id = ? AND activo = 1 ORDER BY orden ASC, codigo ASC',
+                [planCurricularId]
+            );
+            unidadesIniciales = construirUnidadesInicialesDesdeCurriculo(planCurrRow, oasPlanCurr, annoNum, horasAnuales);
+        }
+
+        if (unidadesIniciales.length > 0) {
+            for (const u of unidadesIniciales) {
+                await queryRun(`
+                    INSERT INTO planificaciones_unidades
+                    (planificacion_id, numero_unidad, nombre_unidad, semestre, fecha_inicio, fecha_fin, horas_estimadas, oas_seleccionados, indicadores_evaluacion, orden)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                `, [planId, u.numero_unidad, u.nombre_unidad, u.semestre, u.fecha_inicio, u.fecha_fin, u.horas_estimadas, JSON.stringify(u.oas_seleccionados || []), u.indicadores_evaluacion || '', u.orden]);
+            }
+        } else {
+            await queryRun(`
+                INSERT INTO planificaciones_unidades
+                (planificacion_id, numero_unidad, nombre_unidad, semestre, fecha_inicio, fecha_fin, horas_estimadas, orden)
+                VALUES (?, 1, 'Unidad 1: Introducción y Fundamentos', 1, ?, ?, 38, 1)
+            `, [planId, `${annoNum}-03-02`, `${annoNum}-04-30`]);
+        }
+
+        await crearCheckpointVersion(planId, `V1.0: Asignación automática desde ${origen === 'carga_docente' ? 'Carga Horaria' : 'Horario de Clases'}`, usuario, 'checkpoint');
+        creadas++;
+    }
+
+    auditoria.registrarAuditoria({
+        usuario,
+        modulo: 'PLANIFICACIONES',
+        accion: 'Asignar Planificaciones Masivas',
+        nivel: 'success',
+        descripcion: `Asignación masiva (${annoNum}, origen=${origen}): ${creadas} creadas, ${actualizadas} actualizadas, ${omitidas} omitidas.`,
+        detalles: { anio: annoNum, origen, modo_existentes, creadas, actualizadas, omitidas }
+    });
+
+    return {
+        success: true,
+        anio: annoNum,
+        origen,
+        creadas,
+        actualizadas,
+        omitidas,
+        total_procesados: candidatos.length
+    };
+}
+
 module.exports = {
     extraerRecursosComoTags,
     extraerDuaComoTags,
@@ -4899,6 +5584,10 @@ module.exports = {
     generarPlantillaCurriculoExcel,
     calcularFechasInteligentesUnidades,
     calcularEtiquetaClaseUnidad,
-    calcularAvanceSemanalUnidades
+    calcularAvanceSemanalUnidades,
+    exportarPlanificacionesMasivasExcel,
+    vaciarPlanificacionesAnio,
+    previsualizarAsignacionMasiva,
+    asignarPlanificacionesMasivas
 };
 

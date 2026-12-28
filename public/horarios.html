@@ -95,6 +95,9 @@
       <button type="button" class="btn btn-outline-light fw-semibold" onclick="abrirModalCargaManual()">
         <i class="bi bi-plus-circle me-1"></i> Asignar Carga
       </button>
+      <button type="button" class="btn btn-warning text-dark fw-semibold" onclick="abrirModalReemplazosHorarios()">
+        <i class="bi bi-arrow-left-right me-1"></i> Reemplazos / Licencias
+      </button>
     </div>
   </div>
 </div>
@@ -605,6 +608,7 @@
         <td>
           <div class="fw-semibold text-dark">${escHtml(d.docente_nombre)}</div>
           <div class="small text-muted">${d.docente_email ? escHtml(d.docente_email) : '<em>Sin correo vinculado</em>'}</div>
+          ${d.reemplazo_activo ? `<div class="mt-1"><span class="badge bg-warning text-dark border border-warning-subtle" style="font-size:0.72rem;" title="${escHtml(d.reemplazo_activo.motivo || 'Licencia')}"><i class="bi bi-arrow-left-right me-1"></i>Reemplazo: ${escHtml(d.reemplazo_activo.reemplazante_nombre)}</span></div>` : ''}
           ${d.observaciones ? `<div class="small text-secondary fst-italic">${escHtml(d.observaciones)}</div>` : ''}
         </td>
         <td class="text-center"><span class="badge bg-success-subtle text-success border border-success-subtle fs-6">${d.horas_contrato}h</span></td>
@@ -979,6 +983,187 @@
     document.getElementById('selectProfesor').value = '';
     document.getElementById('selectAsignatura').value = '';
     renderizar();
+  }
+</script>
+
+<!-- Modal Reemplazos Docentes / Licencias (Solo Admin) -->
+<div class="modal fade" id="modalReemplazosHorarios" tabindex="-1">
+  <div class="modal-dialog modal-xl">
+    <div class="modal-content shadow">
+      <div class="modal-header bg-warning text-dark">
+        <h5 class="modal-title fw-bold"><i class="bi bi-arrow-left-right me-2"></i>Reemplazos Docentes y Licencias Médicas</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <form onsubmit="guardarReemplazoHorario(event)" class="p-3 bg-light rounded border mb-3">
+          <h6 class="fw-bold mb-2">Asignar Nuevo Reemplazo (Año <span class="lblAnnoModal">2026</span>)</h6>
+          <div class="row g-2 mb-2">
+            <div class="col-md-4">
+              <label class="form-label small fw-bold mb-1">Docente Titular *</label>
+              <select id="rhTitularSelect" class="form-select form-select-sm" required></select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-bold mb-1">Tipo de Reemplazante</label>
+              <div class="btn-group btn-group-sm w-100" role="group">
+                <input type="radio" class="btn-check" name="rhModo" id="rhModoExistente" value="existente" checked onchange="toggleRhModo()">
+                <label class="btn btn-outline-primary" for="rhModoExistente">Docente existente</label>
+                <input type="radio" class="btn-check" name="rhModo" id="rhModoTemporal" value="temporal" onchange="toggleRhModo()">
+                <label class="btn btn-outline-warning text-dark" for="rhModoTemporal">Crear temporal</label>
+              </div>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-bold mb-1">Motivo</label>
+              <input type="text" id="rhMotivo" class="form-control form-control-sm" value="Licencia médica">
+            </div>
+          </div>
+
+          <div id="rhBloqueExistente" class="row g-2 mb-2">
+            <div class="col-md-6">
+              <label class="form-label small fw-bold mb-1">Docente Reemplazante *</label>
+              <select id="rhExistenteSelect" class="form-select form-select-sm"></select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small fw-bold mb-1">Inicio</label>
+              <input type="date" id="rhFechaInicio" class="form-control form-control-sm">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small fw-bold mb-1">Término</label>
+              <input type="date" id="rhFechaFin" class="form-control form-control-sm">
+            </div>
+          </div>
+
+          <div id="rhBloqueTemporal" class="row g-2 mb-2 d-none">
+            <div class="col-md-4">
+              <label class="form-label small fw-bold mb-1">Nombre Docente Temporal *</label>
+              <input type="text" id="rhTempNombre" class="form-control form-control-sm" placeholder="Ej: Ana Torres">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-bold mb-1">Email (opcional)</label>
+              <input type="email" id="rhTempEmail" class="form-control form-control-sm" placeholder="Se autogenera si se deja vacío">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-bold mb-1">PIN Local (4-8, opcional)</label>
+              <input type="text" id="rhTempPin" class="form-control form-control-sm" maxlength="8">
+            </div>
+          </div>
+
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2">
+            <div class="form-check m-0">
+              <input class="form-check-input" type="checkbox" id="rhCodoc" checked>
+              <label class="form-check-label small" for="rhCodoc">Agregar como co-docente en las planificaciones del titular</label>
+            </div>
+            <button type="submit" class="btn btn-sm btn-dark fw-semibold px-3"><i class="bi bi-check-lg me-1"></i>Guardar Reemplazo</button>
+          </div>
+        </form>
+
+        <h6 class="fw-bold mb-2">Reemplazos Activos</h6>
+        <div class="table-responsive border rounded">
+          <table class="table table-sm table-hover align-middle mb-0 small">
+            <thead class="table-light">
+              <tr>
+                <th>Titular</th>
+                <th>Reemplazante</th>
+                <th>Vigencia</th>
+                <th>Motivo</th>
+                <th class="text-end">Acción</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyRhActivos"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let modalRhEl = null;
+  let cacheRhData = null;
+
+  function toggleRhModo() {
+    const esTemp = document.getElementById('rhModoTemporal').checked;
+    document.getElementById('rhBloqueExistente').classList.toggle('d-none', esTemp);
+    document.getElementById('rhBloqueTemporal').classList.toggle('d-none', !esTemp);
+  }
+
+  async function abrirModalReemplazosHorarios() {
+    if (!modalRhEl) modalRhEl = new bootstrap.Modal(document.getElementById('modalReemplazosHorarios'));
+    modalRhEl.show();
+    await cargarReemplazosHorarios();
+  }
+
+  async function cargarReemplazosHorarios() {
+    const res = await fetch(`/api/horarios-carga/reemplazos?anno=${encodeURIComponent(annoHorarioActivo)}`);
+    const data = await res.json();
+    if (!res.ok) return Swal.fire('Error', data.error || 'Error cargando reemplazos', 'error');
+    cacheRhData = data;
+    document.getElementById('rhTitularSelect').innerHTML = '<option value="">Seleccionar titular...</option>' +
+      (data.docentes_titulares || []).map((t, i) => `<option value="${i}">${escHtml(t.docente_nombre)}${t.docente_email ? ' (' + escHtml(t.docente_email) + ')' : ''}</option>`).join('');
+    document.getElementById('rhExistenteSelect').innerHTML = '<option value="">Seleccionar docente...</option>' +
+      (data.usuarios || []).filter(u => u.activo !== 0).map(u => `<option value="${escHtml(u.email)}">${escHtml(u.nombre)} (${escHtml(u.email)})</option>`).join('');
+    const activos = data.activos || [];
+    document.getElementById('tbodyRhActivos').innerHTML = activos.length === 0
+      ? '<tr><td colspan="5" class="text-center text-muted py-3">Sin reemplazos activos.</td></tr>'
+      : activos.map(r => `<tr>
+          <td><strong>${escHtml(r.titular_nombre)}</strong></td>
+          <td>${escHtml(r.reemplazante_nombre)} ${r.es_temporal ? '<span class="badge bg-warning text-dark">Temporal</span>' : ''}</td>
+          <td>${escHtml(r.fecha_inicio || '—')} a ${escHtml(r.fecha_fin || '—')}</td>
+          <td>${escHtml(r.motivo || '')}</td>
+          <td class="text-end"><button class="btn btn-sm btn-outline-success py-0 px-2" onclick="finalizarRh(${r.id}, ${r.es_temporal ? 1 : 0}, '${escHtml(r.reemplazante_nombre)}')">Finalizar</button></td>
+        </tr>`).join('');
+  }
+
+  async function guardarReemplazoHorario(e) {
+    e.preventDefault();
+    if (!cacheRhData) return;
+    const tit = (cacheRhData.docentes_titulares || [])[parseInt(document.getElementById('rhTitularSelect').value, 10)];
+    if (!tit) return Swal.fire('Atención', 'Selecciona al titular.', 'warning');
+    const esTemp = document.getElementById('rhModoTemporal').checked;
+    const payload = {
+      anno: annoHorarioActivo,
+      titular_nombre: tit.docente_nombre,
+      titular_email: tit.docente_email || '',
+      modo_reemplazante: esTemp ? 'temporal' : 'existente',
+      motivo: document.getElementById('rhMotivo').value.trim() || 'Licencia médica',
+      fecha_inicio: document.getElementById('rhFechaInicio').value,
+      fecha_fin: document.getElementById('rhFechaFin').value,
+      agregar_como_codocente: document.getElementById('rhCodoc').checked
+    };
+    if (esTemp) {
+      payload.reemplazante_nombre = document.getElementById('rhTempNombre').value.trim();
+      payload.reemplazante_email = document.getElementById('rhTempEmail').value.trim();
+      payload.pin_temporal = document.getElementById('rhTempPin').value.trim();
+    } else {
+      const uEx = (cacheRhData.usuarios || []).find(u => u.email === document.getElementById('rhExistenteSelect').value);
+      if (!uEx) return Swal.fire('Atención', 'Selecciona al reemplazante.', 'warning');
+      payload.reemplazante_email = uEx.email;
+      payload.reemplazante_nombre = uEx.nombre;
+    }
+    const res = await fetch('/api/horarios-carga/reemplazos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    const data = await res.json();
+    if (!res.ok) return Swal.fire('Error', data.error || 'Error guardando reemplazo', 'error');
+    Swal.fire('Reemplazo Activo', `${data.reemplazo.reemplazante_nombre} reemplaza a ${data.reemplazo.titular_nombre}.`, 'success');
+    await cargarReemplazosHorarios();
+    await cargarCargaDocente(annoHorarioActivo);
+  }
+
+  async function finalizarRh(id, esTemp, nom) {
+    let desactivar = false;
+    if (esTemp) {
+      const conf = await Swal.fire({
+        title: 'Finalizar reemplazo temporal',
+        text: `¿Deshabilitar también la cuenta temporal de "${nom}"?`,
+        icon: 'question', showDenyButton: true, showCancelButton: true,
+        confirmButtonText: 'Finalizar y deshabilitar', denyButtonText: 'Solo finalizar', cancelButtonText: 'Cancelar'
+      });
+      if (conf.isDismissed) return;
+      desactivar = conf.isConfirmed;
+    }
+    const res = await fetch(`/api/horarios-carga/reemplazos/${id}/finalizar`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ desactivar_temporal: desactivar }) });
+    const data = await res.json();
+    if (!res.ok) return Swal.fire('Error', data.error || 'No se pudo finalizar', 'error');
+    await cargarReemplazosHorarios();
+    await cargarCargaDocente(annoHorarioActivo);
   }
 </script>
 </body>

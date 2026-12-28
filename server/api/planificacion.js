@@ -839,6 +839,79 @@ router.get('/curriculo/plantilla', async (req, res) => {
     }
 });
 
+// -------------------------------------------------------------
+// EXPORTACIÓN MASIVA, VACIADO ANUAL Y ASIGNACIÓN DESDE CARGA/HORARIOS
+// (Registrados antes de /:id para evitar colisiones de ruta)
+// -------------------------------------------------------------
+function esAdminActivoEstricto(req) {
+    if (!req.isAuthenticated || !req.isAuthenticated() || !req.user || req.user.esVisitanteInstitucional) {
+        return false;
+    }
+    const rolActivo = (req.user.rol || '').toLowerCase().trim();
+    return rolActivo.includes('admin') || rolActivo.includes('directiv');
+}
+
+function requireAdminEstricto(req, res, next) {
+    if (!req.isAuthenticated || !req.isAuthenticated()) {
+        return res.status(401).json({ error: 'No autenticado' });
+    }
+    if (!esAdminActivoEstricto(req)) {
+        return res.status(403).json({ error: 'Acceso denegado: esta acción es exclusiva para Administradores.' });
+    }
+    next();
+}
+
+router.get('/exportar-masivo', async (req, res) => {
+    try {
+        const anio = parseInt(req.query.anio || req.query.anno, 10) || 2026;
+        const curso = req.query.curso || '';
+        const estado = req.query.estado || '';
+        const soloMias = req.query.solo_mias === '1' || req.query.solo_mias === 'true';
+        const result = await planificacion.exportarPlanificacionesMasivasExcel({
+            anio,
+            curso,
+            estado,
+            soloMias,
+            usuario: req.user || {}
+        });
+        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        res.setHeader('Content-Disposition', `attachment; filename="${result.filename}"`);
+        res.send(result.buffer);
+    } catch (e) {
+        res.status(500).json({ error: e.message });
+    }
+});
+
+router.delete('/vaciar-anio', requireAdminEstricto, async (req, res) => {
+    try {
+        const anio = parseInt(req.query.anio || req.query.anno || (req.body && req.body.anio), 10);
+        const result = await planificacion.vaciarPlanificacionesAnio(anio, req.user);
+        res.json(result);
+    } catch (e) {
+        res.status(400).json({ error: e.message });
+    }
+});
+
+router.get('/asignar-preview', requireAdminEstricto, async (req, res) => {
+    try {
+        const anio = parseInt(req.query.anio || req.query.anno, 10) || 2026;
+        const origen = req.query.origen || 'carga_docente';
+        const result = await planificacion.previsualizarAsignacionMasiva(anio, origen);
+        res.json(result);
+    } catch (e) {
+        res.status(400).json({ error: e.message });
+    }
+});
+
+router.post('/asignar-masivo', requireAdminEstricto, async (req, res) => {
+    try {
+        const result = await planificacion.asignarPlanificacionesMasivas(req.body || {}, req.user);
+        res.json(result);
+    } catch (e) {
+        res.status(400).json({ error: e.message });
+    }
+});
+
 // 8. Detalle de una planificación
 router.get('/:id', async (req, res) => {
     try {
@@ -993,6 +1066,10 @@ router.get('/:id/exportar-excel', async (req, res) => {
             ["Horas Anuales Estimadas:", plan.horas_anuales],
             ["Metas y Objetivos Anuales:", plan.metas_anuales || ''],
             ["Cobertura OAs Planificados:", `${plan.cobertura.cobertura_oas_pct}% (${plan.cobertura.oas_cubiertos} de ${plan.cobertura.oas_totales_programa})`],
+            ["Avance Semanal (Tema/OAs/DUA):", (() => {
+                const av = planificacion.calcularAvanceSemanalUnidades(plan.unidades || []);
+                return `${av.avance_semanal_pct}% (${av.semanas_completas}/${av.total_semanas} sem. completas — Tema ${av.tema_ok}/${av.total_semanas}, OAs ${av.oas_ok}/${av.total_semanas}, DUA ${av.dua_ok}/${av.total_semanas})`;
+            })()],
             ["Evaluaciones Calendarizadas:", plan.cobertura.evaluaciones_calendarizadas]
         ];
         const wsResumen = xlsx.utils.aoa_to_sheet(resumenData);
@@ -1035,6 +1112,32 @@ router.get('/:id/exportar-excel', async (req, res) => {
         });
         const wsSemanas = xlsx.utils.json_to_sheet(semanasData.length > 0 ? semanasData : [{ "Información": "Sin desglose semanal cargado" }]);
         xlsx.utils.book_append_sheet(wb, wsSemanas, "Desglose Semanal");
+
+        // Hoja 4: Sesiones por Clase (si existen)
+        const clasesData = [];
+        (plan.unidades || []).forEach(u => {
+            (u.desglose_semanal || []).forEach(s => {
+                (s.clases || []).forEach((cl, cIdx) => {
+                    clasesData.push({
+                        "Unidad": u.numero_unidad,
+                        "Semana": s.semana || '',
+                        "Clase N°": cl.numero || (cIdx + 1),
+                        "Día": cl.dia || '',
+                        "Duración (min)": cl.duracion || '',
+                        "OAs": Array.isArray(cl.oas_tags) ? cl.oas_tags.join(', ') : '',
+                        "Habilidades": Array.isArray(cl.habilidades_tags) ? cl.habilidades_tags.map(h => typeof h === 'object' ? (h.label || h.fullText || '') : String(h)).join(', ') : '',
+                        "Indicadores": Array.isArray(cl.indicadores_tags) ? cl.indicadores_tags.join(' | ') : '',
+                        "Actividades": cl.actividades || '',
+                        "Recursos": cl.recursos || '',
+                        "DUA": cl.dua || ''
+                    });
+                });
+            });
+        });
+        if (clasesData.length > 0) {
+            const wsClases = xlsx.utils.json_to_sheet(clasesData);
+            xlsx.utils.book_append_sheet(wb, wsClases, "Sesiones por Clase");
+        }
 
         const buf = xlsx.write(wb, { type: 'buffer', bookType: 'xlsx' });
         const filename = `Planificacion_${plan.curso}_${plan.asignatura}_${plan.anio}.xlsx`.replace(/\s+/g, '_');

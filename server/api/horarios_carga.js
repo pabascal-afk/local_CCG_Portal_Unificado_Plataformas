@@ -188,5 +188,75 @@ router.delete('/horarios', requireAdminEstricto, async (req, res) => {
     }
 });
 
+// --- Reemplazos Docentes y Licencias ---
+router.get('/reemplazos', requireAdminOCoord, async (req, res) => {
+    try {
+        const anno = parseInt(req.query.anno, 10) || 2026;
+        const data = await cargaService.listarReemplazos(anno);
+        res.json(data);
+    } catch (e) {
+        res.status(500).json({ error: e.message });
+    }
+});
+
+router.post('/reemplazos', requireAdminEstricto, async (req, res) => {
+    try {
+        const result = await cargaService.crearReemplazoDocente(req.body, req.user);
+        const r = result.reemplazo || {};
+        auditoria.registrarAuditoria({
+            req,
+            usuario: req.user,
+            modulo: 'Horarios',
+            accion: 'Asignar Reemplazo Docente',
+            nivel: 'info',
+            entidad: 'docentes_reemplazos',
+            entidad_id: String(result.id),
+            descripcion: `Reemplazo asignado (${r.anno}): "${r.reemplazante_nombre}" reemplaza a "${r.titular_nombre}" (${r.motivo || 'Licencia'})${r.es_temporal ? ' [Docente Temporal]' : ''}.`
+        });
+        res.json(result);
+    } catch (e) {
+        res.status(400).json({ error: e.message });
+    }
+});
+
+router.post('/reemplazos/:id/finalizar', requireAdminEstricto, async (req, res) => {
+    try {
+        const result = await cargaService.finalizarReemplazoDocente(req.params.id, req.body || {});
+        const r = result.reemplazo || {};
+        auditoria.registrarAuditoria({
+            req,
+            usuario: req.user,
+            modulo: 'Horarios',
+            accion: 'Finalizar Reemplazo Docente',
+            nivel: 'info',
+            entidad: 'docentes_reemplazos',
+            entidad_id: String(req.params.id),
+            descripcion: `Reemplazo finalizado: "${r.reemplazante_nombre}" dejó de reemplazar a "${r.titular_nombre}"${result.cuenta_temporal_desactivada ? ' (cuenta temporal deshabilitada)' : ''}.`
+        });
+        res.json(result);
+    } catch (e) {
+        res.status(400).json({ error: e.message });
+    }
+});
+
+router.delete('/reemplazos/:id', requireAdminEstricto, async (req, res) => {
+    try {
+        const result = await cargaService.eliminarReemplazoDocente(req.params.id);
+        auditoria.registrarAuditoria({
+            req,
+            usuario: req.user,
+            modulo: 'Horarios',
+            accion: 'Eliminar Reemplazo Docente',
+            nivel: 'warning',
+            entidad: 'docentes_reemplazos',
+            entidad_id: String(req.params.id),
+            descripcion: `Registro de reemplazo eliminado (ID: ${req.params.id}).`
+        });
+        res.json(result);
+    } catch (e) {
+        res.status(400).json({ error: e.message });
+    }
+});
+
 router._helpers = { esAdminActivoEstricto, esAdminOCoordinacion };
 module.exports = router;

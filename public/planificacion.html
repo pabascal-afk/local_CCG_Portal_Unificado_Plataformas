@@ -975,6 +975,9 @@
           <button class="btn btn-sm btn-primary fw-semibold shadow-sm" onclick="abrirModalPlanificarSemana()" title="Planificar todas tus clases de la semana vinculadas a tus unidades y al libro digital">
             <i class="bi bi-calendar2-week me-1"></i> Planificar mis clases para esta semana
           </button>
+          <button class="btn btn-sm btn-outline-success" onclick="descargarPlanificacionesExcel(true)" title="Descargar tus planificaciones hechas en formato Excel (.xlsx)">
+            <i class="bi bi-file-earmark-excel-fill me-1"></i> Bajar Mis Planificaciones (.xlsx)
+          </button>
           <button class="btn btn-sm btn-outline-success" onclick="descargarPlantillaPlanificaciones()" title="Descargar formato Excel para planificaciones anuales">
             <i class="bi bi-file-earmark-excel me-1"></i> Formato XLS
           </button>
@@ -993,7 +996,24 @@
     <div class="tab-pane fade" id="tab-matriz" role="tabpanel">
       <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2 no-print">
         <span class="badge bg-light text-secondary border">Visado y Matriz Curricular Institucional</span>
-        <div class="d-flex gap-2">
+        <div class="d-flex gap-2 flex-wrap align-items-center">
+          <div id="adminMatrizActions" class="d-none d-flex gap-2 flex-wrap">
+            <button class="btn btn-sm btn-primary fw-semibold" onclick="abrirModalAsignarMasivo('carga_docente')" title="Crear/asignar planificaciones desde Carga Horaria del año">
+              <i class="bi bi-person-lines-fill me-1"></i> Asignar desde Carga
+            </button>
+            <button class="btn btn-sm btn-outline-primary fw-semibold" onclick="abrirModalAsignarMasivo('horarios')" title="Crear/asignar planificaciones desde Horario de Clases del año">
+              <i class="bi bi-grid-3x3-gap me-1"></i> Asignar desde Horarios
+            </button>
+            <button class="btn btn-sm btn-warning text-dark fw-semibold" onclick="abrirModalReemplazosDocentes()" title="Asignar docente reemplazante o crear docente temporal (licencias)">
+              <i class="bi bi-arrow-left-right me-1"></i> Reemplazos / Licencias
+            </button>
+            <button class="btn btn-sm btn-outline-danger fw-semibold" onclick="confirmarVaciarPlanificacionesAnio()" title="Eliminar todas las planificaciones del año escolar activo">
+              <i class="bi bi-trash3 me-1"></i> Vaciar Año
+            </button>
+          </div>
+          <button class="btn btn-sm btn-success fw-semibold" onclick="descargarPlanificacionesExcel(false)" title="Descargar planificaciones hechas del año (filtradas) en formato Excel (.xlsx)">
+            <i class="bi bi-download me-1"></i> Bajar Planificaciones (.xlsx)
+          </button>
           <button class="btn btn-sm btn-outline-success" onclick="descargarPlantillaPlanificaciones()" title="Descargar formato Excel para planificaciones anuales masivas">
             <i class="bi bi-file-earmark-excel me-1"></i> Formato XLS
           </button>
@@ -3646,6 +3666,7 @@
           usuarioActual = await res.json();
           const rol = (usuarioActual.rol || '').toLowerCase();
           const esAdminOCoord = rol.includes('admin') || rol.includes('directiv') || rol.includes('coordinaci');
+          const esAdminEstricto = rol.includes('admin') || rol.includes('directiv');
           
           if (!esAdminOCoord) {
             document.getElementById('nav-item-matriz').classList.add('d-none');
@@ -3654,6 +3675,11 @@
             document.getElementById('adminCurriculoBtns').classList.add('d-none');
             const adminHitos = document.getElementById('adminHitosBtns');
             if (adminHitos) adminHitos.classList.add('d-none');
+          }
+          const adminMatriz = document.getElementById('adminMatrizActions');
+          if (adminMatriz) {
+            if (esAdminEstricto) adminMatriz.classList.remove('d-none');
+            else adminMatriz.classList.add('d-none');
           }
         }
       } catch (e) {
@@ -3774,7 +3800,20 @@
         const rolNorm = (usuarioActual.rol || '').toLowerCase();
         const esAdmin = rolNorm.includes('admin') || rolNorm.includes('directiv') || rolNorm.includes('coordinaci');
 
-        cont.innerHTML = asignaciones.map(a => {
+        const reemplazosCubiertos = datosDocente.reemplazosQueCubro || [];
+        const bannerReempHtml = reemplazosCubiertos.length > 0 ? `
+          <div class="col-12">
+            <div class="alert alert-warning py-2 px-3 mb-1 d-flex align-items-center gap-2 border-warning shadow-sm">
+              <i class="bi bi-arrow-left-right fs-5 text-warning-emphasis"></i>
+              <div class="small">
+                <strong>Reemplazo Docente Activo:</strong> Estás cubriendo los cursos de
+                ${reemplazosCubiertos.map(r => `<strong>${escapeHtml(r.titular_nombre)}</strong> (${escapeHtml(r.motivo || 'Licencia')}${r.fecha_inicio || r.fecha_fin ? `, ${escapeHtml(r.fecha_inicio || '...')} al ${escapeHtml(r.fecha_fin || '...')}` : ''})`).join(' · ')}.
+              </div>
+            </div>
+          </div>
+        ` : '';
+
+        cont.innerHTML = bannerReempHtml + asignaciones.map(a => {
           let badgeEstado = '<span class="badge badge-estado-sin">Sin iniciar</span>';
           let btnAccion = '';
 
@@ -3830,6 +3869,9 @@
                   <button class="btn btn-sm btn-primary flex-grow-1" onclick="abrirEditorPlan(${a.planificacion_id})">
                     <i class="bi bi-pencil-square me-1"></i> Abrir Editor
                   </button>
+                  <button class="btn btn-sm btn-outline-success" title="Descargar Excel (.xlsx)" onclick="event.stopPropagation(); window.open('/api/planificacion/${a.planificacion_id}/exportar-excel', '_blank')">
+                    <i class="bi bi-file-earmark-excel"></i>
+                  </button>
                   <button class="btn btn-sm btn-outline-info" title="Gestionar paralelos (Clonar o Vincular)" onclick="event.stopPropagation(); abrirModalClonarVincular(${a.planificacion_id}, '${a.curso}', '${a.asignatura}')">
                     <i class="bi bi-copy"></i>
                   </button>
@@ -3845,6 +3887,7 @@
                     <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-1">
                       <div class="d-flex align-items-center gap-1 flex-wrap">
                         <span class="badge bg-light text-dark border font-monospace" style="font-size: 0.75rem;">${a.curso}</span>
+                        ${a.es_reemplazo ? `<span class="badge bg-warning text-dark border border-warning-subtle" style="font-size: 0.7rem;" title="${escapeHtml(a.reemplazo_motivo || 'Reemplazo')}${a.reemplazo_fechas ? ' — ' + escapeHtml(a.reemplazo_fechas) : ''}"><i class="bi bi-arrow-left-right me-1"></i>Reemplazo de ${escapeHtml(a.reemplazando_a)}</span>` : ''}
                         ${a.es_codocente ? '<span class="badge bg-purple-subtle text-purple border font-monospace" style="font-size: 0.72rem;" title="Participas como Co-docente en este curso"><i class="bi bi-people-fill me-1"></i>Co-docencia</span>' : ''}
                         ${(a.es_creador && !a.es_codocente) ? '<span class="badge bg-primary-subtle text-primary border font-monospace" style="font-size: 0.72rem;" title="Plan creado por ti"><i class="bi bi-person-fill me-1"></i>Creador</span>' : ''}
                         ${badgeVinculo}
@@ -3900,8 +3943,11 @@
             <div class="col-md-6 col-lg-4">
               <div class="card card-custom course-card h-100 p-3 d-flex flex-column justify-content-between">
                 <div>
-                  <div class="d-flex justify-content-between align-items-center mb-2">
-                    <span class="badge bg-light text-dark border font-monospace" style="font-size: 0.75rem;">${a.curso}</span>
+                  <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-1">
+                    <div class="d-flex align-items-center gap-1 flex-wrap">
+                      <span class="badge bg-light text-dark border font-monospace" style="font-size: 0.75rem;">${a.curso}</span>
+                      ${a.es_reemplazo ? `<span class="badge bg-warning text-dark border border-warning-subtle" style="font-size: 0.7rem;"><i class="bi bi-arrow-left-right me-1"></i>Reemplazo de ${escapeHtml(a.reemplazando_a)}</span>` : ''}
+                    </div>
                     ${badgeEstado}
                   </div>
                   <h6 class="fw-bold text-dark mb-1 text-truncate" title="${a.asignatura}">${a.asignatura}</h6>
@@ -3936,7 +3982,7 @@
         planesMatrizCache = await res.json();
         renderizarTablaMatriz(planesMatrizCache);
       } catch (e) {
-        tbody.innerHTML = `<tr><td colspan="8" class="text-center text-danger py-4">${e.message}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="9" class="text-center text-danger py-4">${e.message}</td></tr>`;
       }
     }
 
@@ -3979,7 +4025,10 @@
           <tr class="${p.solicitud_eliminacion == 1 ? 'table-warning' : ''}">
             <td class="fw-bold">${p.curso}${badgeVinc}${badgeElim}</td>
             <td>${p.asignatura}</td>
-            <td><i class="bi bi-person text-secondary me-1"></i>${p.docente_responsable}</td>
+            <td>
+              <i class="bi bi-person text-secondary me-1"></i>${escapeHtml(p.docente_responsable || '')}
+              ${p.reemplazo_activo ? `<div class="mt-1"><span class="badge bg-warning-subtle text-dark border border-warning" style="font-size:0.68rem;" title="${escapeHtml(p.reemplazo_activo.motivo || 'Licencia')}"><i class="bi bi-arrow-left-right me-1"></i>Reemplazo: ${escapeHtml(p.reemplazo_activo.reemplazante_nombre)}</span></div>` : ''}
+            </td>
             <td class="text-center"><span class="badge bg-light text-dark border">${p.total_unidades}</span></td>
             <td class="text-center">
               <span class="fw-bold">${p.cobertura_oas_pct || 0}%</span>
@@ -4010,6 +4059,9 @@
               <div class="btn-group btn-group-sm">
                 <button class="btn btn-outline-primary py-0 px-2" onclick="abrirEditorPlan(${p.id})">
                   <i class="bi bi-eye"></i> Ver
+                </button>
+                <button class="btn btn-outline-success py-0 px-2" title="Descargar Excel (.xlsx)" onclick="window.open('/api/planificacion/${p.id}/exportar-excel', '_blank')">
+                  <i class="bi bi-file-earmark-excel"></i>
                 </button>
                 <button class="btn btn-outline-info py-0 px-2" title="Clonar o Vincular Paralelo" onclick="abrirModalClonarVincular(${p.id}, '${escapeHtml(p.curso)}', '${escapeHtml(p.asignatura)}')">
                   <i class="bi bi-copy"></i>
@@ -4056,7 +4108,10 @@
             <tr>
               <td class="fw-bold">${r.curso} ${badgeVinc}</td>
               <td>${r.asignatura}</td>
-              <td class="small text-muted">${r.docente_responsable}</td>
+              <td class="small text-muted">
+                ${escapeHtml(r.docente_responsable || '')}
+                ${r.reemplazo_activo ? `<div class="mt-1"><span class="badge bg-warning-subtle text-dark border border-warning" style="font-size:0.66rem;"><i class="bi bi-arrow-left-right me-1"></i>Reemplazo: ${escapeHtml(r.reemplazo_activo.reemplazante_nombre)}</span></div>` : ''}
+              </td>
               <td>${semBadge}</td>
               <td>
                 <div class="d-flex justify-content-between small mb-1">
@@ -15599,6 +15654,492 @@ Elabora una **Propuesta de Adecuación Curricular y Estrategias DUA** para **${a
         showConfirmButton: false,
         timer: 2000
       });
+    }
+  </script>
+
+  <!-- Modal Asignar Planificaciones Masivamente (Carga / Horarios) -->
+  <div class="modal fade" id="modalAsignarMasivo" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content shadow">
+        <div class="modal-header bg-primary text-white">
+          <h5 class="modal-title fw-bold" id="tituloModalAsignarMasivo">Asignar Planificaciones</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-2 mb-3 text-center">
+            <div class="col-4">
+              <div class="p-2 rounded bg-light border">
+                <div class="fs-4 fw-bold text-dark" id="asigPrevTotal">0</div>
+                <div class="small text-muted">Detectados</div>
+              </div>
+            </div>
+            <div class="col-4">
+              <div class="p-2 rounded bg-success-subtle border border-success-subtle">
+                <div class="fs-4 fw-bold text-success" id="asigPrevNuevas">0</div>
+                <div class="small text-success">Nuevas a crear</div>
+              </div>
+            </div>
+            <div class="col-4">
+              <div class="p-2 rounded bg-warning-subtle border border-warning-subtle">
+                <div class="fs-4 fw-bold text-warning-emphasis" id="asigPrevExist">0</div>
+                <div class="small text-warning-emphasis">Ya existentes</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="p-3 bg-light rounded border mb-3">
+            <div class="form-check mb-2">
+              <input class="form-check-input" type="checkbox" id="chkAsigActualizarDocente">
+              <label class="form-check-label small fw-semibold" for="chkAsigActualizarDocente">
+                Actualizar docente responsable en planificaciones ya existentes (sin borrar sus unidades ni semanas)
+              </label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="chkAsigPrecargarUnidades" checked>
+              <label class="form-check-label small fw-semibold" for="chkAsigPrecargarUnidades">
+                Precargar unidades y OAs oficiales MINEDUC / Planes Propios en las nuevas
+              </label>
+            </div>
+          </div>
+
+          <div class="table-responsive border rounded" style="max-height: 290px; overflow-y: auto;">
+            <table class="table table-sm table-hover align-middle mb-0 small">
+              <thead class="table-light sticky-top">
+                <tr>
+                  <th>Curso</th>
+                  <th>Asignatura</th>
+                  <th>Docente</th>
+                  <th class="text-center">Origen</th>
+                  <th class="text-center">Estado</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyAsigPrev">
+                <tr><td colspan="5" class="text-center text-muted py-3">Cargando vista previa...</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="small text-muted mt-2" id="lblAsigPrevNota"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="button" class="btn btn-primary fw-semibold" id="btnEjecutarAsignarMasivo" onclick="ejecutarAsignacionMasiva()">
+            <i class="bi bi-check2-circle me-1"></i> Ejecutar Asignación
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Reemplazos Docentes / Docente Temporal (Licencias) -->
+  <div class="modal fade" id="modalReemplazosDocentes" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+      <div class="modal-content shadow">
+        <div class="modal-header bg-warning text-dark">
+          <h5 class="modal-title fw-bold"><i class="bi bi-arrow-left-right me-2"></i>Reemplazos Docentes y Licencias Médicas</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <form onsubmit="guardarReemplazoDocente(event)" class="p-3 bg-light rounded border mb-3">
+            <h6 class="fw-bold mb-2">Asignar Nuevo Reemplazo (Año <span id="lblAnnoReemplazos">2026</span>)</h6>
+            <div class="row g-2 mb-2">
+              <div class="col-md-4">
+                <label class="form-label small fw-bold mb-1">Docente Titular (Ausente) *</label>
+                <select id="reempTitularSelect" class="form-select form-select-sm" required></select>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-bold mb-1">Tipo de Reemplazante</label>
+                <div class="btn-group btn-group-sm w-100" role="group">
+                  <input type="radio" class="btn-check" name="modoReemp" id="modoReempExistente" value="existente" checked onchange="toggleModoReemplazante()">
+                  <label class="btn btn-outline-primary" for="modoReempExistente">Docente existente</label>
+                  <input type="radio" class="btn-check" name="modoReemp" id="modoReempTemporal" value="temporal" onchange="toggleModoReemplazante()">
+                  <label class="btn btn-outline-warning text-dark" for="modoReempTemporal">Crear temporal</label>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-bold mb-1">Motivo</label>
+                <input type="text" id="reempMotivo" class="form-control form-control-sm" value="Licencia médica" placeholder="Licencia médica, permiso...">
+              </div>
+            </div>
+
+            <div id="bloqueReempExistente" class="row g-2 mb-2">
+              <div class="col-md-6">
+                <label class="form-label small fw-bold mb-1">Seleccionar Docente Reemplazante *</label>
+                <select id="reempExistenteSelect" class="form-select form-select-sm"></select>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label small fw-bold mb-1">Fecha Inicio</label>
+                <input type="date" id="reempFechaInicio" class="form-control form-control-sm">
+              </div>
+              <div class="col-md-3">
+                <label class="form-label small fw-bold mb-1">Fecha Término</label>
+                <input type="date" id="reempFechaFin" class="form-control form-control-sm">
+              </div>
+            </div>
+
+            <div id="bloqueReempTemporal" class="row g-2 mb-2 d-none">
+              <div class="col-md-4">
+                <label class="form-label small fw-bold mb-1">Nombre Docente Temporal *</label>
+                <input type="text" id="reempTempNombre" class="form-control form-control-sm" placeholder="Ej: Ana Torres (Reemplazo)">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-bold mb-1">Email Institucional (opcional)</label>
+                <input type="email" id="reempTempEmail" class="form-control form-control-sm" placeholder="Se autogenera si se deja vacío">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-bold mb-1">PIN Local (opcional, 4-8 dígitos)</label>
+                <input type="text" id="reempTempPin" class="form-control form-control-sm" maxlength="8" placeholder="Para acceso de emergencia">
+              </div>
+            </div>
+
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2">
+              <div class="form-check m-0">
+                <input class="form-check-input" type="checkbox" id="chkReempCodocente" checked>
+                <label class="form-check-label small" for="chkReempCodocente">Agregar automáticamente como co-docente en las planificaciones actuales del titular</label>
+              </div>
+              <button type="submit" class="btn btn-sm btn-dark fw-semibold px-3">
+                <i class="bi bi-check-lg me-1"></i> Guardar Reemplazo
+              </button>
+            </div>
+          </form>
+
+          <h6 class="fw-bold text-dark mb-2">Reemplazos Activos</h6>
+          <div class="table-responsive border rounded mb-3">
+            <table class="table table-sm table-hover align-middle mb-0 small">
+              <thead class="table-light">
+                <tr>
+                  <th>Titular (Ausente)</th>
+                  <th>Reemplazante</th>
+                  <th>Vigencia</th>
+                  <th>Motivo</th>
+                  <th class="text-end">Acción</th>
+                </tr>
+              </thead>
+              <tbody id="tbodyReemplazosActivos">
+                <tr><td colspan="5" class="text-center text-muted py-3">Sin reemplazos activos.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <details>
+            <summary class="small fw-semibold text-secondary cursor-pointer mb-2">Ver histórico de reemplazos finalizados</summary>
+            <div class="table-responsive border rounded">
+              <table class="table table-sm align-middle mb-0 small text-muted">
+                <thead class="table-light">
+                  <tr>
+                    <th>Titular</th>
+                    <th>Reemplazante</th>
+                    <th>Fechas</th>
+                    <th>Motivo</th>
+                    <th>Finalizado</th>
+                  </tr>
+                </thead>
+                <tbody id="tbodyReemplazosHistorico"></tbody>
+              </table>
+            </div>
+          </details>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let origenAsignarMasivoActual = 'carga_docente';
+    let modalAsignarMasivoEl = null;
+    let modalReemplazosEl = null;
+    let cacheReemplazosData = null;
+
+    function descargarPlanificacionesExcel(soloMias = false) {
+      const params = new URLSearchParams();
+      params.set('anio', anioActivo || 2026);
+      if (soloMias) {
+        params.set('solo_mias', '1');
+      } else {
+        const curso = (document.getElementById('filtroCursoMatriz') || {}).value || 'todos';
+        const estado = (document.getElementById('filtroEstadoMatriz') || {}).value || 'todos';
+        if (curso && curso !== 'todos') params.set('curso', curso);
+        if (estado && estado !== 'todos') params.set('estado', estado);
+      }
+      window.location.href = `/api/planificacion/exportar-masivo?${params.toString()}`;
+    }
+
+    async function abrirModalAsignarMasivo(origen) {
+      origenAsignarMasivoActual = origen;
+      if (!modalAsignarMasivoEl) modalAsignarMasivoEl = new bootstrap.Modal(document.getElementById('modalAsignarMasivo'));
+      document.getElementById('tituloModalAsignarMasivo').innerText =
+        origen === 'carga_docente'
+          ? `Asignar Planificaciones desde Carga Horaria (${anioActivo})`
+          : `Asignar Planificaciones desde Horario de Clases (${anioActivo})`;
+      document.getElementById('chkAsigActualizarDocente').checked = false;
+      document.getElementById('chkAsigPrecargarUnidades').checked = true;
+      document.getElementById('tbodyAsigPrev').innerHTML = '<tr><td colspan="5" class="text-center text-muted py-3">Analizando registros...</td></tr>';
+      document.getElementById('btnEjecutarAsignarMasivo').disabled = true;
+      modalAsignarMasivoEl.show();
+
+      try {
+        const res = await fetch(`/api/planificacion/asignar-preview?anio=${encodeURIComponent(anioActivo)}&origen=${encodeURIComponent(origen)}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'No se pudo obtener la vista previa.');
+        document.getElementById('asigPrevTotal').innerText = data.total_detectados || 0;
+        document.getElementById('asigPrevNuevas').innerText = data.nuevas || 0;
+        document.getElementById('asigPrevExist').innerText = data.ya_existentes || 0;
+        document.getElementById('lblAsigPrevNota').innerText = data.total_detectados > 50
+          ? `Mostrando primeros 50 de ${data.total_detectados} registros.`
+          : '';
+
+        const tbody = document.getElementById('tbodyAsigPrev');
+        if (!data.muestra || data.muestra.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-3">No se encontraron cursos/asignaturas en este origen para el año seleccionado.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = data.muestra.map(it => `
+          <tr>
+            <td class="fw-semibold">${escapeHtml(it.curso)}</td>
+            <td>${escapeHtml(it.asignatura)}</td>
+            <td>${escapeHtml(it.docente_responsable)}${(it.docentes_colaboradores && it.docentes_colaboradores.length) ? ` <span class="text-muted">(+${it.docentes_colaboradores.length})</span>` : ''}</td>
+            <td class="text-center"><span class="badge bg-light text-dark border">${escapeHtml(it.origen_detalle || '')}</span></td>
+            <td class="text-center">${it.ya_existe ? '<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Ya existe</span>' : '<span class="badge bg-success-subtle text-success border border-success-subtle">Nueva</span>'}</td>
+          </tr>
+        `).join('');
+        document.getElementById('btnEjecutarAsignarMasivo').disabled = false;
+      } catch (err) {
+        document.getElementById('tbodyAsigPrev').innerHTML = `<tr><td colspan="5" class="text-center text-danger py-3">${escapeHtml(err.message)}</td></tr>`;
+      }
+    }
+
+    async function ejecutarAsignacionMasiva() {
+      const btn = document.getElementById('btnEjecutarAsignarMasivo');
+      btn.disabled = true;
+      btn.innerText = 'Asignando...';
+      try {
+        const res = await fetch('/api/planificacion/asignar-masivo', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            anio: anioActivo,
+            origen: origenAsignarMasivoActual,
+            modo_existentes: document.getElementById('chkAsigActualizarDocente').checked ? 'actualizar_docente' : 'omitir',
+            precargar_unidades_curriculo: document.getElementById('chkAsigPrecargarUnidades').checked
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Error en asignación masiva');
+        modalAsignarMasivoEl.hide();
+        Swal.fire({
+          icon: 'success',
+          title: 'Asignación Completada',
+          html: `<strong>${data.creadas}</strong> planificaciones creadas, <strong>${data.actualizadas}</strong> actualizadas, <strong>${data.omitidas}</strong> omitidas.`
+        });
+        cargarMisCursos();
+        cargarMatrizColegio();
+        cargarDashboardCobertura();
+      } catch (err) {
+        Swal.fire('Error', err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i> Ejecutar Asignación';
+      }
+    }
+
+    async function confirmarVaciarPlanificacionesAnio() {
+      const cant = (planesMatrizCache || []).length;
+      const palabra = `BORRAR ${anioActivo}`;
+      const conf = await Swal.fire({
+        title: `¿Vaciar todas las planificaciones de ${anioActivo}?`,
+        icon: 'warning',
+        html: `
+          <div class="text-start small">
+            <p class="mb-2">Se eliminarán <strong>todas</strong> las planificaciones (${cant} visibles en matriz), sus unidades, desgloses semanales, versiones y observaciones del Año Escolar <strong>${anioActivo}</strong>.</p>
+            <p class="mb-2">No se borran horarios, carga docente ni catálogo MINEDUC.</p>
+            <p class="mb-2"><a href="/api/planificacion/exportar-masivo?anio=${encodeURIComponent(anioActivo)}" class="fw-bold text-success"><i class="bi bi-download me-1"></i>Descargar respaldo .xlsx antes de borrar</a></p>
+            <p class="mb-1 text-danger fw-semibold">Escribe exactamente <code>${palabra}</code> para confirmar:</p>
+          </div>
+        `,
+        input: 'text',
+        inputPlaceholder: palabra,
+        showCancelButton: true,
+        confirmButtonColor: '#dc3545',
+        confirmButtonText: 'Vaciar Todo el Año',
+        cancelButtonText: 'Cancelar',
+        preConfirm: (val) => {
+          if (String(val || '').trim().toUpperCase() !== palabra) {
+            Swal.showValidationMessage(`Debes escribir exactamente "${palabra}"`);
+            return false;
+          }
+          return true;
+        }
+      });
+      if (!conf.isConfirmed) return;
+      try {
+        const res = await fetch(`/api/planificacion/vaciar-anio?anio=${encodeURIComponent(anioActivo)}`, { method: 'DELETE' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'No se pudo vaciar el año');
+        Swal.fire('Año Vaciado', `Se eliminaron ${data.planificaciones_eliminadas} planificaciones y ${data.unidades_eliminadas} unidades de ${data.anio}.`, 'success');
+        cargarMisCursos();
+        cargarMatrizColegio();
+        cargarDashboardCobertura();
+      } catch (err) {
+        Swal.fire('Error', err.message, 'error');
+      }
+    }
+
+    function toggleModoReemplazante() {
+      const esTemp = document.getElementById('modoReempTemporal').checked;
+      document.getElementById('bloqueReempExistente').classList.toggle('d-none', esTemp);
+      document.getElementById('bloqueReempTemporal').classList.toggle('d-none', !esTemp);
+    }
+
+    async function abrirModalReemplazosDocentes() {
+      if (!modalReemplazosEl) modalReemplazosEl = new bootstrap.Modal(document.getElementById('modalReemplazosDocentes'));
+      document.getElementById('lblAnnoReemplazos').innerText = anioActivo;
+      modalReemplazosEl.show();
+      await cargarReemplazosDocentes();
+    }
+
+    async function cargarReemplazosDocentes() {
+      try {
+        const res = await fetch(`/api/horarios-carga/reemplazos?anno=${encodeURIComponent(anioActivo)}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Error cargando reemplazos');
+        cacheReemplazosData = data;
+
+        const selTit = document.getElementById('reempTitularSelect');
+        selTit.innerHTML = '<option value="">Seleccionar titular...</option>' +
+          (data.docentes_titulares || []).map((t, i) => `<option value="${i}">${escapeHtml(t.docente_nombre)}${t.docente_email ? ' (' + escapeHtml(t.docente_email) + ')' : ''}</option>`).join('');
+
+        const selEx = document.getElementById('reempExistenteSelect');
+        selEx.innerHTML = '<option value="">Seleccionar docente...</option>' +
+          (data.usuarios || []).filter(u => u.activo !== 0).map((u, i) => `<option value="${escapeHtml(u.email)}">${escapeHtml(u.nombre)} (${escapeHtml(u.email)})</option>`).join('');
+
+        const activos = data.activos || [];
+        document.getElementById('tbodyReemplazosActivos').innerHTML = activos.length === 0
+          ? '<tr><td colspan="5" class="text-center text-muted py-3">No hay reemplazos activos para este año.</td></tr>'
+          : activos.map(r => `
+            <tr>
+              <td><div class="fw-semibold">${escapeHtml(r.titular_nombre)}</div><div class="text-muted" style="font-size:0.72rem;">${escapeHtml(r.titular_email || '')}</div></td>
+              <td>
+                <div class="fw-semibold">${escapeHtml(r.reemplazante_nombre)} ${r.es_temporal ? '<span class="badge bg-warning text-dark">Temporal</span>' : ''}</div>
+                <div class="text-muted" style="font-size:0.72rem;">${escapeHtml(r.reemplazante_email || '')}</div>
+              </td>
+              <td>${escapeHtml(r.fecha_inicio || '—')} a ${escapeHtml(r.fecha_fin || '—')}</td>
+              <td>${escapeHtml(r.motivo || 'Licencia médica')}</td>
+              <td class="text-end">
+                <button class="btn btn-sm btn-outline-success py-0 px-2" onclick="finalizarReemplazoClick(${r.id}, ${r.es_temporal ? 1 : 0}, '${escapeHtml(r.reemplazante_nombre)}')">
+                  <i class="bi bi-check2-circle me-1"></i>Finalizar
+                </button>
+              </td>
+            </tr>
+          `).join('');
+
+        const hist = data.historico || [];
+        document.getElementById('tbodyReemplazosHistorico').innerHTML = hist.length === 0
+          ? '<tr><td colspan="5" class="text-center py-2">Sin registros históricos.</td></tr>'
+          : hist.map(r => `
+            <tr>
+              <td>${escapeHtml(r.titular_nombre)}</td>
+              <td>${escapeHtml(r.reemplazante_nombre)}${r.es_temporal ? ' (Temp.)' : ''}</td>
+              <td>${escapeHtml(r.fecha_inicio || '—')} a ${escapeHtml(r.fecha_fin || '—')}</td>
+              <td>${escapeHtml(r.motivo || '')}</td>
+              <td>${escapeHtml(r.finalizado_en || '')}</td>
+            </tr>
+          `).join('');
+      } catch (err) {
+        document.getElementById('tbodyReemplazosActivos').innerHTML = `<tr><td colspan="5" class="text-center text-danger py-3">${escapeHtml(err.message)}</td></tr>`;
+      }
+    }
+
+    async function guardarReemplazoDocente(e) {
+      e.preventDefault();
+      if (!cacheReemplazosData) return;
+      const titIdx = document.getElementById('reempTitularSelect').value;
+      const tit = (cacheReemplazosData.docentes_titulares || [])[parseInt(titIdx, 10)];
+      if (!tit) return Swal.fire('Atención', 'Selecciona el docente titular.', 'warning');
+
+      const esTemp = document.getElementById('modoReempTemporal').checked;
+      const payload = {
+        anno: anioActivo,
+        titular_nombre: tit.docente_nombre,
+        titular_email: tit.docente_email || '',
+        modo_reemplazante: esTemp ? 'temporal' : 'existente',
+        motivo: document.getElementById('reempMotivo').value.trim() || 'Licencia médica',
+        fecha_inicio: document.getElementById('reempFechaInicio').value,
+        fecha_fin: document.getElementById('reempFechaFin').value,
+        agregar_como_codocente: document.getElementById('chkReempCodocente').checked
+      };
+
+      if (esTemp) {
+        payload.reemplazante_nombre = document.getElementById('reempTempNombre').value.trim();
+        payload.reemplazante_email = document.getElementById('reempTempEmail').value.trim();
+        payload.pin_temporal = document.getElementById('reempTempPin').value.trim();
+        if (!payload.reemplazante_nombre) return Swal.fire('Atención', 'Ingresa el nombre del docente temporal.', 'warning');
+      } else {
+        const emEx = document.getElementById('reempExistenteSelect').value;
+        const uEx = (cacheReemplazosData.usuarios || []).find(u => u.email === emEx);
+        if (!uEx) return Swal.fire('Atención', 'Selecciona el docente reemplazante.', 'warning');
+        payload.reemplazante_email = uEx.email;
+        payload.reemplazante_nombre = uEx.nombre;
+      }
+
+      try {
+        const res = await fetch('/api/horarios-carga/reemplazos', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'No se pudo registrar el reemplazo');
+        Swal.fire('Reemplazo Activo', `${data.reemplazo.reemplazante_nombre} reemplaza a ${data.reemplazo.titular_nombre}.${data.usuario_temporal_creado ? ' Se habilitó su cuenta temporal.' : ''}`, 'success');
+        document.getElementById('reempTempNombre').value = '';
+        document.getElementById('reempTempEmail').value = '';
+        document.getElementById('reempTempPin').value = '';
+        await cargarReemplazosDocentes();
+        cargarMatrizColegio();
+        cargarDashboardCobertura();
+      } catch (err) {
+        Swal.fire('Error', err.message, 'error');
+      }
+    }
+
+    async function finalizarReemplazoClick(id, esTemporal, nombreReemp) {
+      let desactivar = false;
+      if (esTemporal) {
+        const conf = await Swal.fire({
+          title: 'Finalizar reemplazo temporal',
+          text: `¿También deseas deshabilitar la cuenta temporal de "${nombreReemp}" para que no pueda seguir ingresando?`,
+          icon: 'question',
+          showDenyButton: true,
+          showCancelButton: true,
+          confirmButtonText: 'Finalizar y deshabilitar',
+          denyButtonText: 'Solo finalizar',
+          cancelButtonText: 'Cancelar'
+        });
+        if (conf.isDismissed) return;
+        desactivar = conf.isConfirmed;
+      } else {
+        const conf = await Swal.fire({
+          title: '¿Finalizar este reemplazo?',
+          text: nombreReemp,
+          icon: 'question',
+          showCancelButton: true,
+          confirmButtonText: 'Sí, finalizar',
+          cancelButtonText: 'Cancelar'
+        });
+        if (!conf.isConfirmed) return;
+      }
+      try {
+        const res = await fetch(`/api/horarios-carga/reemplazos/${id}/finalizar`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ desactivar_temporal: desactivar })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'No se pudo finalizar');
+        Swal.fire('Finalizado', data.cuenta_temporal_desactivada ? 'Reemplazo finalizado y cuenta temporal deshabilitada.' : 'Reemplazo finalizado.', 'success');
+        await cargarReemplazosDocentes();
+        cargarMatrizColegio();
+        cargarDashboardCobertura();
+      } catch (err) {
+        Swal.fire('Error', err.message, 'error');
+      }
     }
   </script>
 </body>

@@ -444,6 +444,25 @@ db.serialize(() => {
     )`, () => {});
     db.run("CREATE INDEX IF NOT EXISTS idx_carga_resumen_anno ON carga_docente_resumen(anno, docente_norm)", () => {});
     db.run("CREATE INDEX IF NOT EXISTS idx_carga_detalle_anno_curso_asig ON carga_docente_detalle(anno, curso, asignatura)", () => {});
+    db.run(`CREATE TABLE IF NOT EXISTS docentes_reemplazos (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      anno INTEGER NOT NULL DEFAULT 2026,
+      titular_email TEXT,
+      titular_nombre TEXT NOT NULL,
+      titular_norm TEXT NOT NULL,
+      reemplazante_email TEXT,
+      reemplazante_nombre TEXT NOT NULL,
+      reemplazante_norm TEXT NOT NULL,
+      es_temporal INTEGER NOT NULL DEFAULT 0,
+      fecha_inicio TEXT DEFAULT '',
+      fecha_fin TEXT DEFAULT '',
+      motivo TEXT DEFAULT 'Licencia médica',
+      activo INTEGER NOT NULL DEFAULT 1,
+      creado_por TEXT,
+      creado_en DATETIME DEFAULT CURRENT_TIMESTAMP,
+      finalizado_en DATETIME
+    )`, () => {});
+    db.run("CREATE INDEX IF NOT EXISTS idx_reemplazos_anno_activo ON docentes_reemplazos(anno, activo)", () => {});
     db.run("INSERT OR IGNORE INTO config_global (clave, valor) VALUES ('emails_activados', 'true')", () => {});
     db.run("INSERT OR IGNORE INTO config_global (clave, valor) VALUES ('anno_activo_predeterminado', '2026')", () => {});
     db.run(`INSERT OR IGNORE INTO roles_config (nombre, permisos) VALUES ('Inspectoría', ?)`, [

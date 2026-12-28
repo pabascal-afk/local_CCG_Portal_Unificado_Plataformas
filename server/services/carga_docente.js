@@ -92,6 +92,25 @@ function initCargaDocenteTables() {
         )`, () => {});
         db.run("CREATE INDEX IF NOT EXISTS idx_carga_resumen_anno ON carga_docente_resumen(anno, docente_norm)", () => {});
         db.run("CREATE INDEX IF NOT EXISTS idx_carga_detalle_anno_curso_asig ON carga_docente_detalle(anno, curso, asignatura)", () => {});
+        db.run(`CREATE TABLE IF NOT EXISTS docentes_reemplazos (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            anno INTEGER NOT NULL DEFAULT 2026,
+            titular_email TEXT,
+            titular_nombre TEXT NOT NULL,
+            titular_norm TEXT NOT NULL,
+            reemplazante_email TEXT,
+            reemplazante_nombre TEXT NOT NULL,
+            reemplazante_norm TEXT NOT NULL,
+            es_temporal INTEGER NOT NULL DEFAULT 0,
+            fecha_inicio TEXT DEFAULT '',
+            fecha_fin TEXT DEFAULT '',
+            motivo TEXT DEFAULT 'Licencia médica',
+            activo INTEGER NOT NULL DEFAULT 1,
+            creado_por TEXT,
+            creado_en DATETIME DEFAULT CURRENT_TIMESTAMP,
+            finalizado_en DATETIME
+        )`, () => {});
+        db.run("CREATE INDEX IF NOT EXISTS idx_reemplazos_anno_activo ON docentes_reemplazos(anno, activo)", () => {});
     });
 }
 
@@ -314,9 +333,23 @@ async function listarCargaDocente(anno = 2026) {
     let totalClases = 0;
     let totalAsignaciones = 0;
 
+    const reemplazosActivos = await obtenerReemplazosActivosAnno(annoNum).catch(() => []);
     const docentes = Array.from(mapDoc.values()).map(doc => {
         doc.total_clases_semanales = doc.asignaciones.reduce((acc, a) => acc + a.clases_semanales, 0);
         doc.total_cursos = doc.asignaciones.length;
+        const reemp = reemplazosActivos.find(r =>
+            r.titular_norm === doc.docente_norm ||
+            coincideFilaCargaConDocente({ docente_email: r.titular_email, docente_nombre: r.titular_nombre, docente_norm: r.titular_norm }, doc.docente_email, doc.docente_nombre)
+        ) || null;
+        doc.reemplazo_activo = reemp ? {
+            id: reemp.id,
+            reemplazante_nombre: reemp.reemplazante_nombre,
+            reemplazante_email: reemp.reemplazante_email,
+            es_temporal: reemp.es_temporal === 1,
+            fecha_inicio: reemp.fecha_inicio || '',
+            fecha_fin: reemp.fecha_fin || '',
+            motivo: reemp.motivo || ''
+        } : null;
         totalHoras += doc.horas_contrato;
         totalClases += doc.total_clases_semanales;
         totalAsignaciones += doc.total_cursos;
@@ -784,6 +817,228 @@ async function obtenerCargaDocenteResumenPorEmail(anno = 2026) {
     return { resumenes, detalles };
 }
 
+async function obtenerReemplazosActivosAnno(anno = 2026) {
+    const annoNum = parseInt(anno, 10) || 2026;
+    return await queryAll(
+        'SELECT * FROM docentes_reemplazos WHERE anno = ? AND activo = 1 ORDER BY creado_en DESC, id DESC',
+        [annoNum]
+    );
+}
+
+async function listarReemplazos(anno = 2026) {
+    const annoNum = parseInt(anno, 10) || 2026;
+    const [reemplazos, usuarios, cargaRes, horProfes] = await Promise.all([
+        queryAll('SELECT * FROM docentes_reemplazos WHERE anno = ? ORDER BY activo DESC, creado_en DESC, id DESC', [annoNum]),
+        queryAll('SELECT id, email, nombre, rol, activo FROM usuarios ORDER BY nombre ASC'),
+        queryAll('SELECT docente_email, docente_nombre, docente_norm FROM carga_docente_resumen WHERE anno = ?', [annoNum]).catch(() => []),
+        queryAll('SELECT DISTINCT profesor FROM horarios WHERE (anno = ? OR (anno IS NULL AND ? = 2026)) AND profesor IS NOT NULL AND TRIM(profesor) != ""', [annoNum, annoNum]).catch(() => [])
+    ]);
+
+    const titMap = new Map();
+    const addTitular = (nombre, email = '') => {
+        const nom = String(nombre || '').trim();
+        const em = String(email || '').trim().toLowerCase();
+        if (!nom && !em) return;
+        const resolved = resolverDocenteContraUsuarios(em, nom, usuarios);
+        if (!titMap.has(resolved.docente_norm)) {
+            titMap.set(resolved.docente_norm, {
+                docente_norm: resolved.docente_norm,
+                docente_nombre: resolved.docente_nombre,
+                docente_email: resolved.docente_email || ''
+            });
+        }
+    };
+    usuarios.filter(u => u.activo !== 0).forEach(u => addTitular(u.nombre, u.email));
+    cargaRes.forEach(c => addTitular(c.docente_nombre, c.docente_email));
+    horProfes.forEach(h => addTitular(h.profesor, ''));
+
+    const docentes_titulares = Array.from(titMap.values()).sort((a, b) => a.docente_nombre.localeCompare(b.docente_nombre, 'es'));
+
+    return {
+        anno: annoNum,
+        reemplazos,
+        activos: reemplazos.filter(r => r.activo === 1),
+        historico: reemplazos.filter(r => r.activo !== 1),
+        docentes_titulares,
+        usuarios: usuarios.map(u => ({
+            id: u.id,
+            email: u.email,
+            nombre: u.nombre,
+            rol: u.rol,
+            activo: u.activo !== 0 ? 1 : 0
+        }))
+    };
+}
+
+function slugEmailTemporal(nombre) {
+    const slug = stripAccents(String(nombre || 'reemplazo'))
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '.')
+        .replace(/^\.+|\.+$/g, '')
+        .slice(0, 32) || 'docente';
+    return `${slug}.reemplazo@colegiocerrogrande.cl`;
+}
+
+async function crearReemplazoDocente(payload = {}, usuarioActor = {}) {
+    const annoNum = parseInt(payload.anno, 10) || 2026;
+    const modo = payload.modo_reemplazante === 'temporal' ? 'temporal' : 'existente';
+    const fecha_inicio = String(payload.fecha_inicio || '').trim();
+    const fecha_fin = String(payload.fecha_fin || '').trim();
+    const motivo = String(payload.motivo || 'Licencia médica').trim() || 'Licencia médica';
+    const agregarCodoc = payload.agregar_como_codocente === undefined ? true : Boolean(payload.agregar_como_codocente);
+
+    if (!String(payload.titular_nombre || '').trim() && !String(payload.titular_email || '').trim()) {
+        throw new Error('Debes seleccionar al docente titular que será reemplazado.');
+    }
+
+    const usuarios = await queryAll('SELECT id, email, nombre, rol, activo FROM usuarios');
+    const titular = resolverDocenteContraUsuarios(payload.titular_email, payload.titular_nombre, usuarios);
+
+    let reemplazante;
+    let esTemporal = 0;
+    let usuarioTemporalCreado = false;
+
+    if (modo === 'temporal') {
+        const nomTemp = String(payload.reemplazante_nombre || '').trim();
+        if (!nomTemp) {
+            throw new Error('Debes ingresar el nombre completo del docente temporal.');
+        }
+        const emailTemp = String(payload.reemplazante_email || '').trim().toLowerCase() || slugEmailTemporal(nomTemp);
+        const pinTemp = String(payload.pin_temporal || '').trim();
+        if (pinTemp && (pinTemp.length < 4 || pinTemp.length > 8)) {
+            throw new Error('El PIN temporal debe tener entre 4 y 8 caracteres.');
+        }
+
+        if (pinTemp) {
+            await queryRun(`
+                INSERT INTO usuarios (email, nombre, rol, activo, pin)
+                VALUES (?, ?, 'Profesor', 1, ?)
+                ON CONFLICT(email) DO UPDATE SET
+                    nombre = excluded.nombre,
+                    activo = 1,
+                    pin = excluded.pin
+            `, [emailTemp, nomTemp, pinTemp]);
+        } else {
+            await queryRun(`
+                INSERT INTO usuarios (email, nombre, rol, activo)
+                VALUES (?, ?, 'Profesor', 1)
+                ON CONFLICT(email) DO UPDATE SET
+                    nombre = excluded.nombre,
+                    activo = 1
+            `, [emailTemp, nomTemp]);
+        }
+
+        usuarioTemporalCreado = true;
+        esTemporal = 1;
+        reemplazante = {
+            docente_email: emailTemp,
+            docente_nombre: nomTemp,
+            docente_norm: emailTemp
+        };
+    } else {
+        if (!String(payload.reemplazante_nombre || '').trim() && !String(payload.reemplazante_email || '').trim()) {
+            throw new Error('Debes seleccionar al docente reemplazante.');
+        }
+        reemplazante = resolverDocenteContraUsuarios(payload.reemplazante_email, payload.reemplazante_nombre, usuarios);
+        esTemporal = 0;
+    }
+
+    if (titular.docente_norm === reemplazante.docente_norm) {
+        throw new Error('El docente reemplazante no puede ser el mismo docente titular.');
+    }
+
+    await queryRun(
+        'UPDATE docentes_reemplazos SET activo = 0, finalizado_en = CURRENT_TIMESTAMP WHERE anno = ? AND titular_norm = ? AND activo = 1',
+        [annoNum, titular.docente_norm]
+    );
+
+    const ins = await queryRun(`
+        INSERT INTO docentes_reemplazos (
+            anno, titular_email, titular_nombre, titular_norm,
+            reemplazante_email, reemplazante_nombre, reemplazante_norm,
+            es_temporal, fecha_inicio, fecha_fin, motivo, activo, creado_por
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+    `, [
+        annoNum,
+        titular.docente_email,
+        titular.docente_nombre,
+        titular.docente_norm,
+        reemplazante.docente_email,
+        reemplazante.docente_nombre,
+        reemplazante.docente_norm,
+        esTemporal,
+        fecha_inicio,
+        fecha_fin,
+        motivo,
+        usuarioActor.email || usuarioActor.nombre || ''
+    ]);
+
+    let planesCodocActualizados = 0;
+    if (agregarCodoc) {
+        const planesTitular = await queryAll('SELECT id, docente_responsable, docentes_colaboradores FROM planificaciones WHERE anio = ?', [annoNum]);
+        for (const p of planesTitular) {
+            const resp = String(p.docente_responsable || '');
+            const esDelTitular = coincideFilaCargaConDocente(
+                { docente_email: titular.docente_email, docente_nombre: titular.docente_nombre, docente_norm: titular.docente_norm },
+                resp.includes('@') ? resp : '',
+                resp
+            );
+            if (!esDelTitular) continue;
+            let colabs = [];
+            try { colabs = JSON.parse(p.docentes_colaboradores || '[]'); } catch (e) { colabs = []; }
+            if (!Array.isArray(colabs)) colabs = [];
+            const yaEsta = colabs.some(c => {
+                const txt = typeof c === 'string' ? c : (c && (c.email || c.nombre) || '');
+                return stripAccentsUpper(txt) === stripAccentsUpper(reemplazante.docente_nombre)
+                    || (reemplazante.docente_email && String(txt).toLowerCase().trim() === reemplazante.docente_email);
+            });
+            if (!yaEsta) {
+                colabs.push(reemplazante.docente_nombre);
+                await queryRun('UPDATE planificaciones SET docentes_colaboradores = ?, actualizado_en = CURRENT_TIMESTAMP WHERE id = ?', [JSON.stringify(colabs), p.id]);
+                planesCodocActualizados++;
+            }
+        }
+    }
+
+    const reemplazo = await queryGet('SELECT * FROM docentes_reemplazos WHERE id = ?', [ins.lastID]);
+    return {
+        success: true,
+        id: ins.lastID,
+        reemplazo,
+        usuario_temporal_creado: usuarioTemporalCreado,
+        planes_codocente_actualizados: planesCodocActualizados
+    };
+}
+
+async function finalizarReemplazoDocente(id, { desactivar_temporal = false } = {}) {
+    const idNum = parseInt(id, 10);
+    if (!idNum) throw new Error('ID de reemplazo inválido.');
+    const row = await queryGet('SELECT * FROM docentes_reemplazos WHERE id = ?', [idNum]);
+    if (!row) throw new Error('Reemplazo no encontrado.');
+
+    await queryRun('UPDATE docentes_reemplazos SET activo = 0, finalizado_en = CURRENT_TIMESTAMP WHERE id = ?', [idNum]);
+
+    let cuentaTemporalDesactivada = false;
+    if (desactivar_temporal && row.es_temporal === 1 && row.reemplazante_email) {
+        const resU = await queryRun('UPDATE usuarios SET activo = 0 WHERE LOWER(email) = LOWER(?)', [row.reemplazante_email]);
+        cuentaTemporalDesactivada = (resU.changes || 0) > 0;
+    }
+
+    return {
+        success: true,
+        id: idNum,
+        reemplazo: { ...row, activo: 0 },
+        cuenta_temporal_desactivada: cuentaTemporalDesactivada
+    };
+}
+
+async function eliminarReemplazoDocente(id) {
+    const idNum = parseInt(id, 10);
+    if (!idNum) throw new Error('ID de reemplazo inválido.');
+    const res = await queryRun('DELETE FROM docentes_reemplazos WHERE id = ?', [idNum]);
+    return { success: true, eliminados: res.changes || 0 };
+}
+
 module.exports = {
     initCargaDocenteTables,
     stripAccentsUpper,
@@ -799,5 +1054,10 @@ module.exports = {
     generarPlantillaHorariosExcel,
     importarHorariosExcel,
     vaciarHorariosAnno,
-    obtenerCargaDocenteResumenPorEmail
+    obtenerCargaDocenteResumenPorEmail,
+    obtenerReemplazosActivosAnno,
+    listarReemplazos,
+    crearReemplazoDocente,
+    finalizarReemplazoDocente,
+    eliminarReemplazoDocente
 };
