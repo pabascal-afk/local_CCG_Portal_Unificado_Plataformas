@@ -8,6 +8,102 @@ const xlsx = require('xlsx');
 const mailer = require('./mailer');
 const auditoria = require('./auditoria');
 const curriculoSeed = require('./curriculo_seed');
+const cargaDocenteService = require('./carga_docente');
+const { CURSOS_CANONICOS } = require('./calendario_normalizer');
+
+function calcularSemanasEscolaresRangoSrv(fIniStr, fFinStr) {
+    if (!fIniStr || !fFinStr || fFinStr < fIniStr) return 0;
+    try {
+        const fIni = new Date(fIniStr + 'T00:00:00');
+        const fFin = new Date(fFinStr + 'T00:00:00');
+        let cur = new Date(fIni);
+        const day = cur.getDay();
+        if (day === 0) cur.setDate(cur.getDate() + 1);
+        else if (day > 1) cur.setDate(cur.getDate() - (day - 1));
+        let count = 0;
+        while (cur <= fFin && count < 60) {
+            count++;
+            cur.setDate(cur.getDate() + 7);
+        }
+        return count;
+    } catch (e) {
+        return 0;
+    }
+}
+
+function calcularAvanceSemanalUnidades(unidades = []) {
+    const arr = Array.isArray(unidades) ? unidades : [];
+    let totalSemanas = 0;
+    let temaOk = 0;
+    let oasOk = 0;
+    let duaOk = 0;
+    let semanasCompletas = 0;
+
+    for (const u of arr) {
+        if (!u) continue;
+        let semanas = [];
+        if (Array.isArray(u.desglose_semanal)) {
+            semanas = u.desglose_semanal;
+        } else if (typeof u.desglose_semanal === 'string') {
+            try { semanas = JSON.parse(u.desglose_semanal || '[]'); } catch (e) { semanas = []; }
+        }
+        if (!Array.isArray(semanas)) semanas = [];
+        const nSem = semanas.length > 0 ? semanas.length : calcularSemanasEscolaresRangoSrv(u.fecha_inicio, u.fecha_fin);
+        totalSemanas += nSem;
+
+        for (const s of semanas) {
+            if (!s) continue;
+            const clases = Array.isArray(s.clases) ? s.clases : [];
+            const okTema = Boolean(
+                (s.tema && String(s.tema).trim()) ||
+                (s.dividir_clases && clases.some(cl => cl && cl.actividades && String(cl.actividades).trim()))
+            );
+            const okOas = Boolean(
+                (Array.isArray(s.oas_semana) && s.oas_semana.length > 0) ||
+                (s.actividades_formativas && /OA\s*\d+/i.test(String(s.actividades_formativas))) ||
+                (s.dividir_clases && clases.some(cl => cl && Array.isArray(cl.oas_tags) && cl.oas_tags.length > 0))
+            );
+            const okDua = Boolean(
+                (Array.isArray(s.tags) && s.tags.length > 0) ||
+                (s.dua_adecuaciones && String(s.dua_adecuaciones).trim()) ||
+                (s.dividir_clases && clases.some(cl => cl && ((Array.isArray(cl.dua_tags) && cl.dua_tags.length > 0) || (cl.dua && String(cl.dua).trim()))))
+            );
+            if (okTema) temaOk++;
+            if (okOas) oasOk++;
+            if (okDua) duaOk++;
+            if (okTema && okOas && okDua) semanasCompletas++;
+        }
+    }
+
+    const ticsCompletados = temaOk + oasOk + duaOk;
+    const ticsTotales = totalSemanas * 3;
+    const avancePct = ticsTotales > 0 ? Math.round((ticsCompletados / ticsTotales) * 100) : 0;
+
+    return {
+        total_semanas: totalSemanas,
+        semanas_completas: semanasCompletas,
+        tema_ok: temaOk,
+        oas_ok: oasOk,
+        dua_ok: duaOk,
+        tics_completados: ticsCompletados,
+        tics_totales: ticsTotales,
+        avance_semanal_pct: avancePct,
+        completa: totalSemanas > 0 && ticsCompletados === ticsTotales
+    };
+}
+
+function obtenerMapaAvancePorPlan(unidadesRows = []) {
+    const porPlan = new Map();
+    unidadesRows.forEach(u => {
+        if (!porPlan.has(u.planificacion_id)) porPlan.set(u.planificacion_id, []);
+        porPlan.get(u.planificacion_id).push(u);
+    });
+    const mapAvance = new Map();
+    for (const [planId, units] of porPlan.entries()) {
+        mapAvance.set(planId, calcularAvanceSemanalUnidades(units));
+    }
+    return mapAvance;
+}
 
 const dbPath = path.join(__dirname, '..', 'db', 'colegio.db');
 let dbInstance = null;
@@ -420,10 +516,25 @@ async function obtenerCursosDocente(usuarioEmail, usuarioNombre, anio = 2026) {
     `;
     const misCursosHorario = await queryAll(qDocente, [anioNum, anioNum, usuarioNombre || usuarioEmail, usuarioNombre || usuarioEmail]);
 
-    // 2. Todos los cursos y asignaturas disponibles en el colegio para el año
+    // 1b. Carga docente registrada para este año (funciona incluso sin horarios)
+    let miCargaResumen = { horas_contrato: 0, total_clases_semanales: 0 };
+    let misDetallesCarga = [];
+    try {
+        const cargaAll = await cargaDocenteService.obtenerCargaDocenteResumenPorEmail(anioNum);
+        const resMatch = cargaAll.resumenes.find(r => cargaDocenteService.coincideFilaCargaConDocente(r, usuarioEmail, usuarioNombre));
+        misDetallesCarga = cargaAll.detalles.filter(d => cargaDocenteService.coincideFilaCargaConDocente(d, usuarioEmail, usuarioNombre));
+        miCargaResumen = {
+            horas_contrato: resMatch ? (Number(resMatch.horas_contrato) || 0) : 0,
+            total_clases_semanales: misDetallesCarga.reduce((acc, d) => acc + (parseInt(d.clases_semanales, 10) || 0), 0)
+        };
+    } catch (e) {}
+
+    // 2. Todos los cursos y asignaturas disponibles en el colegio para el año (no depende solo de horarios)
     const todosCursosRows = await queryAll(`
         SELECT DISTINCT curso FROM (
             SELECT curso FROM horarios WHERE (anno = ? OR (anno IS NULL AND ? = 2026)) AND curso IS NOT NULL AND TRIM(curso) != ''
+            UNION
+            SELECT curso FROM carga_docente_detalle WHERE anno = ? AND curso IS NOT NULL AND TRIM(curso) != ''
             UNION
             SELECT curso FROM evaluaciones WHERE curso IS NOT NULL AND TRIM(curso) != '' AND (strftime('%Y', fecha) = ? OR strftime('%Y', fecha) IS NULL)
         ) ORDER BY 
@@ -443,14 +554,20 @@ async function obtenerCursosDocente(usuarioEmail, usuarioNombre, anio = 2026) {
             WHEN curso LIKE '%IV°%' THEN 13
             ELSE 20
           END, curso ASC
-    `, [anioNum, anioNum, String(anioNum)]);
-    const todosLosCursos = todosCursosRows.map(r => r.curso);
+    `, [anioNum, anioNum, anioNum, String(anioNum)]);
+    const cursosSetAll = new Set(CURSOS_CANONICOS);
+    todosCursosRows.forEach(r => { if (r.curso) cursosSetAll.add(r.curso); });
+    const todosLosCursos = Array.from(cursosSetAll);
 
     const todasAsignaturasRows = await queryAll(`
-        SELECT DISTINCT asignatura FROM horarios 
-        WHERE (anno = ? OR (anno IS NULL AND ? = 2026)) AND asignatura IS NOT NULL AND TRIM(asignatura) != ''
-        ORDER BY asignatura ASC
-    `, [anioNum, anioNum]);
+        SELECT DISTINCT asignatura FROM (
+            SELECT asignatura FROM horarios WHERE (anno = ? OR (anno IS NULL AND ? = 2026)) AND asignatura IS NOT NULL AND TRIM(asignatura) != ''
+            UNION
+            SELECT asignatura FROM carga_docente_detalle WHERE anno = ? AND asignatura IS NOT NULL AND TRIM(asignatura) != ''
+            UNION
+            SELECT asignatura FROM curriculo_planes WHERE asignatura IS NOT NULL AND TRIM(asignatura) != ''
+        ) ORDER BY asignatura ASC
+    `, [anioNum, anioNum, anioNum]);
     const todasLasAsignaturas = todasAsignaturasRows.map(r => r.asignatura);
 
     // 3. Planificaciones existentes para el año activo
@@ -462,6 +579,20 @@ async function obtenerCursosDocente(usuarioEmail, usuarioNombre, anio = 2026) {
         FROM planificaciones p
         WHERE p.anio = ?
     `, [anioNum]);
+
+    const unidadesAnio = await queryAll(`
+        SELECT u.planificacion_id, u.fecha_inicio, u.fecha_fin, u.desglose_semanal
+        FROM planificaciones_unidades u
+        INNER JOIN planificaciones p ON p.id = u.planificacion_id
+        WHERE p.anio = ?
+    `, [anioNum]);
+    const avancePorPlan = obtenerMapaAvancePorPlan(unidadesAnio);
+
+    const cargaClasesMap = new Map();
+    misDetallesCarga.forEach(d => {
+        const k = `${normalizar(d.curso)}___${normalizar(d.asignatura)}`;
+        cargaClasesMap.set(k, parseInt(d.clases_semanales, 10) || 1);
+    });
 
     const planMap = {};
     planificacionesExistentes.forEach(p => {
@@ -514,10 +645,20 @@ async function obtenerCursosDocente(usuarioEmail, usuarioNombre, anio = 2026) {
     }
 
     const keysEnAsignaciones = new Set();
+    const fuentesAsignacion = [];
+    const fuentesKeys = new Set();
+    [...misCursosHorario, ...misDetallesCarga.map(d => ({ curso: d.curso, asignatura: d.asignatura, profesor: d.docente_nombre }))].forEach(item => {
+        const kNorm = `${normalizar(item.curso)}___${normalizar(item.asignatura)}`;
+        if (!fuentesKeys.has(kNorm)) {
+            fuentesKeys.add(kNorm);
+            fuentesAsignacion.push(item);
+        }
+    });
 
     // Enriquecer la carga horaria del docente con el estado de su planificación
-    const misAsignaciones = misCursosHorario.map(c => {
+    const misAsignaciones = fuentesAsignacion.map(c => {
         const k = `${c.curso}___${normalizar(c.asignatura)}`;
+        const kNorm = `${normalizar(c.curso)}___${normalizar(c.asignatura)}`;
         keysEnAsignaciones.add(k);
         const plan = planMap[k] || null;
         const prevPlan = prevMap[k] || null;
@@ -536,10 +677,12 @@ async function obtenerCursosDocente(usuarioEmail, usuarioNombre, anio = 2026) {
             curso: c.curso,
             asignatura: c.asignatura,
             nivel: inferirNivelDesdeCurso(c.curso),
+            clases_semanales: cargaClasesMap.has(kNorm) ? cargaClasesMap.get(kNorm) : null,
             planificacion_id: plan ? plan.id : null,
             titulo: plan ? plan.titulo : null,
             estado: plan ? plan.estado : 'Sin iniciar',
             total_unidades: plan ? plan.total_unidades : 0,
+            avance_semanal: plan ? (avancePorPlan.get(plan.id) || calcularAvanceSemanalUnidades([])) : null,
             actualizado_en: plan ? plan.actualizado_en : null,
             es_vinculado: plan ? !!plan.es_vinculado : false,
             curso_principal: plan ? plan.curso_principal : null,
@@ -560,6 +703,7 @@ async function obtenerCursosDocente(usuarioEmail, usuarioNombre, anio = 2026) {
     // Agregar planificaciones donde el profesor es Co-Docente, Creador o Responsable aunque no tenga el curso en su horario
     planificacionesExistentes.forEach(p => {
         const k = `${p.curso}___${normalizar(p.asignatura)}`;
+        const kNorm = `${normalizar(p.curso)}___${normalizar(p.asignatura)}`;
         let colabs = [];
         try { 
             colabs = typeof p.docentes_colaboradores === 'string' ? JSON.parse(p.docentes_colaboradores || '[]') : p.docentes_colaboradores; 
@@ -575,10 +719,12 @@ async function obtenerCursosDocente(usuarioEmail, usuarioNombre, anio = 2026) {
                 curso: p.curso,
                 asignatura: p.asignatura,
                 nivel: inferirNivelDesdeCurso(p.curso),
+                clases_semanales: cargaClasesMap.has(kNorm) ? cargaClasesMap.get(kNorm) : null,
                 planificacion_id: p.id,
                 titulo: p.titulo,
                 estado: p.estado,
                 total_unidades: p.total_unidades,
+                avance_semanal: avancePorPlan.get(p.id) || calcularAvanceSemanalUnidades([]),
                 actualizado_en: p.actualizado_en,
                 es_vinculado: false,
                 curso_principal: p.curso,
@@ -599,6 +745,7 @@ async function obtenerCursosDocente(usuarioEmail, usuarioNombre, anio = 2026) {
     return {
         anio: anioNum,
         anno: anioNum,
+        miCargaResumen,
         misAsignaciones,
         todosLosCursos,
         todasLasAsignaturas
@@ -743,24 +890,73 @@ async function obtenerSesionesClasesSemana(curso, asignatura, anio = 2026) {
         }
     });
 
-    const totalBloques = rows.length;
-    // 38 semanas lectivas oficiales MINEDUC
-    const horasAnualesSugeridas = totalBloques > 0 ? (totalBloques * 38) : 0;
+    let cargaRow = null;
+    try {
+        const cursoNormQ = cargaDocenteService.normalizarCursosEntrada(curso)[0] || normalizar(curso);
+        const asigNormQ = cargaDocenteService.normalizarAsignaturaEntrada(asignatura);
+        cargaRow = await queryGet(`
+            SELECT MAX(clases_semanales) AS clases_semanales
+            FROM carga_docente_detalle
+            WHERE anno = ?
+              AND UPPER(TRIM(curso)) = UPPER(TRIM(?))
+              AND (
+                UPPER(TRIM(asignatura)) = UPPER(TRIM(?))
+                OR UPPER(TRIM(asignatura)) = UPPER(TRIM(?))
+              )
+        `, [anioNum, cursoNormQ, asigNormQ, asignatura]);
+    } catch (e) {
+        cargaRow = null;
+    }
 
-    // Si no hay horario cargado, entregar una estructura por defecto basada en la asignatura
-    if (sesiones.length === 0) {
+    const totalBloques = rows.length;
+    const clasesCarga = (cargaRow && parseInt(cargaRow.clases_semanales, 10) > 0)
+        ? parseInt(cargaRow.clases_semanales, 10)
+        : 0;
+    let origen = 'default';
+
+    if (sesiones.length > 0) {
+        origen = 'horarios';
+        if (clasesCarga > sesiones.length) {
+            for (let k = sesiones.length + 1; k <= clasesCarga; k++) {
+                sesiones.push({
+                    numero: k,
+                    dia: '',
+                    bloques: [],
+                    duracion_minutos: 90,
+                    label: `Clase ${k}`
+                });
+            }
+        }
+    } else if (clasesCarga > 0) {
+        origen = 'carga_docente';
+        for (let k = 1; k <= clasesCarga; k++) {
+            sesiones.push({
+                numero: k,
+                dia: '',
+                bloques: [],
+                duracion_minutos: 90,
+                label: `Clase ${k}`
+            });
+        }
+    } else {
         sesiones.push(
-            { numero: 1, dia: 'Lunes', bloques: [1, 2], duracion_minutos: 90, label: 'Clase 1 (90 min)' },
-            { numero: 2, dia: 'Miércoles', bloques: [1, 2], duracion_minutos: 90, label: 'Clase 2 (90 min)' }
+            { numero: 1, dia: '', bloques: [], duracion_minutos: 90, label: 'Clase 1' },
+            { numero: 2, dia: '', bloques: [], duracion_minutos: 90, label: 'Clase 2' }
         );
     }
+
+    // 38 semanas lectivas oficiales MINEDUC
+    const horasAnualesSugeridas = totalBloques > 0
+        ? (totalBloques * 38)
+        : (sesiones.reduce((acc, s) => acc + (s.duracion_minutos / 45), 0) * 38);
 
     return {
         curso,
         asignatura,
         anno: anioNum,
-        bloques_semanales: totalBloques,
-        horas_anuales_sugeridas: horasAnualesSugeridas || (sesiones.reduce((acc, s) => acc + (s.duracion_minutos / 45), 0) * 38),
+        origen,
+        bloques_semanales: totalBloques > 0 ? totalBloques : (clasesCarga > 0 ? clasesCarga * 2 : 0),
+        horas_anuales_sugeridas: horasAnualesSugeridas,
         sesiones
     };
 }
@@ -805,10 +1001,18 @@ async function listarPlanificaciones({ anio = 2026, curso = '', asignatura = '',
     `;
 
     const planes = await queryAll(sql, params);
+    const unidadesAnio = await queryAll(`
+        SELECT u.planificacion_id, u.fecha_inicio, u.fecha_fin, u.desglose_semanal
+        FROM planificaciones_unidades u
+        INNER JOIN planificaciones p ON p.id = u.planificacion_id
+        WHERE p.anio = ?
+    `, [anioNum]);
+    const avancePorPlan = obtenerMapaAvancePorPlan(unidadesAnio);
 
-    // Enriquecer cada plan con la métrica de cobertura básica y parsing de vinculados
+    // Enriquecer cada plan con la métrica de cobertura básica, avance semanal y parsing de vinculados
     for (const p of planes) {
         try { p.cursos_vinculados = JSON.parse(p.cursos_vinculados || '[]'); } catch (e) { p.cursos_vinculados = []; }
+        p.avance_semanal = avancePorPlan.get(p.id) || calcularAvanceSemanalUnidades([]);
         try {
             const cob = await calcularCoberturaCurricular({ anio: p.anio, curso: p.curso, asignatura: p.asignatura, planId: p.id });
             p.cobertura_oas_pct = cob.cobertura_oas_pct;
@@ -2075,33 +2279,74 @@ async function calcularCoberturaCurricular({ anio = 2026, curso, asignatura, pla
 async function obtenerDashboardCoberturaColegio(anio = 2026) {
     const anioNum = parseInt(anio) || 2026;
 
-    // Obtener todos los cursos y asignaturas que tienen o deberían tener planificación
-    const pares = await queryAll(`
-        SELECT DISTINCT curso, asignatura 
-        FROM horarios 
-        WHERE curso IS NOT NULL AND TRIM(curso) != '' AND asignatura IS NOT NULL AND TRIM(asignatura) != ''
-        ORDER BY curso ASC, asignatura ASC
-    `);
+    // Obtener todos los cursos y asignaturas desde horarios (del año), carga docente y planificaciones
+    const [paresHor, paresCarga, planes, unidadesAnio] = await Promise.all([
+        queryAll(`
+            SELECT DISTINCT curso, asignatura, profesor
+            FROM horarios
+            WHERE (anno = ? OR (anno IS NULL AND ? = 2026))
+              AND curso IS NOT NULL AND TRIM(curso) != ''
+              AND asignatura IS NOT NULL AND TRIM(asignatura) != ''
+        `, [anioNum, anioNum]),
+        queryAll(`
+            SELECT curso, asignatura, docente_nombre, clases_semanales
+            FROM carga_docente_detalle
+            WHERE anno = ? AND curso IS NOT NULL AND TRIM(curso) != '' AND asignatura IS NOT NULL AND TRIM(asignatura) != ''
+        `, [anioNum]).catch(() => []),
+        queryAll(`
+            SELECT id, curso, asignatura, cursos_vinculados, estado, docente_responsable, visado_por, visado_fecha, actualizado_en
+            FROM planificaciones
+            WHERE anio = ?
+        `, [anioNum]),
+        queryAll(`
+            SELECT u.planificacion_id, u.fecha_inicio, u.fecha_fin, u.desglose_semanal
+            FROM planificaciones_unidades u
+            INNER JOIN planificaciones p ON p.id = u.planificacion_id
+            WHERE p.anio = ?
+        `, [anioNum])
+    ]);
 
-    // Planificaciones existentes
-    const planes = await queryAll(`
-        SELECT id, curso, asignatura, cursos_vinculados, estado, docente_responsable, visado_por, visado_fecha, actualizado_en 
-        FROM planificaciones 
-        WHERE anio = ?
-    `, [anioNum]);
+    const avancePorPlan = obtenerMapaAvancePorPlan(unidadesAnio);
+    const docenteEsperadoMap = new Map();
+    const paresMap = new Map();
+
+    const registrarPar = (curso, asignatura) => {
+        const k = `${normalizar(curso)}___${normalizar(asignatura)}`;
+        if (!paresMap.has(k)) {
+            paresMap.set(k, { curso, asignatura });
+        }
+        return k;
+    };
+
+    paresHor.forEach(r => {
+        const k = registrarPar(r.curso, r.asignatura);
+        if (r.profesor && !docenteEsperadoMap.has(k)) {
+            docenteEsperadoMap.set(k, r.profesor);
+        }
+    });
+    paresCarga.forEach(r => {
+        const k = registrarPar(r.curso, r.asignatura);
+        if (r.docente_nombre) {
+            docenteEsperadoMap.set(k, `${r.docente_nombre} (Carga)`);
+        }
+    });
 
     const planMap = {};
     planes.forEach(p => {
         let vincs = [];
         try { vincs = JSON.parse(p.cursos_vinculados || '[]'); } catch (e) { vincs = []; }
-        const kPrincipal = `${p.curso}___${normalizar(p.asignatura)}`;
+        const kPrincipal = registrarPar(p.curso, p.asignatura);
         planMap[kPrincipal] = { ...p, es_vinculado: false, curso_principal: p.curso };
 
         vincs.forEach(cVin => {
-            const kVinc = `${cVin}___${normalizar(p.asignatura)}`;
+            const kVinc = registrarPar(cVin, p.asignatura);
             planMap[kVinc] = { ...p, es_vinculado: true, curso_principal: p.curso };
         });
     });
+
+    const pares = Array.from(paresMap.values()).sort((a, b) =>
+        a.curso.localeCompare(b.curso, 'es') || a.asignatura.localeCompare(b.asignatura, 'es')
+    );
 
     const resultados = [];
     let totalConPlan = 0;
@@ -2109,7 +2354,7 @@ async function obtenerDashboardCoberturaColegio(anio = 2026) {
     let sumaPctCobertura = 0;
 
     for (const item of pares) {
-        const k = `${item.curso}___${normalizar(item.asignatura)}`;
+        const k = `${normalizar(item.curso)}___${normalizar(item.asignatura)}`;
         const p = planMap[k] || null;
 
         let cob = {
@@ -2135,12 +2380,14 @@ async function obtenerDashboardCoberturaColegio(anio = 2026) {
             } catch (e) { }
         }
 
+        const avanceSem = p ? (avancePorPlan.get(p.id) || calcularAvanceSemanalUnidades([])) : calcularAvanceSemanalUnidades([]);
+
         resultados.push({
             curso: item.curso,
             asignatura: item.asignatura,
             nivel: inferirNivelDesdeCurso(item.curso),
             planificacion_id: p ? p.id : null,
-            docente_responsable: p ? p.docente_responsable : 'Sin asignar',
+            docente_responsable: p ? p.docente_responsable : (docenteEsperadoMap.get(k) || 'Sin asignar'),
             estado: p ? p.estado : 'Sin planificación',
             es_vinculado: p ? !!p.es_vinculado : false,
             curso_principal: p ? p.curso_principal : null,
@@ -2151,7 +2398,8 @@ async function obtenerDashboardCoberturaColegio(anio = 2026) {
             oas_cubiertos: cob.oas_cubiertos,
             oas_totales_programa: cob.oas_totales_programa,
             evaluaciones_calendarizadas: cob.evaluaciones_calendarizadas,
-            semaforo: cob.semaforo
+            semaforo: cob.semaforo,
+            avance_semanal: avanceSem
         });
     }
 
@@ -3838,6 +4086,61 @@ async function obtenerPlanificadorSemanalDocente(usuario = {}, fechaStr = '', an
         grupo.sesionesHorario = sesionesHorario;
     });
 
+    // 2b. Si no existen bloques en horarios para un curso/asignatura del docente, usar carga_docente_detalle (solo cantidad de clases, sin día fijo)
+    try {
+        const cargaAll = await cargaDocenteService.obtenerCargaDocenteResumenPorEmail(anioNum);
+        const misDetalles = cargaAll.detalles.filter(d => cargaDocenteService.coincideFilaCargaConDocente(d, userEmail, userNombre));
+        misDetalles.forEach(d => {
+            const cClean = (d.curso || '').trim();
+            const aClean = (d.asignatura || '').trim();
+            const normKey = `${normalizar(cClean)}___${normalizar(aClean)}`;
+            const yaExiste = listaCursosAsig.find(g => `${normalizar(g.curso)}___${normalizar(g.asignatura)}` === normKey);
+            const cantClases = Math.max(1, parseInt(d.clases_semanales, 10) || 1);
+            if (!yaExiste) {
+                const sesionesSinDia = [];
+                for (let k = 1; k <= cantClases; k++) {
+                    sesionesSinDia.push({
+                        numero: k,
+                        dia: '',
+                        diaOrden: 99,
+                        fecha: '',
+                        bloques: [],
+                        bloquesTexto: 'Carga docente',
+                        horaInicio: '',
+                        horaFin: '',
+                        horarioTexto: 'Sin día en horario',
+                        duracion: 90,
+                        label: `Clase ${k}`
+                    });
+                }
+                listaCursosAsig.push({
+                    key: `${cClean}___${aClean}`,
+                    curso: cClean,
+                    asignatura: aClean,
+                    profesor: d.docente_nombre || userNombre,
+                    porDia: {},
+                    sesionesHorario: sesionesSinDia
+                });
+            } else if (yaExiste.sesionesHorario.length < cantClases) {
+                for (let k = yaExiste.sesionesHorario.length + 1; k <= cantClases; k++) {
+                    yaExiste.sesionesHorario.push({
+                        numero: k,
+                        dia: '',
+                        diaOrden: 99,
+                        fecha: '',
+                        bloques: [],
+                        bloquesTexto: 'Carga docente',
+                        horaInicio: '',
+                        horaFin: '',
+                        horarioTexto: 'Sin día en horario',
+                        duracion: 90,
+                        label: `Clase ${k}`
+                    });
+                }
+            }
+        });
+    } catch (e) {}
+
     // 3. Cargar planificaciones del año para vincular
     const planesAnio = await queryAll(`
         SELECT p.id, p.titulo, p.curso, p.cursos_vinculados, p.asignatura, p.anio,
@@ -4361,7 +4664,7 @@ async function guardarSesionPlanificadorSemanal(usuario = {}, payload = {}) {
         const nuevasClases = sesiones.map((ses, i) => ({
             numero: ses.numero || (i + 1),
             curso: cursoNorm || ses.curso || '',
-            dia: ses.dia || 'Lunes',
+            dia: ses.dia || '',
             duracion: ses.duracion || 45,
             label: ses.label || `Clase ${ses.numero || (i + 1)}`,
             oas_tags: Array.isArray(ses.oas_tags) ? ses.oas_tags : [],
@@ -4595,6 +4898,7 @@ module.exports = {
     importarUnidadesSemanasExcel,
     generarPlantillaCurriculoExcel,
     calcularFechasInteligentesUnidades,
-    calcularEtiquetaClaseUnidad
+    calcularEtiquetaClaseUnidad,
+    calcularAvanceSemanalUnidades
 };
 

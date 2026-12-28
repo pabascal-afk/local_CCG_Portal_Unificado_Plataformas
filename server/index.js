@@ -335,6 +335,9 @@ if (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) {
       db.get("SELECT * FROM usuarios WHERE email = ?", [email], (err, row) => {
         if (err) return cb(err);
         if (row) {
+          if (row.activo === 0) {
+            return cb(null, false, { message: 'Tu cuenta se encuentra deshabilitada. Contacta al administrador.' });
+          }
           return cb(null, row); // Usuario de la BD (profesor/administrador)
         }
         
@@ -372,7 +375,10 @@ passport.deserializeUser((idOrUser, done) => {
   const id = (idOrUser && idOrUser.id) ? idOrUser.id : idOrUser;
   db.get("SELECT * FROM usuarios WHERE id = ?", [id], (err, row) => {
     if (err) return done(err);
-    if (row) return done(null, row);
+    if (row) {
+      if (row.activo === 0) return done(null, false);
+      return done(null, row);
+    }
     if (typeof idOrUser === 'object') return done(null, idOrUser);
     done(null, null);
   });
@@ -550,6 +556,7 @@ app.post('/api/auth/local', (req, res) => {
     const { email, pin } = req.body;
     db.get("SELECT * FROM usuarios WHERE email = ?", [email.toLowerCase()], (err, row) => {
         if (err || !row) return res.status(404).json({ error: 'No se encontró un usuario con ese correo en la base de datos local.' });
+        if (row.activo === 0) return res.status(403).json({ error: 'Esta cuenta de usuario está deshabilitada.' });
         
         if (!row.pin) {
             return res.status(401).json({ error: 'Este usuario no tiene un PIN configurado. Ingresa primero con Google para configurarlo.' });
@@ -628,6 +635,9 @@ app.get('/api/auth/gas', (req, res) => {
             }
             return res.status(404).send("Debes utilizar una cuenta institucional del colegio (@colegiocerrogrande.cl).");
         }
+        if (row.activo === 0) {
+            return res.status(403).send("Tu cuenta se encuentra deshabilitada por administración.");
+        }
         
         req.login(row, (err) => {
             if (err) return res.status(500).send("Error interno al crear la sesión");
@@ -646,35 +656,170 @@ app.get('/api/auth/gas', (req, res) => {
 // API REST - REEMPLAZO DE APPS SCRIPT
 // ==========================================
 
+// --- Middleware permisos gestión de usuarios ---
+function requireGestionUsuarios(req, res, next) {
+  if (!req.isAuthenticated || !req.isAuthenticated() || !req.user || req.user.esVisitanteInstitucional) {
+    return res.status(401).json({ error: 'No autenticado' });
+  }
+  const rolActivo = (req.user.rol || '').toLowerCase().trim();
+  if (rolActivo.includes('admin') || rolActivo.includes('directiv')) {
+    return next();
+  }
+  db.get("SELECT permisos FROM roles_config WHERE LOWER(TRIM(nombre)) = LOWER(TRIM(?))", [req.user.rol || ''], (err, row) => {
+    if (!err && row && row.permisos) {
+      try {
+        const p = JSON.parse(row.permisos);
+        if (p && (p.gestionarUsuarios === true || p.esAdminGeneral === true)) {
+          return next();
+        }
+      } catch (e) {}
+    }
+    return res.status(403).json({ error: 'Acceso denegado: no tienes permisos para gestionar usuarios o roles.' });
+  });
+}
+
+const cargaDocenteService = require('./services/carga_docente');
+
+function obtenerAnnoActivoDb(cb) {
+  db.get("SELECT anno FROM annos_escolares WHERE estado = 'Activo' ORDER BY anno DESC LIMIT 1", (err, row) => {
+    if (err || !row || !row.anno) return cb(2026);
+    cb(parseInt(row.anno, 10) || 2026);
+  });
+}
+
 // --- Usuarios ---
-app.get('/api/usuarios', (req, res) => {
-  db.all("SELECT * FROM usuarios", (err, rows) => {
-    if (err) return res.status(500).json({error: err.message});
-    res.json(rows);
+app.get('/api/usuarios', requireGestionUsuarios, (req, res) => {
+  obtenerAnnoActivoDb(async (annoActivo) => {
+    try {
+      const usuarios = await new Promise((resolve, reject) => {
+        db.all("SELECT id, email, nombre, rol, activo, pin FROM usuarios ORDER BY nombre ASC", (err, rows) => {
+          if (err) reject(err); else resolve(rows || []);
+        });
+      });
+
+      const keysRows = await new Promise((resolve) => {
+        db.all("SELECT LOWER(TRIM(usuario_email)) AS email, COUNT(*) AS cnt FROM launcher_keys WHERE estado = 'activa' GROUP BY LOWER(TRIM(usuario_email))", (err, rows) => {
+          resolve(err ? [] : (rows || []));
+        });
+      });
+      const keysMap = new Map(keysRows.map(r => [r.email, r.cnt || 0]));
+
+      let cargaData = { resumenes: [], detalles: [] };
+      try {
+        cargaData = await cargaDocenteService.obtenerCargaDocenteResumenPorEmail(annoActivo);
+      } catch (e) {}
+
+      const data = usuarios.map(u => {
+        const em = String(u.email || '').trim().toLowerCase();
+        const resCarga = cargaData.resumenes.find(r => cargaDocenteService.coincideFilaCargaConDocente(r, em, u.nombre));
+        const dets = cargaData.detalles.filter(d => cargaDocenteService.coincideFilaCargaConDocente(d, em, u.nombre));
+        const totalClases = dets.reduce((acc, d) => acc + (parseInt(d.clases_semanales, 10) || 0), 0);
+        return {
+          id: u.id,
+          email: u.email,
+          nombre: u.nombre,
+          rol: u.rol,
+          activo: u.activo === 0 ? 0 : 1,
+          tiene_pin: Boolean(u.pin && String(u.pin).trim()),
+          keys_activas: keysMap.get(em) || 0,
+          horas_contrato: resCarga ? (Number(resCarga.horas_contrato) || 0) : 0,
+          total_clases: totalClases,
+          total_cursos: dets.length,
+          anno_carga: annoActivo
+        };
+      });
+
+      res.json(data);
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
   });
 });
 
-app.post('/api/usuarios', (req, res) => {
-  const { email, nombre, rol } = req.body;
-  db.run("INSERT INTO usuarios (email, nombre, rol) VALUES (?, ?, ?) ON CONFLICT(email) DO UPDATE SET nombre=excluded.nombre, rol=excluded.rol", [email, nombre, rol], function(err) {
-    if (err) return res.status(500).json({error: err.message});
+app.post('/api/usuarios', requireGestionUsuarios, (req, res) => {
+  const emailClean = String(req.body.email || '').trim().toLowerCase();
+  const nombreClean = String(req.body.nombre || '').trim();
+  const rolClean = String(req.body.rol || 'Profesor').trim();
+  const activoVal = (req.body.activo === 0 || req.body.activo === false || req.body.activo === '0') ? 0 : 1;
+  const pinAccion = String(req.body.pin_accion || 'mantener').trim();
+  const pinNuevo = String(req.body.pin_nuevo || '').trim();
+
+  if (!emailClean || !nombreClean) {
+    return res.status(400).json({ error: 'Email y nombre son obligatorios.' });
+  }
+  if (pinAccion === 'actualizar' && (pinNuevo.length < 4 || pinNuevo.length > 8)) {
+    return res.status(400).json({ error: 'El PIN local debe tener entre 4 y 8 caracteres.' });
+  }
+  if (activoVal === 0 && req.user && String(req.user.email || '').toLowerCase() === emailClean) {
+    return res.status(400).json({ error: 'No puedes deshabilitar tu propia cuenta activa.' });
+  }
+
+  db.run(
+    "INSERT INTO usuarios (email, nombre, rol, activo) VALUES (?, ?, ?, ?) ON CONFLICT(email) DO UPDATE SET nombre=excluded.nombre, rol=excluded.rol, activo=excluded.activo",
+    [emailClean, nombreClean, rolClean, activoVal],
+    function(err) {
+      if (err) return res.status(500).json({ error: err.message });
+
+      const finalizar = () => {
+        auditoria.registrarAuditoria({
+          req,
+          modulo: 'Usuarios',
+          accion: 'Guardar Usuario',
+          nivel: 'info',
+          entidad: 'usuarios',
+          entidad_id: emailClean,
+          descripcion: `Docente/usuario guardado: "${nombreClean}" (${emailClean}) con rol [${rolClean}], estado: ${activoVal ? 'Activo' : 'Inactivo'}${pinAccion === 'actualizar' ? ' (PIN actualizado)' : (pinAccion === 'limpiar' ? ' (PIN eliminado)' : '')}`,
+          detalles: { email: emailClean, nombre: nombreClean, rol: rolClean, activo: activoVal, pin_accion: pinAccion }
+        });
+        res.json({ message: 'Usuario guardado correctamente' });
+      };
+
+      if (pinAccion === 'actualizar') {
+        db.run("UPDATE usuarios SET pin = ? WHERE email = ?", [pinNuevo, emailClean], (e2) => {
+          if (e2) return res.status(500).json({ error: e2.message });
+          finalizar();
+        });
+      } else if (pinAccion === 'limpiar') {
+        db.run("UPDATE usuarios SET pin = NULL WHERE email = ?", [emailClean], (e2) => {
+          if (e2) return res.status(500).json({ error: e2.message });
+          finalizar();
+        });
+      } else {
+        finalizar();
+      }
+    }
+  );
+});
+
+app.patch('/api/usuarios/:email/estado', requireGestionUsuarios, (req, res) => {
+  const emailObj = String(req.params.email || '').trim().toLowerCase();
+  const activoVal = (req.body.activo === 1 || req.body.activo === true || req.body.activo === '1') ? 1 : 0;
+  if (!emailObj) return res.status(400).json({ error: 'Email requerido.' });
+  if (activoVal === 0 && req.user && String(req.user.email || '').toLowerCase() === emailObj) {
+    return res.status(400).json({ error: 'No puedes deshabilitar tu propia cuenta.' });
+  }
+  db.run("UPDATE usuarios SET activo = ? WHERE LOWER(email) = ?", [activoVal, emailObj], function(err) {
+    if (err) return res.status(500).json({ error: err.message });
+    if (this.changes === 0) return res.status(404).json({ error: 'Usuario no encontrado.' });
     auditoria.registrarAuditoria({
       req,
       modulo: 'Usuarios',
-      accion: 'Guardar Usuario',
-      nivel: 'info',
+      accion: activoVal ? 'Reactivar Usuario' : 'Deshabilitar Usuario',
+      nivel: activoVal ? 'info' : 'warning',
       entidad: 'usuarios',
-      entidad_id: email,
-      descripcion: `Docente/usuario guardado: "${nombre}" (${email}) con rol [${rol}]`,
-      detalles: { email, nombre, rol }
+      entidad_id: emailObj,
+      descripcion: `Cuenta ${activoVal ? 'reactivada' : 'deshabilitada'}: ${emailObj}`
     });
-    res.json({ message: 'Usuario guardado' });
+    res.json({ success: true, email: emailObj, activo: activoVal });
   });
 });
 
-app.delete('/api/usuarios/:email', (req, res) => {
-  const emailEliminar = req.params.email;
-  db.run("DELETE FROM usuarios WHERE email = ?", [emailEliminar], function(err) {
+app.delete('/api/usuarios/:email', requireGestionUsuarios, (req, res) => {
+  const emailEliminar = String(req.params.email || '').trim().toLowerCase();
+  if (req.user && String(req.user.email || '').toLowerCase() === emailEliminar) {
+    return res.status(400).json({ error: 'No puedes eliminar tu propia cuenta activa.' });
+  }
+  db.run("DELETE FROM usuarios WHERE LOWER(email) = ?", [emailEliminar], function(err) {
     if (err) return res.status(500).json({error: err.message});
     auditoria.registrarAuditoria({
       req,
@@ -1460,17 +1605,18 @@ app.use('/api/calendario', calendarioRouter);
 
 const createLauncherKeysRouter = require('./api/launcher_keys');
 app.use('/api/launcher', createLauncherKeysRouter(db));
+app.use('/api/horarios-carga', require('./api/horarios_carga'));
 
 
 // --- Roles Config ---
-app.get('/api/roles', (req, res) => {
+app.get('/api/roles', isAuthenticated, (req, res) => {
     db.all("SELECT * FROM roles_config", (err, rows) => {
         if (err) return res.status(500).json({error: err.message});
         res.json(rows);
     });
 });
 
-app.post('/api/roles', (req, res) => {
+app.post('/api/roles', requireGestionUsuarios, (req, res) => {
     const { nombre, permisos } = req.body;
     db.run("INSERT INTO roles_config (nombre, permisos) VALUES (?, ?)", [nombre, JSON.stringify(permisos)], function(err) {
         if (err) return res.status(500).json({error: err.message});
@@ -1489,7 +1635,7 @@ app.post('/api/roles', (req, res) => {
     });
 });
 
-app.put('/api/roles/:id', (req, res) => {
+app.put('/api/roles/:id', requireGestionUsuarios, (req, res) => {
     const { nombre, permisos } = req.body;
     db.run("UPDATE roles_config SET nombre = ?, permisos = ? WHERE id = ?", [nombre, JSON.stringify(permisos), req.params.id], function(err) {
         if (err) return res.status(500).json({error: err.message});
@@ -1507,7 +1653,7 @@ app.put('/api/roles/:id', (req, res) => {
     });
 });
 
-app.delete('/api/roles/:id', (req, res) => {
+app.delete('/api/roles/:id', requireGestionUsuarios, (req, res) => {
     db.run("DELETE FROM roles_config WHERE id = ?", [req.params.id], function(err) {
         if (err) return res.status(500).json({error: err.message});
         auditoria.registrarAuditoria({

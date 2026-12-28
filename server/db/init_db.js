@@ -418,6 +418,32 @@ db.serialize(() => {
     )`, () => {});
     db.run("CREATE INDEX IF NOT EXISTS idx_launcher_keys_email ON launcher_keys(usuario_email)", () => {});
     db.run("CREATE INDEX IF NOT EXISTS idx_launcher_keys_device ON launcher_keys(device_id)", () => {});
+    db.run(`CREATE TABLE IF NOT EXISTS carga_docente_resumen (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      anno INTEGER NOT NULL DEFAULT 2026,
+      docente_email TEXT,
+      docente_nombre TEXT NOT NULL,
+      docente_norm TEXT NOT NULL,
+      horas_contrato REAL NOT NULL DEFAULT 0,
+      observaciones TEXT DEFAULT '',
+      actualizado_por TEXT,
+      actualizado_en DATETIME DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(anno, docente_norm)
+    )`, () => {});
+    db.run(`CREATE TABLE IF NOT EXISTS carga_docente_detalle (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      anno INTEGER NOT NULL DEFAULT 2026,
+      docente_email TEXT,
+      docente_nombre TEXT NOT NULL,
+      docente_norm TEXT NOT NULL,
+      curso TEXT NOT NULL,
+      asignatura TEXT NOT NULL,
+      clases_semanales INTEGER NOT NULL DEFAULT 1,
+      actualizado_en DATETIME DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE(anno, docente_norm, curso, asignatura)
+    )`, () => {});
+    db.run("CREATE INDEX IF NOT EXISTS idx_carga_resumen_anno ON carga_docente_resumen(anno, docente_norm)", () => {});
+    db.run("CREATE INDEX IF NOT EXISTS idx_carga_detalle_anno_curso_asig ON carga_docente_detalle(anno, curso, asignatura)", () => {});
     db.run("INSERT OR IGNORE INTO config_global (clave, valor) VALUES ('emails_activados', 'true')", () => {});
     db.run("INSERT OR IGNORE INTO config_global (clave, valor) VALUES ('anno_activo_predeterminado', '2026')", () => {});
     db.run(`INSERT OR IGNORE INTO roles_config (nombre, permisos) VALUES ('Inspectoría', ?)`, [
