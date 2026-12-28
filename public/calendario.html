@@ -3650,17 +3650,31 @@
       const btn = document.getElementById('btnConfirmarImportacion');
       btn.disabled = true; btn.innerText = 'Importando…';
       try {
+        const eventosPayload = importPreviewData.eventos.map(ev => ({
+          fecha: ev.fecha,
+          titulo: ev.titulo,
+          categoria: ev.categoria,
+          bloques: ev.bloques || null,
+          cursos: ev.cursos || 'TODOS',
+          recurso: ev.recurso || null,
+          ubicacion: ev.ubicacion || null,
+          responsable: ev.responsable || null,
+          observaciones: ev.observaciones || null,
+          link_pauta: ev.link_pauta || null
+        }));
         const res = await fetch('/api/calendario/importar/aplicar', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             modo, anio,
-            eventos: importPreviewData.eventos,
+            eventos: eventosPayload,
             categorias: importPreviewData.categorias
           })
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Error al aplicar importación.');
+        const rawText = await res.text();
+        let data = {};
+        try { data = JSON.parse(rawText); } catch (_) { data = { error: `Error HTTP ${res.status}` }; }
+        if (!res.ok) throw new Error(data.error || `Error HTTP ${res.status} al aplicar importación.`);
         cerrarModal('modalImportar');
         Swal.fire('Importación completada', `Insertados: ${data.insertados} · Omitidos: ${data.omitidos}` + (data.eliminados ? ` · Eliminados (${data.anio}): ${data.eliminados}` : ''), 'success');
         cargarTodo();
