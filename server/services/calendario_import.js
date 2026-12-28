@@ -304,15 +304,6 @@ async function inicializarCalendarioDB(dbPath = DEFAULT_DB_PATH) {
     } finally {
         db.close();
     }
-
-    if (feriadosNuevosIds.length > 0) {
-        try {
-            const calendarioIntegraciones = require('./calendario_integraciones');
-            for (const fId of feriadosNuevosIds) {
-                await calendarioIntegraciones.sincronizarDiaSinClases(fId, { excluirAsistencia: true, excluirLibro: true }, usuario, dbPath);
-            }
-        } catch (_) {}
-    }
 }
 
 async function previsualizarExcelCalendario(buffer, dbPath = DEFAULT_DB_PATH) {
@@ -385,15 +376,6 @@ async function previsualizarExcelCalendario(buffer, dbPath = DEFAULT_DB_PATH) {
         });
     } finally {
         db.close();
-    }
-
-    if (feriadosNuevosIds.length > 0) {
-        try {
-            const calendarioIntegraciones = require('./calendario_integraciones');
-            for (const fId of feriadosNuevosIds) {
-                await calendarioIntegraciones.sincronizarDiaSinClases(fId, { excluirAsistencia: true, excluirLibro: true }, usuario, dbPath);
-            }
-        } catch (_) {}
     }
 
     const eventos = [];
