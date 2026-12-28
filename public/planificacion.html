@@ -937,12 +937,12 @@
         <i class="bi bi-person-workspace me-1"></i> Mis Cursos y Planificaciones
       </button>
     </li>
-    <li class="nav-item" id="nav-item-matriz">
+    <li class="nav-item d-none" id="nav-item-matriz">
       <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-matriz" type="button">
         <i class="bi bi-table me-1"></i> Matriz del Colegio & Visado
       </button>
     </li>
-    <li class="nav-item" id="nav-item-cobertura">
+    <li class="nav-item d-none" id="nav-item-cobertura">
       <button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-cobertura" type="button">
         <i class="bi bi-speedometer2 me-1"></i> Dashboard de Cobertura Curricular
       </button>
@@ -1157,7 +1157,7 @@
           <h5 class="fw-bold text-dark mb-0"><i class="bi bi-calendar-event text-primary me-2"></i>Hitos Institucionales y Orientaciones Pedagógicas UTP</h5>
           <p class="text-muted small mb-0">Marca hitos pedagógicos (semanas temáticas, mes STEM, efemérides), segmenta por cursos/asignaturas con exclusiones y brinda lineamientos curriculares y OAs/DUA a los docentes.</p>
         </div>
-        <div class="d-flex gap-2 align-items-center" id="adminHitosBtns">
+        <div class="d-flex gap-2 align-items-center d-none" id="adminHitosBtns">
           <button class="btn btn-sm btn-outline-success" onclick="descargarPlantillaHitos()" title="Descargar formato Excel para carga masiva de hitos">
             <i class="bi bi-file-earmark-excel me-1"></i> Formato XLS
           </button>
@@ -1230,7 +1230,7 @@
           <h6 class="fw-bold text-dark mb-0"><i class="bi bi-collection text-primary me-1"></i> Catálogo de Planes y Programas Vigentes</h6>
           <p class="small text-muted mb-0">Consulta los Objetivos de Aprendizaje oficiales y gestiona planes propios del establecimiento con suplantación de OAs.</p>
         </div>
-        <div class="d-flex gap-2 flex-wrap" id="adminCurriculoBtns">
+        <div class="d-flex gap-2 flex-wrap d-none" id="adminCurriculoBtns">
           <button class="btn btn-sm btn-primary" onclick="abrirModalGestionUnidadesOficiales()" title="Renombrar las Unidades 1 a 4 y reasignar qué OAs pertenecen a cada unidad">
             <i class="bi bi-sliders me-1"></i> Configurar Unidades y OAs por Nivel
           </button>
@@ -3665,16 +3665,30 @@
         if (res.ok) {
           usuarioActual = await res.json();
           const rol = (usuarioActual.rol || '').toLowerCase();
-          const esAdminOCoord = rol.includes('admin') || rol.includes('directiv') || rol.includes('coordinaci');
+          const esAdminOCoord = rol.includes('admin') || rol.includes('directiv') || rol.includes('coordinaci') || rol.includes('utp');
           const esAdminEstricto = rol.includes('admin') || rol.includes('directiv');
-          
-          if (!esAdminOCoord) {
-            document.getElementById('nav-item-matriz').classList.add('d-none');
-            const navCob = document.getElementById('nav-item-cobertura');
+
+          const navMatriz = document.getElementById('nav-item-matriz');
+          const navCob = document.getElementById('nav-item-cobertura');
+          const adminCurr = document.getElementById('adminCurriculoBtns');
+          const adminHitos = document.getElementById('adminHitosBtns');
+
+          if (esAdminOCoord) {
+            if (navMatriz) navMatriz.classList.remove('d-none');
+            if (navCob) navCob.classList.remove('d-none');
+            if (adminCurr) adminCurr.classList.remove('d-none');
+            if (adminHitos) adminHitos.classList.remove('d-none');
+          } else {
+            if (navMatriz) navMatriz.classList.add('d-none');
             if (navCob) navCob.classList.add('d-none');
-            document.getElementById('adminCurriculoBtns').classList.add('d-none');
-            const adminHitos = document.getElementById('adminHitosBtns');
+            if (adminCurr) adminCurr.classList.add('d-none');
             if (adminHitos) adminHitos.classList.add('d-none');
+            const tabMatrizBtn = navMatriz ? navMatriz.querySelector('.nav-link') : null;
+            const tabCobBtn = navCob ? navCob.querySelector('.nav-link') : null;
+            if ((tabMatrizBtn && tabMatrizBtn.classList.contains('active')) || (tabCobBtn && tabCobBtn.classList.contains('active'))) {
+              const btnMisPlanes = document.querySelector('#mainTabs [data-bs-target="#tab-mis-planes"]');
+              if (btnMisPlanes) new bootstrap.Tab(btnMisPlanes).show();
+            }
           }
           const adminMatriz = document.getElementById('adminMatrizActions');
           if (adminMatriz) {
@@ -3735,9 +3749,13 @@
     }
 
     async function recargarDatos() {
+      const rolNorm = ((usuarioActual && usuarioActual.rol) || '').toLowerCase();
+      const esAdminOCoord = rolNorm.includes('admin') || rolNorm.includes('directiv') || rolNorm.includes('coordinaci') || rolNorm.includes('utp');
       await cargarMisCursos();
-      await cargarMatrizColegio();
-      await cargarDashboardCobertura();
+      if (esAdminOCoord) {
+        await cargarMatrizColegio();
+        await cargarDashboardCobertura();
+      }
       await cargarHitosColegio();
       await cargarObjetivosCurriculo();
     }
@@ -3972,6 +3990,10 @@
     // -------------------------------------------------------------
     let planesMatrizCache = [];
     async function cargarMatrizColegio() {
+      const rolNorm = ((usuarioActual && usuarioActual.rol) || '').toLowerCase();
+      const esAdminOCoord = rolNorm.includes('admin') || rolNorm.includes('directiv') || rolNorm.includes('coordinaci') || rolNorm.includes('utp');
+      if (!esAdminOCoord) return;
+
       const tbody = document.getElementById('tablaMatrizBody');
       const curso = document.getElementById('filtroCursoMatriz').value;
       const estado = document.getElementById('filtroEstadoMatriz').value;

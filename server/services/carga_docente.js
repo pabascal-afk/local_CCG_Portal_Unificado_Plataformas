@@ -225,6 +225,51 @@ function resolverDocenteContraUsuarios(emailRaw, nombreRaw, usuariosList = []) {
     };
 }
 
+function generarEmailDesdeNombre(nombre, emailsOcupados = new Set()) {
+    const slugBase = stripAccents(String(nombre || 'docente'))
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '.')
+        .replace(/^\.+|\.+$/g, '')
+        .slice(0, 32) || 'docente';
+    let candidato = `${slugBase}@colegiocerrogrande.cl`;
+    let n = 2;
+    while (emailsOcupados.has(candidato)) {
+        candidato = `${slugBase}.${n}@colegiocerrogrande.cl`;
+        n++;
+    }
+    return candidato;
+}
+
+async function asegurarUsuarioDocente(resolved, usuariosList = []) {
+    if (resolved.usuario_id) {
+        return { ...resolved, usuario_creado: false };
+    }
+    const emailsOcupados = new Set(
+        usuariosList.map(u => String(u.email || '').trim().toLowerCase()).filter(Boolean)
+    );
+    const emailFinal = (resolved.docente_email && !emailsOcupados.has(resolved.docente_email.toLowerCase()))
+        ? resolved.docente_email.toLowerCase()
+        : generarEmailDesdeNombre(resolved.docente_nombre, emailsOcupados);
+
+    const ins = await queryRun(
+        `INSERT INTO usuarios (email, nombre, rol, activo) VALUES (?, ?, 'Profesor', 1) ON CONFLICT(email) DO NOTHING`,
+        [emailFinal, resolved.docente_nombre]
+    );
+    const nuevoUsuario = {
+        id: ins.lastID || null,
+        email: emailFinal,
+        nombre: resolved.docente_nombre
+    };
+    usuariosList.push(nuevoUsuario);
+    return {
+        docente_email: emailFinal,
+        docente_nombre: resolved.docente_nombre,
+        docente_norm: emailFinal,
+        usuario_id: nuevoUsuario.id,
+        usuario_creado: (ins.changes || 0) > 0
+    };
+}
+
 function coincideFilaCargaConDocente(fila, usuarioEmail, usuarioNombre) {
     if (!fila) return false;
     const uEmail = String(usuarioEmail || '').trim().toLowerCase();
@@ -401,7 +446,8 @@ async function guardarCargaDocente({
     }
 
     const usuarios = await queryAll('SELECT id, email, nombre FROM usuarios');
-    const resolved = resolverDocenteContraUsuarios(docente_email, docente_nombre, usuarios);
+    const resolvedBase = resolverDocenteContraUsuarios(docente_email, docente_nombre, usuarios);
+    const resolved = await asegurarUsuarioDocente(resolvedBase, usuarios);
     const horasNum = parseNumeroPositivo(horas_contrato, 0);
 
     const dedup = new Map();
@@ -473,7 +519,8 @@ async function guardarCargaDocente({
         docente_email: resolved.docente_email,
         horas_contrato: horasNum,
         asignaciones_guardadas: detallesFinal.length,
-        total_clases_semanales: detallesFinal.reduce((acc, d) => acc + d.clases_semanales, 0)
+        total_clases_semanales: detallesFinal.reduce((acc, d) => acc + d.clases_semanales, 0),
+        usuario_creado: Boolean(resolved.usuario_creado)
     };
 }
 
@@ -640,6 +687,17 @@ async function importarCargaExcel(buffer, { anno = 2026, modo = 'actualizar_doce
 
     const db = getDb();
     let asignacionesImportadas = 0;
+    let usuariosCreados = 0;
+
+    for (const doc of porDocente.values()) {
+        if (!doc.usuario_id) {
+            const asegurado = await asegurarUsuarioDocente(doc, usuarios);
+            doc.docente_email = asegurado.docente_email;
+            doc.docente_norm = asegurado.docente_norm;
+            doc.usuario_id = asegurado.usuario_id;
+            if (asegurado.usuario_creado) usuariosCreados++;
+        }
+    }
 
     await new Promise((resolve, reject) => {
         db.serialize(() => {
@@ -688,6 +746,7 @@ async function importarCargaExcel(buffer, { anno = 2026, modo = 'actualizar_doce
         modo,
         docentes_importados: porDocente.size,
         asignaciones_importadas: asignacionesImportadas,
+        usuarios_creados: usuariosCreados,
         advertencias: advertencias.slice(0, 30)
     };
 }

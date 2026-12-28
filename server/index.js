@@ -102,6 +102,8 @@ db.serialize(() => {
   db.run("ALTER TABLE planificaciones_unidades ADD COLUMN tags TEXT DEFAULT '[]'", () => {});
   db.run("ALTER TABLE horarios ADD COLUMN anno INTEGER DEFAULT 2026", () => {});
   db.run("ALTER TABLE usuarios ADD COLUMN activo INTEGER DEFAULT 1", () => {});
+  db.run("ALTER TABLE usuarios ADD COLUMN archivado INTEGER DEFAULT 0", () => {});
+  db.run("ALTER TABLE usuarios ADD COLUMN archivado_en DATETIME", () => {});
   db.run(`CREATE TABLE IF NOT EXISTS launcher_keys (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     key_code TEXT UNIQUE NOT NULL,
@@ -692,7 +694,7 @@ app.get('/api/usuarios', requireGestionUsuarios, (req, res) => {
   obtenerAnnoActivoDb(async (annoActivo) => {
     try {
       const usuarios = await new Promise((resolve, reject) => {
-        db.all("SELECT id, email, nombre, rol, activo, pin FROM usuarios ORDER BY nombre ASC", (err, rows) => {
+        db.all("SELECT id, email, nombre, rol, activo, archivado, archivado_en, pin FROM usuarios ORDER BY nombre ASC", (err, rows) => {
           if (err) reject(err); else resolve(rows || []);
         });
       });
@@ -720,6 +722,8 @@ app.get('/api/usuarios', requireGestionUsuarios, (req, res) => {
           nombre: u.nombre,
           rol: u.rol,
           activo: u.activo === 0 ? 0 : 1,
+          archivado: u.archivado === 1 ? 1 : 0,
+          archivado_en: u.archivado_en || null,
           tiene_pin: Boolean(u.pin && String(u.pin).trim()),
           keys_activas: keysMap.get(em) || 0,
           horas_contrato: resCarga ? (Number(resCarga.horas_contrato) || 0) : 0,
@@ -798,7 +802,10 @@ app.patch('/api/usuarios/:email/estado', requireGestionUsuarios, (req, res) => {
   if (activoVal === 0 && req.user && String(req.user.email || '').toLowerCase() === emailObj) {
     return res.status(400).json({ error: 'No puedes deshabilitar tu propia cuenta.' });
   }
-  db.run("UPDATE usuarios SET activo = ? WHERE LOWER(email) = ?", [activoVal, emailObj], function(err) {
+  const sql = activoVal === 1
+    ? "UPDATE usuarios SET activo = 1, archivado = 0, archivado_en = NULL WHERE LOWER(email) = ?"
+    : "UPDATE usuarios SET activo = 0 WHERE LOWER(email) = ?";
+  db.run(sql, [emailObj], function(err) {
     if (err) return res.status(500).json({ error: err.message });
     if (this.changes === 0) return res.status(404).json({ error: 'Usuario no encontrado.' });
     auditoria.registrarAuditoria({
@@ -810,7 +817,33 @@ app.patch('/api/usuarios/:email/estado', requireGestionUsuarios, (req, res) => {
       entidad_id: emailObj,
       descripcion: `Cuenta ${activoVal ? 'reactivada' : 'deshabilitada'}: ${emailObj}`
     });
-    res.json({ success: true, email: emailObj, activo: activoVal });
+    res.json({ success: true, email: emailObj, activo: activoVal, archivado: activoVal ? 0 : undefined });
+  });
+});
+
+app.patch('/api/usuarios/:email/archivar', requireGestionUsuarios, (req, res) => {
+  const emailObj = String(req.params.email || '').trim().toLowerCase();
+  const archivar = (req.body.archivado === 1 || req.body.archivado === true || req.body.archivado === '1') ? 1 : 0;
+  if (!emailObj) return res.status(400).json({ error: 'Email requerido.' });
+  if (archivar === 1 && req.user && String(req.user.email || '').toLowerCase() === emailObj) {
+    return res.status(400).json({ error: 'No puedes archivar tu propia cuenta.' });
+  }
+  const sql = archivar === 1
+    ? "UPDATE usuarios SET archivado = 1, activo = 0, archivado_en = CURRENT_TIMESTAMP WHERE LOWER(email) = ?"
+    : "UPDATE usuarios SET archivado = 0, archivado_en = NULL WHERE LOWER(email) = ?";
+  db.run(sql, [emailObj], function(err) {
+    if (err) return res.status(500).json({ error: err.message });
+    if (this.changes === 0) return res.status(404).json({ error: 'Usuario no encontrado.' });
+    auditoria.registrarAuditoria({
+      req,
+      modulo: 'Usuarios',
+      accion: archivar ? 'Archivar Usuario' : 'Desarchivar Usuario',
+      nivel: archivar ? 'warning' : 'info',
+      entidad: 'usuarios',
+      entidad_id: emailObj,
+      descripcion: `Usuario ${archivar ? 'archivado (conservado en histórico)' : 'restaurado desde archivo'}: ${emailObj}`
+    });
+    res.json({ success: true, email: emailObj, archivado: archivar, activo: archivar ? 0 : undefined });
   });
 });
 

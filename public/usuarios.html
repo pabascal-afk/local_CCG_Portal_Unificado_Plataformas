@@ -129,9 +129,11 @@
         <div class="col-6 col-md-2">
           <label class="form-label small fw-semibold text-muted mb-1">Estado</label>
           <select id="filtroEstadoUsuarios" class="form-select form-select-sm" onchange="paginaActual = 1; renderizarUsuarios()">
-            <option value="todos">Todos</option>
+            <option value="no_archivados" selected>No archivados</option>
+            <option value="todos">Todos (incl. archivados)</option>
             <option value="activos">Solo Activos</option>
             <option value="inactivos">Solo Inactivos</option>
+            <option value="archivados">Solo Archivados</option>
           </select>
         </div>
         <div class="col-6 col-md-2">
@@ -544,14 +546,15 @@
 
     function actualizarKpis() {
       const total = usuariosCache.length;
-      const activos = usuariosCache.filter(u => u.activo !== 0).length;
-      const inactivos = total - activos;
-      const docentes = usuariosCache.filter(u => rolCanonico(u.rol) === 'Profesor').length;
-      const gestion = total - docentes;
+      const archivados = usuariosCache.filter(u => u.archivado === 1).length;
+      const activos = usuariosCache.filter(u => u.activo !== 0 && u.archivado !== 1).length;
+      const inactivos = usuariosCache.filter(u => u.activo === 0 && u.archivado !== 1).length;
+      const docentes = usuariosCache.filter(u => rolCanonico(u.rol) === 'Profesor' && u.archivado !== 1).length;
+      const gestion = usuariosCache.filter(u => rolCanonico(u.rol) !== 'Profesor' && u.archivado !== 1).length;
 
       document.getElementById('kpiTotalUsuarios').innerText = total;
       document.getElementById('kpiActivosUsuarios').innerText = activos;
-      document.getElementById('kpiInactivosSub').innerText = `(${inactivos} inact.)`;
+      document.getElementById('kpiInactivosSub').innerText = `(${inactivos} inact. · ${archivados} arch.)`;
       document.getElementById('kpiDocentesUsuarios').innerText = docentes;
       document.getElementById('kpiGestionUsuarios').innerText = gestion;
     }
@@ -562,7 +565,7 @@
       if (tipo === 'todos') {
         document.getElementById('kpiCardTodos').classList.add('active');
         document.getElementById('filtroRolUsuarios').value = 'todos';
-        document.getElementById('filtroEstadoUsuarios').value = 'todos';
+        document.getElementById('filtroEstadoUsuarios').value = 'no_archivados';
       } else if (tipo === 'activos') {
         document.getElementById('kpiCardActivos').classList.add('active');
         document.getElementById('filtroEstadoUsuarios').value = 'activos';
@@ -580,7 +583,7 @@
     function limpiarFiltrosUsuarios() {
       document.getElementById('filtroBusquedaUsuarios').value = '';
       document.getElementById('filtroRolUsuarios').value = 'todos';
-      document.getElementById('filtroEstadoUsuarios').value = 'todos';
+      document.getElementById('filtroEstadoUsuarios').value = 'no_archivados';
       document.getElementById('filtroExtraUsuarios').value = 'todos';
       document.getElementById('ordenUsuarios').value = 'nombre_asc';
       kpiActivo = 'todos';
@@ -603,8 +606,10 @@
         if (q && !normTexto(u.nombre).includes(q) && !normTexto(u.email).includes(q)) return false;
         if (kpiActivo === 'gestion' && rc === 'Profesor') return false;
         if (fRol !== 'todos' && rc !== fRol) return false;
-        if (fEst === 'activos' && u.activo === 0) return false;
-        if (fEst === 'inactivos' && u.activo !== 0) return false;
+        if (fEst === 'no_archivados' && u.archivado === 1) return false;
+        if (fEst === 'activos' && (u.activo === 0 || u.archivado === 1)) return false;
+        if (fEst === 'inactivos' && (u.activo !== 0 || u.archivado === 1)) return false;
+        if (fEst === 'archivados' && u.archivado !== 1) return false;
         if (fExtra === 'con_carga' && !(u.horas_contrato > 0 || u.total_clases > 0)) return false;
         if (fExtra === 'sin_carga' && (u.horas_contrato > 0 || u.total_clases > 0)) return false;
         if (fExtra === 'con_pin' && !u.tiene_pin) return false;
@@ -643,7 +648,8 @@
         const rc = rolCanonico(u.rol);
         const ini = obtenerIniciales(u.nombre, u.email);
         const avBg = colorAvatar(u.email || u.nombre);
-        const esActivo = u.activo !== 0;
+        const esActivo = u.activo !== 0 && u.archivado !== 1;
+        const esArchivado = u.archivado === 1;
 
         const cargaHtml = (u.horas_contrato > 0 || u.total_clases > 0)
           ? `<span class="badge bg-primary-subtle text-primary border border-primary-subtle" title="${u.total_cursos || 0} curso(s) asignado(s)">
@@ -675,14 +681,19 @@
           <td class="text-center">${cargaHtml}</td>
           <td class="text-center">${segHtml}</td>
           <td class="text-center">
-            <div class="form-check form-switch d-inline-flex align-items-center gap-1 m-0">
-              <input class="form-check-input" type="checkbox" ${esActivo ? 'checked' : ''} onchange="toggleEstadoUsuarioIdx(${origIdx}, this.checked)">
-              <span class="small fw-semibold ${esActivo ? 'text-success' : 'text-danger'}">${esActivo ? 'Activo' : 'Inactivo'}</span>
-            </div>
+            ${esArchivado
+              ? `<span class="badge bg-secondary-subtle text-secondary border" title="${escHtml(u.archivado_en ? 'Archivado: ' + u.archivado_en : 'Usuario archivado')}"><i class="bi bi-archive me-1"></i>Archivado</span>`
+              : `<div class="form-check form-switch d-inline-flex align-items-center gap-1 m-0">
+                   <input class="form-check-input" type="checkbox" ${esActivo ? 'checked' : ''} onchange="toggleEstadoUsuarioIdx(${origIdx}, this.checked)">
+                   <span class="small fw-semibold ${esActivo ? 'text-success' : 'text-danger'}">${esActivo ? 'Activo' : 'Inactivo'}</span>
+                 </div>`}
           </td>
           <td class="text-end text-nowrap">
             <button class="btn btn-sm btn-outline-dark me-1" title="Keys y Dispositivos" onclick="abrirModalKeysIdx(${origIdx})"><i class="bi bi-key"></i></button>
             <button class="btn btn-sm btn-outline-primary me-1" title="Editar usuario" onclick="editarUsuarioIdx(${origIdx})"><i class="bi bi-pencil"></i></button>
+            ${esArchivado
+              ? `<button class="btn btn-sm btn-outline-success me-1" title="Restaurar del archivo" onclick="archivarUsuarioIdx(${origIdx}, 0)"><i class="bi bi-arrow-counterclockwise"></i></button>`
+              : (!esActivo ? `<button class="btn btn-sm btn-outline-warning me-1" title="Archivar usuario (no se borra)" onclick="archivarUsuarioIdx(${origIdx}, 1)"><i class="bi bi-archive"></i></button>` : '')}
             <button class="btn btn-sm btn-outline-danger" title="Eliminar usuario" onclick="eliminarUsuarioIdx(${origIdx})"><i class="bi bi-trash"></i></button>
           </td>
         </tr>`;
@@ -795,12 +806,46 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'No se pudo cambiar el estado');
         u.activo = nuevoActivo ? 1 : 0;
+        if (nuevoActivo) { u.archivado = 0; u.archivado_en = null; }
         actualizarKpis();
         renderizarUsuarios();
         Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: nuevoActivo ? 'Usuario reactivado' : 'Usuario deshabilitado', showConfirmButton: false, timer: 1600 });
       } catch (err) {
         Swal.fire('Error', err.message, 'error');
         renderizarUsuarios();
+      }
+    }
+
+    async function archivarUsuarioIdx(idx, archivadoVal) {
+      const u = usuariosCache[idx];
+      if (!u) return;
+      if (archivadoVal === 1) {
+        const conf = await Swal.fire({
+          title: '¿Archivar usuario?',
+          text: `${u.nombre} (${u.email}) quedará oculto de la vista principal pero NO se borrará ni perderá historial.`,
+          icon: 'question',
+          showCancelButton: true,
+          confirmButtonColor: '#d97706',
+          confirmButtonText: 'Sí, archivar',
+          cancelButtonText: 'Cancelar'
+        });
+        if (!conf.isConfirmed) return;
+      }
+      try {
+        const res = await fetch('/api/usuarios/' + encodeURIComponent(u.email) + '/archivar', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ archivado: archivadoVal ? 1 : 0 })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'No se pudo actualizar el archivo');
+        u.archivado = archivadoVal ? 1 : 0;
+        if (archivadoVal) u.activo = 0;
+        actualizarKpis();
+        renderizarUsuarios();
+        Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: archivadoVal ? 'Usuario archivado' : 'Usuario restaurado', showConfirmButton: false, timer: 1600 });
+      } catch (err) {
+        Swal.fire('Error', err.message, 'error');
       }
     }
 

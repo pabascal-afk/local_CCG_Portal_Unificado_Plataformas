@@ -134,8 +134,11 @@ router.post('/mi-semana-planificador/guardar', async (req, res) => {
     }
 });
 
-// 2. Listado de planificaciones con filtros
+// 2. Listado de planificaciones con filtros (Exclusivo Administradores y Coordinadores)
 router.get('/', async (req, res) => {
+    if (!req.esAdminOCoordinacion) {
+        return res.status(403).json({ error: 'Acceso denegado: la Matriz del Colegio es exclusiva para Administración y Coordinación.' });
+    }
     try {
         const planes = await planificacion.listarPlanificaciones(req.query);
         res.json(planes);
@@ -147,13 +150,10 @@ router.get('/', async (req, res) => {
 // 3. Dashboard general de cobertura curricular del colegio (Exclusivo Administradores y Coordinadores)
 router.get('/cobertura/colegio', async (req, res) => {
     try {
-        const user = req.user || (req.session && req.session.user) || {
-            rol: req.headers['x-user-role'] || (req.query.user_rol || '')
-        };
-        const rolNorm = (user.rol || '').toLowerCase().trim();
+        const rolNorm = ((req.user && req.user.rol) || req.headers['x-user-role'] || '').toLowerCase().trim();
         const esAdminOCoord = rolNorm.includes('admin') || rolNorm.includes('directiv') || rolNorm.includes('coordinaci') || rolNorm.includes('utp');
 
-        if (req.headers['x-user-role'] && !esAdminOCoord) {
+        if (!esAdminOCoord) {
             return res.status(403).json({ error: "Acceso denegado: El dashboard de cobertura curricular es exclusivo para Administradores y Coordinadores." });
         }
 

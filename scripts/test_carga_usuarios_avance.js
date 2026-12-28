@@ -111,7 +111,10 @@ async function runTests() {
         xlsx.utils.book_append_sheet(wbC, wsC, 'Carga_Docente');
         const resImpC = await cargaService.importarCargaExcel(xlsx.write(wbC, { type: 'buffer', bookType: 'xlsx' }), { anno: TEST_ANNO, modo: 'actualizar_docentes' });
         assert.strictEqual(resImpC.asignaciones_importadas, 2, '5to básico debe expandirse a A y B');
-        console.log('OK: Carga manual y XLSX con expansión de nivel');
+        assert.strictEqual(resImpC.usuarios_creados, 1, 'Debe crear usuario faltante desde la carga');
+        const uAuto = await dbGet(db, 'SELECT email, nombre, rol, activo FROM usuarios WHERE nombre = ?', ['Profe Expand 2099']);
+        assert(uAuto && uAuto.rol === 'Profesor' && uAuto.activo === 1, 'Usuario auto-creado debe quedar activo con rol Profesor');
+        console.log('OK: Carga manual y XLSX con expansión de nivel + auto-creación de usuario');
 
         // 3. Hybrid sessions: sin horarios -> carga docente (sin día)
         const sesSinHor = await planService.obtenerSesionesClasesSemana('5° BASICO A', 'MATEMATICA', TEST_ANNO);
@@ -228,7 +231,7 @@ async function runTests() {
         await cargaService.vaciarHorariosAnno(TEST_ANNO).catch(() => {});
         await dbRun(db, 'DELETE FROM carga_docente_detalle WHERE anno = ?', [TEST_ANNO]).catch(() => {});
         await dbRun(db, 'DELETE FROM carga_docente_resumen WHERE anno = ?', [TEST_ANNO]).catch(() => {});
-        await dbRun(db, 'DELETE FROM usuarios WHERE email = ?', [TEST_EMAIL]).catch(() => {});
+        await dbRun(db, 'DELETE FROM usuarios WHERE email = ? OR nombre = ?', [TEST_EMAIL, 'Profe Expand 2099']).catch(() => {});
         db.close();
     }
 }
