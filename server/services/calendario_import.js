@@ -744,6 +744,91 @@ async function generarPlantillaCalendarioXlsx({ incluirDatosActuales = false, an
     return xlsx.write(wb, { type: 'buffer', bookType: 'xlsx' });
 }
 
+async function vaciarAnioCalendario({ anio, limpiarIntegraciones = false } = {}, req = null, usuario = null, dbPath = DEFAULT_DB_PATH) {
+    const anioNum = parseInt(anio, 10);
+    if (!anioNum || anioNum < 2000 || anioNum > 2100) {
+        throw new Error('Debe especificar un año válido (entre 2000 y 2100).');
+    }
+
+    const db = openDb(dbPath);
+    let eliminados = 0;
+    let integracionesLimpiadas = 0;
+
+    try {
+        await queryRun(db, 'BEGIN IMMEDIATE TRANSACTION');
+
+        const rows = await queryAll(
+            db,
+            `SELECT id, fecha FROM eventos WHERE fecha LIKE ? OR fecha LIKE ?`,
+            [`${anioNum}-%`, `%/${anioNum}%`]
+        );
+        const ids = rows.map(r => r.id).filter(Boolean);
+
+        if (limpiarIntegraciones && ids.length > 0) {
+            const placeholders = ids.map(() => '?').join(',');
+            const asistRows = await queryAll(db, `SELECT fecha FROM asistencia_dias_especiales WHERE evento_calendario_id IN (${placeholders})`, ids).catch(() => []);
+
+            for (const sql of [
+                `DELETE FROM planificaciones_hitos WHERE evento_calendario_id IN (${placeholders})`,
+                `DELETE FROM evaluaciones WHERE evento_calendario_id IN (${placeholders})`,
+                `DELETE FROM actividades WHERE evento_calendario_id IN (${placeholders})`,
+                `DELETE FROM asistencia_dias_especiales WHERE evento_calendario_id IN (${placeholders})`
+            ]) {
+                try {
+                    const r = await queryRun(db, sql, ids);
+                    integracionesLimpiadas += r.changes || 0;
+                } catch (_) {}
+            }
+
+            if (asistRows.length > 0) {
+                const dmys = new Set(asistRows.map(a => {
+                    const m = String(a.fecha || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+                    return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
+                }).filter(Boolean));
+                if (dmys.size > 0) {
+                    const rowLib = await queryAll(db, `SELECT valor FROM libro_config WHERE clave = 'dias_excluidos'`).catch(() => []);
+                    if (rowLib.length > 0 && rowLib[0].valor) {
+                        try {
+                            const filtered = JSON.parse(rowLib[0].valor).filter(d => !dmys.has(String(d).trim()));
+                            await queryRun(db, `UPDATE libro_config SET valor = ? WHERE clave = 'dias_excluidos'`, [JSON.stringify(filtered)]);
+                        } catch (_) {}
+                    }
+                }
+            }
+        }
+
+        if (ids.length > 0) {
+            const placeholders = ids.map(() => '?').join(',');
+            const delRes = await queryRun(db, `DELETE FROM eventos WHERE id IN (${placeholders})`, ids);
+            eliminados = delRes.changes || 0;
+        }
+
+        await queryRun(db, 'COMMIT');
+    } catch (err) {
+        try { await queryRun(db, 'ROLLBACK'); } catch (_) {}
+        throw err;
+    } finally {
+        db.close();
+    }
+
+    if (req || usuario) {
+        try {
+            auditoria.registrarAuditoria({
+                req,
+                usuario,
+                modulo: 'Calendario',
+                accion: 'Vaciar Año Calendario',
+                nivel: 'warning',
+                entidad: 'eventos',
+                descripcion: `Se vació el año ${anioNum} del Calendario Académico (${eliminados} eventos eliminados${limpiarIntegraciones ? `, ${integracionesLimpiadas} registros vinculados limpiados` : ''}).`,
+                detalles: { anio: anioNum, eliminados, limpiarIntegraciones, integracionesLimpiadas }
+            });
+        } catch (_) {}
+    }
+
+    return { anio: anioNum, eliminados, integracionesLimpiadas };
+}
+
 module.exports = {
     CATEGORIAS_BASE,
     parsearFechaCeldaExcel,
@@ -752,5 +837,6 @@ module.exports = {
     inicializarCalendarioDB,
     previsualizarExcelCalendario,
     aplicarImportacionCalendario,
-    generarPlantillaCalendarioXlsx
+    generarPlantillaCalendarioXlsx,
+    vaciarAnioCalendario
 };

@@ -1237,6 +1237,9 @@
               <button type="button" class="dropdown-item-cal editor-only admin-full-only" onclick="toggleSelectMode()">
                 <i class="bi bi-check2-square"></i> Seleccionar por lote
               </button>
+              <button type="button" class="dropdown-item-cal editor-only admin-full-only" style="color:#dc2626;" onclick="abrirModalVaciarAnio()">
+                <i class="bi bi-trash3"></i> Vaciar año del calendario…
+              </button>
               <div class="dropdown-sep"></div>
               <div style="padding:6px 10px; font-size:11.5px; color:#64748b;" id="usuarioInfoMenu"></div>
             </div>
@@ -3682,6 +3685,74 @@
         Swal.fire('Error al importar', err.message, 'error');
       } finally {
         btn.disabled = false; btn.innerText = 'Importar eventos';
+      }
+    }
+
+    async function abrirModalVaciarAnio() {
+      if (!esEditor || categoriasPermitidas !== '*') return;
+      document.getElementById('menuMas').classList.add('hidden');
+
+      const conteoPorAnio = {};
+      eventos.forEach(ev => {
+        if (ev.anio) conteoPorAnio[ev.anio] = (conteoPorAnio[ev.anio] || 0) + 1;
+      });
+      const anios = Array.from(new Set([...Object.keys(conteoPorAnio).map(Number), anioVisible, HOY_OBJ.getFullYear()])).sort((a, b) => a - b);
+      const opciones = anios.map(a => `<option value="${a}" ${a === anioVisible ? 'selected' : ''}>${a} (${conteoPorAnio[a] || 0} eventos)</option>`).join('');
+
+      const { value: formVal } = await Swal.fire({
+        title: 'Vaciar año del calendario',
+        icon: 'warning',
+        html: `
+          <div style="text-align:left;font-size:13px;">
+            <p style="margin:0 0 10px;color:#475569;">Elimina todos los eventos del año seleccionado para volver a cargar o empezar de cero.</p>
+            <label class="field-label">Año a vaciar</label>
+            <select id="swal-vaciar-anio" class="form-control" style="margin-bottom:10px;">${opciones}</select>
+            <label style="display:flex;align-items:flex-start;gap:7px;background:#fff7ed;border:1px solid #fed7aa;padding:8px 10px;border-radius:7px;font-size:12px;color:#9a3412;margin-bottom:10px;cursor:pointer;">
+              <input type="checkbox" id="swal-vaciar-integ" style="margin-top:2px;">
+              <span>Limpiar también vínculos creados desde esos eventos en Planificación Curricular, Cal. Pruebas y Asistencia/Libro.</span>
+            </label>
+            <label class="field-label">Escribe el año para confirmar</label>
+            <input id="swal-vaciar-confirm" class="form-control" placeholder="Ej: ${anioVisible}" autocomplete="off">
+          </div>`,
+        showCancelButton: true,
+        confirmButtonColor: '#dc2626',
+        confirmButtonText: 'Vaciar año',
+        cancelButtonText: 'Cancelar',
+        preConfirm: () => {
+          const anioSel = document.getElementById('swal-vaciar-anio').value;
+          const typed = document.getElementById('swal-vaciar-confirm').value.trim();
+          if (typed !== String(anioSel)) {
+            Swal.showValidationMessage(`Escribe "${anioSel}" para confirmar el borrado.`);
+            return false;
+          }
+          return {
+            anio: parseInt(anioSel, 10),
+            limpiarIntegraciones: document.getElementById('swal-vaciar-integ').checked
+          };
+        }
+      });
+
+      if (!formVal) return;
+      try {
+        const res = await fetch('/api/calendario/vaciar-anio', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(formVal)
+        });
+        const rawText = await res.text();
+        let data = {};
+        try { data = JSON.parse(rawText); } catch (_) { data = { error: `Error HTTP ${res.status}` }; }
+        if (!res.ok) throw new Error(data.error || 'No se pudo vaciar el año.');
+
+        Swal.fire(
+          'Año vaciado',
+          `Se eliminaron ${data.eliminados} evento(s) del año ${data.anio}` +
+          (data.integracionesLimpiadas ? ` y ${data.integracionesLimpiadas} registro(s) vinculados.` : '.'),
+          'success'
+        );
+        cargarTodo();
+      } catch (err) {
+        Swal.fire('Error', err.message, 'error');
       }
     }
   </script>

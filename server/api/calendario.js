@@ -121,6 +121,15 @@ router.post('/importar/aplicar', requireAdminCalendario, async (req, res) => {
     }
 });
 
+router.post('/vaciar-anio', requireAdminCalendario, async (req, res) => {
+    try {
+        const result = await calendarioImport.vaciarAnioCalendario(req.body || {}, req, req.user);
+        res.json({ success: true, ...result });
+    } catch (e) {
+        res.status(400).json({ error: e.message });
+    }
+});
+
 // --- INTEGRACIONES TRANSVERSALES DESDE CALENDARIO ---
 router.get('/integraciones/sugerir-hito/:eventoId', requireAdminCalendario, async (req, res) => {
     try {
