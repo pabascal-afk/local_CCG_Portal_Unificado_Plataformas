@@ -706,15 +706,6 @@ async function generarPlantillaCalendarioXlsx({ incluirDatosActuales = false, an
         db.close();
     }
 
-    if (feriadosNuevosIds.length > 0) {
-        try {
-            const calendarioIntegraciones = require('./calendario_integraciones');
-            for (const fId of feriadosNuevosIds) {
-                await calendarioIntegraciones.sincronizarDiaSinClases(fId, { excluirAsistencia: true, excluirLibro: true }, usuario, dbPath);
-            }
-        } catch (_) {}
-    }
-
     const headerDatos = ['Fecha', 'Evento', 'Tipo', 'Bloquea evaluaciones', 'Bloques sin evaluaciones', 'Cursos', 'Recurso', 'Sala / Modalidad', 'Responsable', 'Observaciones', 'Enlace Pauta'];
     const datosAoA = [headerDatos];
 
