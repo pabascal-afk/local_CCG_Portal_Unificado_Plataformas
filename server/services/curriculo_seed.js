@@ -8,7 +8,7 @@
 const path = require('path');
 const xlsx = require('xlsx');
 
-const CURRICULO_SEED_VERSION = '2026.5-MINEDUC-OFICIAL-B3';
+const CURRICULO_SEED_VERSION = '2026.7-MINEDUC-OFICIAL-COMPLETO';
 
 function extraerArregloCurriculo(mod, propName) {
   if (Array.isArray(mod)) return mod;
@@ -29,15 +29,16 @@ const ESPECIALIDADES_CURRICULO = extraerArregloCurriculo(require('./curriculo_da
 // -------------------------------------------------------------
 const HABILIDADES_POR_ASIGNATURA = {
   'LENGUAJE Y COMUNICACION': [
-    { nombre: 'Comprensión lectora', descripcion: 'Localizar información explícita e implícita, interpretar sentido global, inferir significados y reflexionar críticamente sobre textos literarios y no literarios.' },
-    { nombre: 'Producción escrita', descripcion: 'Planificar, redactar, revisar y editar textos narrativos, informativos y argumentativos cohesionados y coherentes.' },
+    { nombre: 'Comprensión lectora', descripcion: 'Localizar información explícita e implícita, interpretar sentido global, inferir significados y reflexionar sobre textos literarios y no literarios.' },
+    { nombre: 'Producción escrita', descripcion: 'Planificar, escribir, revisar y editar textos narrativos e informativos adecuados al propósito y destinatario, con coherencia y cohesión.' },
     { nombre: 'Comunicación oral', descripcion: 'Expresar ideas con claridad, fluidez y adecuación pragmática en diversas situaciones comunicativas, y escuchar comprensiva y empáticamente.' },
     { nombre: 'Investigación y uso de fuentes', descripcion: 'Buscar, seleccionar, evaluar y registrar información de diversas fuentes impresas y digitales citando adecuadamente.' }
   ],
   'LENGUA Y LITERATURA': [
     { nombre: 'Comprensión e interpretación crítica', descripcion: 'Interpretar textos literarios y discursos públicos evaluando recursos estéticos, posturas ideológicas y visiones de mundo.' },
     { nombre: 'Escritura argumentativa e investigativa', descripcion: 'Elaborar textos académicos y ensayos bien estructurados, fundamentando tesis con evidencia rigurosa.' },
-    { nombre: 'Diálogo y debate argumentativo', descripcion: 'Participar constructivamente en debates y exposiciones orales, rebatiendo argumentos con respeto y rigor.' }
+    { nombre: 'Diálogo y debate argumentativo', descripcion: 'Participar constructivamente en debates y exposiciones orales, rebatiendo argumentos con respeto y rigor.' },
+    { nombre: 'Investigación en lengua y literatura', descripcion: 'Delimitar temas, seleccionar y evaluar críticamente la confiabilidad de fuentes impresas y digitales, y sintetizar hallazgos con rigor.' }
   ],
   'MATEMATICA': [
     { nombre: 'Resolver problemas', descripcion: 'Comprender situaciones problemáticas, seleccionar y adaptar estrategias heurísticas, verificar resultados y comunicar soluciones.' },
