@@ -8,7 +8,7 @@
 const path = require('path');
 const xlsx = require('xlsx');
 
-const CURRICULO_SEED_VERSION = '2026.13-MINEDUC-FDHC-E-IMPORTADORES';
+const CURRICULO_SEED_VERSION = '2026.14-MINEDUC-PARVULARIA-BCEP';
 
 const {
   obtenerHabilidadesOficiales: obtenerHabilidadesMapper,
@@ -30,6 +30,9 @@ const INGLES_CURRICULO = extraerArregloCurriculo(require('./curriculo_data/ingle
 const ESPECIALIDADES_CURRICULO = extraerArregloCurriculo(require('./curriculo_data/especialidades'), 'ESPECIALIDADES_CURRICULO');
 const DIFERENCIADOS_MAT_CIEN = extraerArregloCurriculo(require('./curriculo_data/diferenciados_mat_cien'), 'DIFERENCIADOS_MAT_CIEN');
 const DIFERENCIADOS_HUM_ARTES = extraerArregloCurriculo(require('./curriculo_data/diferenciados_hum_artes'), 'DIFERENCIADOS_HUM_ARTES');
+const parvulariaMod = require('./curriculo_data/educacion_parvularia');
+const EDUCACION_PARVULARIA_CURRICULO = extraerArregloCurriculo(parvulariaMod, 'EDUCACION_PARVULARIA_CURRICULO');
+const OATS_TRANSVERSALES_BCEP_KINDER = Array.isArray(parvulariaMod.OATS_TRANSVERSALES_BCEP_KINDER) ? parvulariaMod.OATS_TRANSVERSALES_BCEP_KINDER : [];
 
 // -------------------------------------------------------------
 // HABILIDADES OFICIALES MINEDUC POR ASIGNATURA, NIVEL Y OA
@@ -72,7 +75,17 @@ const HABILIDADES_POR_ASIGNATURA = {
   'EDUCACION FISICA Y SALUD': obtenerHabilidadesMapper('EDUCACION FISICA Y SALUD', '7° Básico'),
   'EDUCACION FISICA': obtenerHabilidadesMapper('EDUCACION FISICA Y SALUD', '7° Básico'),
   'TECNOLOGIA': obtenerHabilidadesMapper('TECNOLOGIA', '7° Básico'),
-  'ORIENTACION': obtenerHabilidadesMapper('ORIENTACION', '7° Básico')
+  'ORIENTACION': obtenerHabilidadesMapper('ORIENTACION', '7° Básico'),
+  'DESARROLLO PERSONAL Y SOCIAL': obtenerHabilidadesMapper('DESARROLLO PERSONAL Y SOCIAL', 'Kinder'),
+  'IDENTIDAD Y AUTONOMIA': obtenerHabilidadesMapper('IDENTIDAD Y AUTONOMIA', 'Kinder'),
+  'CONVIVENCIA Y CIUDADANIA': obtenerHabilidadesMapper('CONVIVENCIA Y CIUDADANIA', 'Kinder'),
+  'CORPORALIDAD Y MOVIMIENTO': obtenerHabilidadesMapper('CORPORALIDAD Y MOVIMIENTO', 'Kinder'),
+  'LENGUAJE VERBAL': obtenerHabilidadesMapper('LENGUAJE VERBAL', 'Kinder'),
+  'LENGUAJES ARTISTICOS': obtenerHabilidadesMapper('LENGUAJES ARTISTICOS', 'Kinder'),
+  'EXPLORACION DEL ENTORNO NATURAL': obtenerHabilidadesMapper('EXPLORACION DEL ENTORNO NATURAL', 'Kinder'),
+  'COMPRENSION DEL ENTORNO SOCIOCULTURAL': obtenerHabilidadesMapper('COMPRENSION DEL ENTORNO SOCIOCULTURAL', 'Kinder'),
+  'EXPLORACION DEL ENTORNO NATURAL Y SOCIOCULTURAL': obtenerHabilidadesMapper('EXPLORACION DEL ENTORNO NATURAL Y SOCIOCULTURAL', 'Kinder'),
+  'PENSAMIENTO MATEMATICO': obtenerHabilidadesMapper('PENSAMIENTO MATEMATICO', 'Kinder')
 };
 
 const HABILIDADES_POR_CICLO = HABILIDADES_POR_ASIGNATURA;
@@ -98,6 +111,7 @@ function obtenerCatalogoMineducCompleto() {
   delete require.cache[require.resolve('./curriculo_data/especialidades')];
   delete require.cache[require.resolve('./curriculo_data/diferenciados_mat_cien')];
   delete require.cache[require.resolve('./curriculo_data/diferenciados_hum_artes')];
+  delete require.cache[require.resolve('./curriculo_data/educacion_parvularia')];
 
   const L = extraerArregloCurriculo(require('./curriculo_data/lenguaje'), 'LENGUAJE_CURRICULO');
   const M = extraerArregloCurriculo(require('./curriculo_data/matematica'), 'MATEMATICA_CURRICULO');
@@ -107,12 +121,14 @@ function obtenerCatalogoMineducCompleto() {
   const E = extraerArregloCurriculo(require('./curriculo_data/especialidades'), 'ESPECIALIDADES_CURRICULO');
   const DMC = extraerArregloCurriculo(require('./curriculo_data/diferenciados_mat_cien'), 'DIFERENCIADOS_MAT_CIEN');
   const DHA = extraerArregloCurriculo(require('./curriculo_data/diferenciados_hum_artes'), 'DIFERENCIADOS_HUM_ARTES');
+  const EP = extraerArregloCurriculo(require('./curriculo_data/educacion_parvularia'), 'EDUCACION_PARVULARIA_CURRICULO');
 
-  return [...L, ...M, ...C, ...H, ...I, ...E, ...DMC, ...DHA];
+  return [...EP, ...L, ...M, ...C, ...H, ...I, ...E, ...DMC, ...DHA];
 }
 
 // Catálogo inicial exportado
 const CATALOGO_MINEDUC_COMPLETO = [
+  ...EDUCACION_PARVULARIA_CURRICULO,
   ...LENGUAJE_CURRICULO,
   ...MATEMATICA_CURRICULO,
   ...CIENCIAS_CURRICULO,
@@ -123,14 +139,28 @@ const CATALOGO_MINEDUC_COMPLETO = [
   ...DIFERENCIADOS_HUM_ARTES
 ];
 
+function esNivelParvularia(nivelOCurso) {
+  if (!nivelOCurso) return false;
+  const c = String(nivelOCurso).trim().toUpperCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, ' ');
+  return c.includes('KINDER') || c === 'PK' || c === 'KND' || /\bNT\s*[12]\b/.test(c) || c.includes('PARVUL') || c.includes('TRANSICION');
+}
+
 /**
- * Normaliza niveles educativos al formato canónico de la plataforma (ej: '6° BASICO' -> '6° Básico', '2° medio' -> 'II° Medio', '4°Medio' -> 'IV° Medio')
+ * Normaliza niveles educativos al formato canónico de la plataforma (ej: 'KINDER A' -> 'Kinder', '6° BASICO' -> '6° Básico', '2° medio' -> 'II° Medio')
  */
 function normalizarNivel(nivel) {
   if (!nivel) return '';
   const clean = String(nivel).trim().toUpperCase()
     .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .replace(/\s+/g, ' ');
+  if (clean.includes('PRE-KINDER') || clean.includes('PREKINDER') || clean.includes('PRE KINDER') || clean === 'PK' || /\bNT\s*1\b/.test(clean) || clean.includes('PRIMER NIVEL DE TRANSICION')) {
+    return 'Pre-Kinder';
+  }
+  if (clean.includes('KINDER') || clean === 'KND' || /\bNT\s*2\b/.test(clean) || clean.includes('SEGUNDO NIVEL DE TRANSICION') || clean.includes('NIVEL TRANSICION')) {
+    return 'Kinder';
+  }
   if (/^GRUPO\s*\d+/.test(clean) || clean.includes('DIFERENCIADO') || clean.includes('ELECTIVO')) {
     return 'III° Medio';
   }
@@ -188,9 +218,32 @@ function normalizarNombreAsignatura(asig, nivel = '') {
     .replace(/\s+/g, ' ');
 
   const esCiclo3y4M = /\b(III|IV|3|4)\s*(?:°|º)?\s*MED/.test(nivClean) || /^GRUPO\s*\d+/.test(nivClean) || /\b3\s*(?:°|º)?\s*(?:-|\/|Y)\s*4\b/.test(nivClean);
+  const esParv = esNivelParvularia(nivClean);
   const sinPrefijo = clean
     .replace(/^(?:DIF\.|DIF|DIFERENCIADO DE|DIFERENCIADO|ELECTIVO DE|ELECTIVO)\s+/, '')
     .trim();
+
+  // Educación Parvularia (BCEP 2018 — Siglas de horario y nombres oficiales de Ámbitos/Núcleos)
+  if (clean === 'KDPYS' || (esParv && clean === 'DPYS') || clean === 'DESARROLLO PERSONAL Y SOCIAL') {
+    return 'DESARROLLO PERSONAL Y SOCIAL';
+  }
+  if (clean === 'IDENTIDAD Y AUTONOMIA' || clean === 'KIA') return 'IDENTIDAD Y AUTONOMIA';
+  if (clean === 'CONVIVENCIA Y CIUDADANIA' || clean === 'KCC') return 'CONVIVENCIA Y CIUDADANIA';
+  if (clean === 'CORPORALIDAD Y MOVIMIENTO' || clean === 'KCM') return 'CORPORALIDAD Y MOVIMIENTO';
+  if (clean === 'LV' || clean === 'KLV' || clean === 'KLENG' || clean === 'LENGUAJE VERBAL' || (esParv && (clean === 'LENGUAJE' || clean === 'LENGUAJE Y COMUNICACION'))) {
+    return 'LENGUAJE VERBAL';
+  }
+  if (clean === 'KLA' || clean === 'LENGUAJES ARTISTICOS' || (esParv && (clean === 'ARTES' || clean === 'ARTES VISUALES' || clean === 'MUSICA'))) {
+    return 'LENGUAJES ARTISTICOS';
+  }
+  if (clean === 'KPM' || clean === 'PENSAMIENTO MATEMATICO' || (esParv && (clean === 'MATEMATICA' || clean === 'MATEMATICAS'))) {
+    return 'PENSAMIENTO MATEMATICO';
+  }
+  if (clean === 'KEDEN' || clean === 'EXPLORACION DEL ENTORNO NATURAL Y SOCIOCULTURAL' || clean === 'ENTORNO NATURAL Y SOCIOCULTURAL') {
+    return 'EXPLORACION DEL ENTORNO NATURAL Y SOCIOCULTURAL';
+  }
+  if (clean === 'EXPLORACION DEL ENTORNO NATURAL') return 'EXPLORACION DEL ENTORNO NATURAL';
+  if (clean === 'COMPRENSION DEL ENTORNO SOCIOCULTURAL' || clean === 'KCESC') return 'COMPRENSION DEL ENTORNO SOCIOCULTURAL';
 
   // Lenguaje / Lengua y Literatura / Electivos de Lengua
   if (clean === 'LENGUA CASTELLANA Y COMUNICACION') return 'LENGUA Y LITERATURA';
@@ -801,6 +854,8 @@ module.exports = {
   obtenerHabilidadesOficiales,
   vincularHabilidadesPlanYOAs,
   ACTITUDES_GENERALES_MINEDUC,
+  OATS_TRANSVERSALES_BCEP_KINDER,
+  esNivelParvularia,
   obtenerCatalogoMineducCompleto,
   construirUnidadesOficialesPlan,
   inicializarCurriculo,

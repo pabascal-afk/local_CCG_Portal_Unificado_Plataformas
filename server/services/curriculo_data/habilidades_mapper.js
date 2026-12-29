@@ -19,7 +19,13 @@ function normTxt(str) {
 
 function parseNivelInfo(nivel) {
   const n = String(nivel || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
-  if (!n) return { esMedia: false, num: 0, claveNivel: '' };
+  if (!n) return { esMedia: false, esParvularia: false, num: 0, claveNivel: '' };
+  if (n.includes('PRE-KINDER') || n.includes('PREKINDER') || n === 'PK' || n.includes('NT1')) {
+    return { esMedia: false, esParvularia: true, num: 0, claveNivel: 'Pre-Kinder' };
+  }
+  if (n.includes('KINDER') || n === 'KND' || n.includes('NT2') || n.includes('TRANSICION') || n.includes('PARVUL')) {
+    return { esMedia: false, esParvularia: true, num: 0, claveNivel: 'Kinder' };
+  }
   const esMedia = n.includes('MEDIO') || n.includes('MEDIA');
   let num = 0;
   if (/\bIV\b|4/.test(n) && esMedia) num = 4;
@@ -34,10 +40,11 @@ function parseNivelInfo(nivel) {
   const claveNivel = esMedia
     ? (romanos[num] || 'I° Medio')
     : `${num || 1}° Básico`;
-  return { esMedia, num, claveNivel };
+  return { esMedia, esParvularia: false, num, claveNivel };
 }
 
-function obtenerCicloDisciplinar(asig, esMedia, num) {
+function obtenerCicloDisciplinar(asig, esMedia, num, esParvularia = false) {
+  if (esParvularia) return 'KINDER';
   if (asig === 'LENGUAJE Y COMUNICACION') return (num >= 1 && num <= 2) ? '1_2B' : '3_6B';
   if (asig === 'LENGUA Y LITERATURA') return (esMedia && num >= 3) ? '3M_4M' : '7B_2M';
   if (asig === 'LECTURA Y ESCRITURA ESPECIALIZADA' || asig === 'TALLER DE LITERATURA') return '3M_4M';
@@ -86,7 +93,12 @@ const ASIGNATURAS_FILOSOFIA_3_4M = [
  */
 function obtenerHabilidadesBaseInternas(asignaturaNorm, nivelNorm) {
   const asig = String(asignaturaNorm || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
-  const { esMedia, num, claveNivel } = parseNivelInfo(nivelNorm);
+  const { esMedia, esParvularia, num, claveNivel } = parseNivelInfo(nivelNorm);
+
+  if (esParvularia) {
+    const mapaParv = HABILIDADES_DISCIPLINARES_POR_CICLO[asig];
+    if (mapaParv && mapaParv.KINDER) return mapaParv.KINDER;
+  }
 
   if (asig === 'MATEMATICA') {
     return HABILIDADES_MATEMATICA_POR_NIVEL[claveNivel] || HABILIDADES_MATEMATICA_POR_NIVEL['1° Básico'];
@@ -118,7 +130,7 @@ function obtenerHabilidadesBaseInternas(asignaturaNorm, nivelNorm) {
 
   const mapaCiclos = HABILIDADES_DISCIPLINARES_POR_CICLO[asig];
   if (mapaCiclos) {
-    const ciclo = obtenerCicloDisciplinar(asig, esMedia, num);
+    const ciclo = obtenerCicloDisciplinar(asig, esMedia, num, esParvularia);
     return mapaCiclos[ciclo] || Object.values(mapaCiclos)[0] || [];
   }
 

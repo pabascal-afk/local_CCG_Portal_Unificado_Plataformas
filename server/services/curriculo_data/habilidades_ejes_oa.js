@@ -77,6 +77,12 @@ const HABILIDADES_DISCIPLINARES_POR_CICLO = {
     ]
   },
   'INGLES': {
+    'KINDER': [
+      crearHab(1, 'Comprensión Oral (Listening)', 'Escucha lúdica de canciones, rimas e instrucciones', 'Comprender canciones, nursery rhymes, cuentos breves e instrucciones cotidianas de aula en inglés apoyándose en gestos, imágenes y rutinas.', ['Comprensión Oral (Listening)'], ['canciones', 'rimas', 'chants', 'instrucciones', 'orales', 'escuchar', 'reaccionar a lo escuchado']),
+      crearHab(2, 'Comprensión de Lectura Guiada', 'Aproximación lúdica a cuentos ilustrados y etiquetas', 'Seguir lecturas guiadas de cuentos con patrones repetidos y asociar imágenes con palabras conocidas y sonidos iniciales en inglés.', ['Comprensión de Lectura Guiada'], ['lectura guiada', 'patrones repetidos', 'leído', 'etiquetas', 'sonidos iniciales']),
+      crearHab(3, 'Expresión Oral (Speaking)', 'Reproducción sonora e interacción guiada en rutinas', 'Reproducir chants y canciones breves y participar en saludos, rutinas y microdiálogos simples usando vocabulario familiar y apoyo visual.', ['Expresión Oral (Speaking)'], ['reproducir', 'interacciones', 'rutina diaria', 'expresarse oralmente', 'vocabulario']),
+      crearHab(4, 'Expresión Escrita Emergente', 'Trazado lúdico y rotulación emergente con apoyo visual', 'Experimentar con el trazado o armado de sonidos iniciales y palabras breves y etiquetar objetos o dibujos mediante tarjetas modelo.', ['Expresión Escrita Emergente'], ['escritura emergente', 'cvc', 'nominar y etiquetar', 'tarjetas de palabras'])
+    ],
     '1_4B': [
       crearHab(1, 'Comprensión Auditiva', 'Comprensión global y específica de textos orales simples', 'Comprender rimas, canciones, cuentos ilustrados, diálogos breves e instrucciones de aula en inglés identificando tema general, personajes, palabras clave y secuencias.', ['Comprensión Auditiva'], ['comprender textos leídos', 'orales', 'cancion', 'rima', 'instrucciones', 'tema', 'personajes', 'secuencia']),
       crearHab(2, 'Comprensión Auditiva', 'Discriminación fonológica y estrategias auditivas', 'Reconocer sonidos propios del inglés y aplicar estrategias de apoyo visual, gestual, predicción y conocimientos previos para facilitar la comprensión oral.', ['Comprensión Auditiva'], ['sonidos', 'estrategias', 'apoyo visual', 'gestos', 'predicciones', 'reaccionar', 'escuchado']),
@@ -188,6 +194,91 @@ const HABILIDADES_DISCIPLINARES_POR_CICLO = {
       crearHab(3, 'Relaciones Interpersonales', 'Vínculos respetuosos, inclusión y mediación de conflictos', 'Construir relaciones interpersonales basadas en el respeto a los derechos, la inclusión y la valoración de la diversidad, mediando constructivamente ante conflictos.', ['Relaciones Interpersonales'], ['relaciones', 'vínculos', 'respeto', 'diversidad', 'inclusión', 'conflictos', 'diálogo', 'derechos']),
       crearHab(4, 'Pertenencia y Participación Democrática', 'Ciudadanía escolar, liderazgo y corresponsabilidad social', 'Participar democrática y éticamente en el consejo de curso y en iniciativas solidarias o comunitarias orientadas al bien común y la convivencia escolar.', ['Participación y Pertenencia', 'Pertenencia y Participación Democrática'], ['participar', 'democrátic', 'comunidad', 'curso', 'bien común', 'iniciativas', 'pertenencia']),
       crearHab(5, 'Gestión y Proyección del Aprendizaje', 'Autorregulación y estrategias de aprendizaje', 'Gestionar autónomamente su proceso de aprendizaje estableciendo metas académicas, estrategias de estudio, administración del tiempo y trabajo colaborativo.', ['Trabajo Escolar', 'Gestión y Proyección del Aprendizaje'], ['aprendizaje', 'trabajo escolar', 'metas', 'estudio', 'autonomía', 'tiempo', 'académic'])
+    ]
+  },
+  'IDENTIDAD Y AUTONOMIA': {
+    'KINDER': [
+      crearHab(1, 'Identidad y Autonomía', 'Reconocimiento y autorregulación emocional (Principio de Bienestar)', 'Identificar, comunicar y regular progresivamente emociones y sentimientos propios y de otros en narraciones, juegos y convivencia grupal.', ['Identidad y Autonomía'], ['emociones', 'sentimientos', 'autorregulándose', 'confianza']),
+      crearHab(2, 'Identidad y Autonomía', 'Construcción de identidad, pertenencia y valoración personal (Principio de Singularidad)', 'Comunicar rasgos identitarios, roles familiares, preferencias, fortalezas y metas alcanzadas valorándose como sujeto único.', ['Identidad y Autonomía'], ['identidad', 'preferencias', 'fortalezas', 'desafíos alcanzados', 'pertenencia']),
+      crearHab(3, 'Identidad y Autonomía', 'Autocuidado, higiene y vida saludable autónoma (Principio de Actividad)', 'Practicar con independencia hábitos de higiene, alimentación saludable, vestuario y reconocimiento de sellos o parámetros de autocuidado.', ['Identidad y Autonomía'], ['bienestar personal', 'higiene', 'alimentación', 'alimentos', 'sellos']),
+      crearHab(4, 'Identidad y Autonomía', 'Planificación lúdica y juego sociodramático (Principio del Juego)', 'Planificar juegos y proyectos anticipando desafíos y representar experiencias y pensamientos mediante el juego simbólico y sociodramático.', ['Identidad y Autonomía'], ['planificar proyectos y juegos', 'anticipar', 'sociodramáticos'])
+    ]
+  },
+  'CONVIVENCIA Y CIUDADANIA': {
+    'KINDER': [
+      crearHab(1, 'Convivencia y Ciudadanía', 'Juego colaborativo y acuerdos grupales (Principio de Relación)', 'Participar en juegos y proyectos colaborativos construyendo y respetando normas y acuerdos para el bienestar común.', ['Convivencia y Ciudadanía'], ['juegos colaborativos', 'normas y acuerdos', 'convivencia armónica', 'correctas']),
+      crearHab(2, 'Convivencia y Ciudadanía', 'Empatía, solidaridad y resolución pacífica de conflictos', 'Practicar la escucha activa, el apoyo solidario con pares y comunidad, y estrategias dialogadas frente a conflictos cotidianos.', ['Convivencia y Ciudadanía'], ['empatía', 'solidarias', 'solidaridad', 'pacíficas', 'conflictos']),
+      crearHab(3, 'Convivencia y Ciudadanía', 'Prevención de riesgos y seguridad colectiva (Principio de Bienestar)', 'Identificar objetos, acciones y situaciones de riesgo practicando conductas de protección personal y grupal.', ['Convivencia y Ciudadanía'], ['riesgo', 'seguridad']),
+      crearHab(4, 'Convivencia y Ciudadanía', 'Ejercicio inicial de derechos y valoración de la diversidad', 'Reconocer derechos de la niñez y valorar la diversidad cultural, lingüística, física y de formas de vida en su comunidad.', ['Convivencia y Ciudadanía'], ['derechos', 'diversidad', 'manifestaciones culturales'])
+    ]
+  },
+  'CORPORALIDAD Y MOVIMIENTO': {
+    'KINDER': [
+      crearHab(1, 'Corporalidad y Movimiento', 'Conciencia corporal, bienestar y autocuidado motriz', 'Reconocer características, esquema corporal, respiración, tono y lateralidad resguardando su confortabilidad y disfrute por el movimiento.', ['Corporalidad y Movimiento'], ['autocuidado', 'características corporales', 'esquema', 'lateralidad', 'bienestar que le produce el movimiento']),
+      crearHab(2, 'Corporalidad y Movimiento', 'Coordinación psicomotriz fina y precisión óculo-manual', 'Coordinar con precisión movimientos finos de recorte, plegado, modelado, prensión y manipulación en experiencias de exploración y juego.', ['Corporalidad y Movimiento'], ['psicomotrices finas', 'precisión']),
+      crearHab(3, 'Corporalidad y Movimiento', 'Coordinación motriz gruesa, equilibrio y desafíos físicos (Principio del Juego)', 'Combinar posturas, desplazamientos, equilibrio, fuerza y ritmo con y sin implementos para resolver desafíos motores lúdicos.', ['Corporalidad y Movimiento'], ['equilibrio', 'desplazamientos', 'fuerza, resistencia', 'posibilidades de acción']),
+      crearHab(4, 'Corporalidad y Movimiento', 'Orientación espacial y temporal en la acción corporal', 'Emplear categorías espaciales y temporales al ubicarse y secuenciar movimientos en situaciones cotidianas y lúdicas.', ['Corporalidad y Movimiento'], ['ubicación espacial y temporal', 'adelante/atrás', 'antes/durante/después'])
+    ]
+  },
+  'DESARROLLO PERSONAL Y SOCIAL': {
+    'KINDER': [
+      crearHab(1, 'Identidad y Autonomía', 'Expresión y autorregulación emocional e identitaria (Principios de Bienestar y Singularidad)', 'Comunicar emociones, preferencias, rasgos de identidad y fortalezas autorregulándose positivamente en la vida grupal.', ['Identidad y Autonomía'], ['emociones', 'identidad', 'preferencias', 'fortalezas', 'autorregulándose']),
+      crearHab(2, 'Identidad y Autonomía', 'Autovalencia, autocuidado y planificación de juegos (Principios de Actividad y Juego)', 'Practicar hábitos autónomos de higiene y alimentación saludable, y planificar proyectos y juegos sociodramáticos.', ['Identidad y Autonomía'], ['higiene', 'alimentos', 'planificar proyectos', 'sociodramáticos', 'anticipar']),
+      crearHab(3, 'Convivencia y Ciudadanía', 'Colaboración, acuerdos y resolución pacífica (Principio de Relación)', 'Participar en juegos colaborativos respetando acuerdos consensuados, actuando con empatía y resolviendo conflictos pacíficamente.', ['Convivencia y Ciudadanía'], ['colaborativos', 'solidarias', 'empatía', 'pacíficas', 'normas y acuerdos', 'convivencia']),
+      crearHab(4, 'Convivencia y Ciudadanía', 'Ciudadanía inicial, derechos, seguridad y diversidad', 'Reconocer derechos propios y ajenos, prevenir riesgos cotidianos y valorar la diversidad humana y cultural del entorno.', ['Convivencia y Ciudadanía'], ['derechos', 'diversidad', 'riesgo', 'manifestaciones culturales']),
+      crearHab(5, 'Corporalidad y Movimiento', 'Esquema corporal, bienestar activo y psicomotricidad fina', 'Desarrollar conciencia corporal, disfrute por el movimiento y precisión psicomotriz fina en experiencias lúdicas y cotidianas.', ['Corporalidad y Movimiento'], ['autocuidado', 'esquema', 'bienestar', 'psicomotrices finas', 'características corporales']),
+      crearHab(6, 'Corporalidad y Movimiento', 'Motricidad gruesa, equilibrio y orientación espacio-temporal', 'Resolver desafíos motores combinando equilibrio, coordinación, fuerza y nociones espaciales y temporales en el juego.', ['Corporalidad y Movimiento'], ['equilibrio', 'desplazamientos', 'fuerza', 'espacial y temporal', 'posibilidades de acción'])
+    ]
+  },
+  'LENGUAJE VERBAL': {
+    'KINDER': [
+      crearHab(1, 'Comunicación Oral', 'Expresión oral estructurada y ampliación léxica (Principio de Significado)', 'Expresarse con claridad usando oraciones completas, tiempos verbales adecuados y vocabulario nuevo en conversaciones y exposiciones breves.', ['Comunicación Oral', 'Comunicación Oral e Interculturalidad'], ['expresarse oralmente', 'comunicar oralmente', 'vocabulario', 'estructuras oracionales']),
+      crearHab(2, 'Comunicación Oral', 'Comprensión oral activa y valoración intercultural', 'Comprender instrucciones, relatos y preguntas identificando intenciones comunicativas y valorando palabras de lenguas originarias y diversas.', ['Comunicación Oral', 'Comunicación Oral e Interculturalidad'], ['comprender textos orales', 'instrucciones', 'lengua indígena', 'lenguas maternas']),
+      crearHab(3, 'Iniciación a la Lectura y Conciencia Fonológica', 'Conciencia fonológica lúdica y asociación fonema-grafema (Principio del Juego)', 'Explorar sílabas, sonidos iniciales y finales en juegos verbales y asociar progresivamente fonemas con grafemas en palabras significativas.', ['Iniciación a la Lectura y Conciencia Fonológica'], ['fonológicos', 'sílabas', 'fonemas', 'grafemas', 'reconocer palabras']),
+      crearHab(4, 'Iniciación a la Lectura y Conciencia Fonológica', 'Comprensión de cuentos y exploración de textos auténticos', 'Explorar diversos textos impresos y digitales formulando predicciones, inferencias y descripciones a partir de la escucha atenta.', ['Iniciación a la Lectura y Conciencia Fonológica'], ['textos literarios', 'inferencias', 'predicciones', 'descubrir el contenido']),
+      crearHab(5, 'Iniciación a la Escritura', 'Grafomotricidad y escritura emergente con sentido comunicativo', 'Producir trazos, letras, su nombre y mensajes simples legibles en soportes variados dentro de situaciones auténticas y lúdicas.', ['Iniciación a la Escritura'], ['representar gráficamente', 'trazos', 'letras', 'mensajes simples'])
+    ]
+  },
+  'LENGUAJES ARTISTICOS': {
+    'KINDER': [
+      crearHab(1, 'Apreciación Estética', 'Sensibilidad estética y apreciación de obras diversas', 'Observar, escuchar y comparar obras visuales, musicales y escénicas comunicando emociones, impresiones y valoraciones respetuosas.', ['Apreciación Estética'], ['apreciar producciones', 'impresiones, emociones', 'obras de arte']),
+      crearHab(2, 'Expresión Creativa', 'Interpretación y juego musical integrado', 'Cantar e interpretar juegos musicales integrando voz, percusión corporal, instrumentos y objetos sonoros.', ['Expresión Creativa'], ['canciones', 'juegos musicales', 'instrumentos']),
+      crearHab(3, 'Expresión Creativa', 'Expresión corporal, dramática y danza creativa', 'Improvisar escenas dramáticas, mímicas y danzas para comunicar sensaciones, relatos e ideas mediante el cuerpo.', ['Expresión Creativa'], ['corporalmente', 'escenas dramáticas', 'mímica', 'danza']),
+      crearHab(4, 'Expresión Creativa', 'Creación plástica, dibujo espacial e integración de lenguajes', 'Representar ideas y vivencias mediante dibujo detallado, pintura, modelado tridimensional y combinación de lenguajes artísticos.', ['Expresión Creativa'], ['plásticamente', 'dibujo', 'volumen', 'combinaciones'])
+    ]
+  },
+  'EXPLORACION DEL ENTORNO NATURAL': {
+    'KINDER': [
+      crearHab(1, 'Exploración del Entorno Natural', 'Asombro, observación y comparación de seres vivos y elementos', 'Observar con curiosidad seres vivos, agua, energía solar y materiales describiendo propiedades, ciclos de vida y semejanzas.', ['Exploración del Entorno Natural'], ['asombro', 'agua y la energía solar', 'propiedades', 'animales y plantas', 'crecimiento']),
+      crearHab(2, 'Exploración del Entorno Natural', 'Formulación de conjeturas y predicciones ante fenómenos', 'Plantear hipótesis y predicciones frente a fenómenos naturales, mezclas y transformaciones a partir de experiencias previas.', ['Exploración del Entorno Natural'], ['conjeturas', 'predicciones', 'mezclas', 'fenómenos']),
+      crearHab(3, 'Exploración del Entorno Natural', 'Experimentación práctica y registro de hallazgos científicos', 'Explorar efectos del calor, agua y fuerza usando instrumentos simples y comunicar hallazgos mediante relatos, dibujos o fotografías.', ['Exploración del Entorno Natural'], ['explorar los cambios', 'instrumentos', 'hallazgos', 'indagación']),
+      crearHab(4, 'Exploración del Entorno Natural', 'Cuidado ambiental y prácticas de sostenibilidad cotidiana', 'Identificar condiciones de ambientes saludables y practicar reciclaje, cuidado del agua y protección de la naturaleza.', ['Exploración del Entorno Natural'], ['sostenibles', 'saludables', 'reciclaje', 'acción humana'])
+    ]
+  },
+  'COMPRENSION DEL ENTORNO SOCIOCULTURAL': {
+    'KINDER': [
+      crearHab(1, 'Comprensión del Entorno Sociocultural', 'Reconocimiento de roles comunitarios, instituciones y seguridad', 'Comprender el aporte de la familia, oficios e instituciones locales y practicar normas de protección y seguridad cotidiana.', ['Comprensión del Entorno Sociocultural'], ['roles', 'instituciones', 'protección y seguridad', 'bienestar común']),
+      crearHab(2, 'Comprensión del Entorno Sociocultural', 'Valoración de la diversidad cultural, historia local y patrimonio', 'Apreciar formas de vida diversas, relatos del pasado, aportes de personas destacadas y acciones de cuidado del patrimonio cultural.', ['Comprensión del Entorno Sociocultural'], ['formas de vida', 'relatos sociales', 'patrimonio', 'mujeres y hombres']),
+      crearHab(3, 'Comprensión del Entorno Sociocultural', 'Exploración crítica de objetos tecnológicos e inventos', 'Comparar diseño, utilidad, seguridad e impacto de objetos tecnológicos e interpretar necesidades que originaron inventos.', ['Comprensión del Entorno Sociocultural'], ['objetos tecnológicos', 'creaciones e inventos', 'funcionamiento']),
+      crearHab(4, 'Comprensión del Entorno Sociocultural', 'Indagación social y representación geográfica del entorno', 'Indagar mediante entrevistas, fuentes y TIC y representar lugares cercanos a través de maquetas, croquis, dibujos y planos.', ['Comprensión del Entorno Sociocultural'], ['estrategias de indagación', 'representación geográfica', 'maquetas', 'planos'])
+    ]
+  },
+  'EXPLORACION DEL ENTORNO NATURAL Y SOCIOCULTURAL': {
+    'KINDER': [
+      crearHab(1, 'Exploración del Entorno Natural', 'Observación científica de seres vivos, agua, energía y materiales', 'Observar y comparar animales, plantas, ciclos de vida y propiedades de elementos naturales manifestando curiosidad y asombro.', ['Exploración del Entorno Natural'], ['asombro', 'agua', 'propiedades', 'animales y plantas', 'crecimiento']),
+      crearHab(2, 'Exploración del Entorno Natural', 'Indagación experimental, conjeturas y comunicación de hallazgos', 'Formular predicciones, experimentar con mezclas y transformaciones usando instrumentos simples y registrar hallazgos gráficamente.', ['Exploración del Entorno Natural'], ['conjeturas', 'predicciones', 'cambios', 'mezclas', 'hallazgos', 'instrumentos']),
+      crearHab(3, 'Exploración del Entorno Natural', 'Conciencia ecológica y cuidado de ambientes sostenibles', 'Practicar acciones cotidianas de reciclaje, cuidado de áreas verdes y valoración de ambientes limpios y saludables.', ['Exploración del Entorno Natural'], ['sostenibles', 'saludables', 'reciclaje', 'acción humana']),
+      crearHab(4, 'Comprensión del Entorno Sociocultural', 'Comprensión de roles, instituciones, tecnología y seguridad', 'Reconocer el aporte de oficios e instituciones, normas de seguridad local y utilidad de objetos tecnológicos e inventos.', ['Comprensión del Entorno Sociocultural'], ['roles', 'instituciones', 'objetos tecnológicos', 'inventos', 'seguridad']),
+      crearHab(5, 'Comprensión del Entorno Sociocultural', 'Memoria histórica, diversidad cultural y cuidado patrimonial', 'Valorar costumbres diversas, relatos históricos, biografías significativas y el patrimonio material e inmaterial de su comunidad.', ['Comprensión del Entorno Sociocultural'], ['formas de vida', 'relatos sociales', 'patrimonio', 'mujeres y hombres']),
+      crearHab(6, 'Comprensión del Entorno Sociocultural', 'Indagación sociocultural y representación en planos y maquetas', 'Ampliar indagaciones con fuentes diversas e identificar lugares del entorno mediante maquetas, dibujos, fotografías aéreas y planos.', ['Comprensión del Entorno Sociocultural'], ['estrategias de indagación', 'geográfica', 'maquetas', 'planos'])
+    ]
+  },
+  'PENSAMIENTO MATEMATICO': {
+    'KINDER': [
+      crearHab(1, 'Patrones, Clasificación y Relaciones Lógicas', 'Clasificación por múltiples atributos, seriación y patrones', 'Establecer relaciones lógicas creando patrones de 2 a 3 elementos, clasificando por 2 o 3 atributos y seriando colecciones concretas.', ['Patrones, Clasificación y Relaciones Lógicas'], ['patrones', 'clasificar', 'seriar']),
+      crearHab(2, 'Espacio, Tiempo y Geometría', 'Orientación espacial, temporal y exploración de figuras 2D/3D', 'Emplear relaciones de ubicación, secuencia temporal, perspectivas visuales y atributos de figuras 2D y cuerpos 3D en situaciones lúdicas.', ['Espacio, Tiempo y Geometría'], ['posición', 'orientarse temporalmente', 'arriba, del lado', 'figuras 2d y 3d']),
+      crearHab(3, 'Cuantificación y Números', 'Conteo, cuantificación hasta 20 y representación COPISI hasta 10', 'Usar cuantificadores, contar y ordenar hasta 20 y representar cantidades hasta 10 en forma concreta, pictórica y simbólica.', ['Cuantificación y Números'], ['cuantificadores', 'hasta el 20', 'hasta el 10', 'concreta, pictórica y simbólica']),
+      crearHab(4, 'Resolución de Problemas y Medición', 'Resolución concreta de problemas, medición informal y metacognición', 'Resolver problemas de agregar o quitar hasta 10, medir con unidades no estandarizadas y comunicar el proceso seguido.', ['Resolución de Problemas y Medición'], ['resolver problemas', 'medidas no estandarizadas', 'comunicar el proceso'])
     ]
   }
 };

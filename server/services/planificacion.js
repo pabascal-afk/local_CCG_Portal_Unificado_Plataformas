@@ -391,8 +391,47 @@ const ASIGNATURAS_ELECTIVAS_ESTRICTAS = new Set([
     'FILOSOFIA POLITICA',
     'COMPRENSION HISTORICA DEL PRESENTE',
     'ECONOMIA Y SOCIEDAD',
-    'GEOGRAFIA, TERRITORIO Y DESAFIOS SOCIOAMBIENTALES'
+    'GEOGRAFIA, TERRITORIO Y DESAFIOS SOCIOAMBIENTALES',
+    'DESARROLLO PERSONAL Y SOCIAL',
+    'IDENTIDAD Y AUTONOMIA',
+    'CONVIVENCIA Y CIUDADANIA',
+    'CORPORALIDAD Y MOVIMIENTO',
+    'LENGUAJE VERBAL',
+    'LENGUAJES ARTISTICOS',
+    'EXPLORACION DEL ENTORNO NATURAL',
+    'COMPRENSION DEL ENTORNO SOCIOCULTURAL',
+    'EXPLORACION DEL ENTORNO NATURAL Y SOCIOCULTURAL',
+    'PENSAMIENTO MATEMATICO'
 ]);
+
+const NOMBRES_LEGIBLES_NUCLEOS_PARVULARIA = {
+    'KDPYS': 'Desarrollo Personal y Social',
+    'DPYS': 'Desarrollo Personal y Social',
+    'DESARROLLO PERSONAL Y SOCIAL': 'Desarrollo Personal y Social',
+    'IDENTIDAD Y AUTONOMIA': 'Identidad y Autonomía',
+    'CONVIVENCIA Y CIUDADANIA': 'Convivencia y Ciudadanía',
+    'CORPORALIDAD Y MOVIMIENTO': 'Corporalidad y Movimiento',
+    'LV': 'Lenguaje Verbal',
+    'KLV': 'Lenguaje Verbal',
+    'KLENG': 'Lenguaje Verbal',
+    'LENGUAJE VERBAL': 'Lenguaje Verbal',
+    'KLA': 'Lenguajes Artísticos',
+    'LENGUAJES ARTISTICOS': 'Lenguajes Artísticos',
+    'KPM': 'Pensamiento Matemático',
+    'PENSAMIENTO MATEMATICO': 'Pensamiento Matemático',
+    'KEDEN': 'Exploración del Entorno Natural y Sociocultural',
+    'EXPLORACION DEL ENTORNO NATURAL Y SOCIOCULTURAL': 'Exploración del Entorno Natural y Sociocultural',
+    'EXPLORACION DEL ENTORNO NATURAL': 'Exploración del Entorno Natural',
+    'COMPRENSION DEL ENTORNO SOCIOCULTURAL': 'Comprensión del Entorno Sociocultural',
+    'INGLES': 'Inglés Educación Parvularia (NT2)'
+};
+
+function obtenerNombreLegibleParvularia(asignatura, nivel = 'Kinder') {
+    const clean = normalizar(asignatura);
+    if (NOMBRES_LEGIBLES_NUCLEOS_PARVULARIA[clean]) return NOMBRES_LEGIBLES_NUCLEOS_PARVULARIA[clean];
+    const canon = normalizarAsignaturaMineduc(asignatura, nivel);
+    return NOMBRES_LEGIBLES_NUCLEOS_PARVULARIA[canon] || asignatura || '';
+}
 
 /**
  * Extrae los códigos canónicos de nivel educativo ('PK', 'K', '1B'..'8B', '1M'..'4M', 'ALL')
@@ -414,8 +453,8 @@ function parseNivelesCanonicos(nivelRaw) {
     }
 
     // Educación Parvularia
-    if (s.includes('PRE-KINDER') || s.includes('PREKINDER') || /\bPK\b/.test(s)) return ['PK'];
-    if (s.includes('KINDER') || /\bKND\b/.test(s)) return ['K'];
+    if (s.includes('PRE-KINDER') || s.includes('PREKINDER') || s.includes('PRE KINDER') || /\bPK\b/.test(s) || /\bNT\s*1\b/.test(s)) return ['PK'];
+    if (s.includes('KINDER') || /\bKND\b/.test(s) || /\bNT\s*2\b/.test(s) || s.includes('TRANSICION')) return ['K'];
 
     // Educación Media (evaluar siempre IV -> III -> II -> I con límites de palabra)
     const esMedia = s.includes('MEDIO') || s.includes('MEDIA') || /\bMED\b/.test(s) || /^(I|II|III|IV)\s*[A-F]?$/.test(s);
@@ -1170,6 +1209,7 @@ async function obtenerSesionesClasesSemana(curso, asignatura, anio = 2026) {
 
     const sesiones = [];
     let sesionNum = 1;
+    const prefijoSesion = curriculoSeed.esNivelParvularia(curso) ? 'Experiencia' : 'Clase';
 
     Object.keys(porDia).forEach(dia => {
         const items = porDia[dia].sort((a, b) => a.bloque - b.bloque);
@@ -1184,7 +1224,7 @@ async function obtenerSesionesClasesSemana(curso, asignatura, anio = 2026) {
                     dia: dia,
                     bloques: [b1, b2],
                     duracion_minutos: 90,
-                    label: `Clase ${sesionNum - 1} (${dia} - 90 min)`
+                    label: `${prefijoSesion} ${sesionNum - 1} (${dia} - 90 min)`
                 });
                 i += 2;
             } else {
@@ -1194,7 +1234,7 @@ async function obtenerSesionesClasesSemana(curso, asignatura, anio = 2026) {
                     dia: dia,
                     bloques: [b],
                     duracion_minutos: 45,
-                    label: `Clase ${sesionNum - 1} (${dia} - 45 min)`
+                    label: `${prefijoSesion} ${sesionNum - 1} (${dia} - 45 min)`
                 });
                 i += 1;
             }
@@ -1234,7 +1274,7 @@ async function obtenerSesionesClasesSemana(curso, asignatura, anio = 2026) {
                     dia: '',
                     bloques: [],
                     duracion_minutos: 90,
-                    label: `Clase ${k}`
+                    label: `${prefijoSesion} ${k}`
                 });
             }
         }
@@ -1246,13 +1286,13 @@ async function obtenerSesionesClasesSemana(curso, asignatura, anio = 2026) {
                 dia: '',
                 bloques: [],
                 duracion_minutos: 90,
-                label: `Clase ${k}`
+                label: `${prefijoSesion} ${k}`
             });
         }
     } else {
         sesiones.push(
-            { numero: 1, dia: '', bloques: [], duracion_minutos: 90, label: 'Clase 1' },
-            { numero: 2, dia: '', bloques: [], duracion_minutos: 90, label: 'Clase 2' }
+            { numero: 1, dia: '', bloques: [], duracion_minutos: 90, label: `${prefijoSesion} 1` },
+            { numero: 2, dia: '', bloques: [], duracion_minutos: 90, label: `${prefijoSesion} 2` }
         );
     }
 
@@ -1544,7 +1584,46 @@ async function obtenerPlanificacionDetalle(id) {
         .sort((a, b) => a[0] - b[0])
         .map(([numero, nombre]) => ({ numero, nombre }));
     plan.oas_disponibles = oasDisponibles;
-    plan.actitudes_sugeridas = curriculoSeed.ACTITUDES_GENERALES_MINEDUC;
+
+    const esParvulariaPlan = Boolean(
+        curriculoSeed.esNivelParvularia(plan.curso) ||
+        (planCurr && curriculoSeed.esNivelParvularia(planCurr.nivel))
+    );
+    plan.es_parvularia = esParvulariaPlan;
+    if (esParvulariaPlan) {
+        plan.nombre_nucleo_legible = obtenerNombreLegibleParvularia(plan.asignatura, nivel);
+        // Cargar los 33 OAT oficiales BCEP del Ámbito Desarrollo Personal y Social para cruce OA + OAT
+        const planOatDb = await queryGet(
+            `SELECT id FROM curriculo_planes WHERE (anio = ? OR anio = 2026) AND tipo = 'MINEDUC' AND activo = 1 AND nivel = 'Kinder' AND asignatura = 'DESARROLLO PERSONAL Y SOCIAL' ORDER BY anio DESC, id ASC LIMIT 1`,
+            [plan.anio]
+        );
+        if (planOatDb && planOatDb.id) {
+            const rowsOat = await queryAll(
+                `SELECT id, codigo, eje_unidad as nucleo, unidad_sugerida, descripcion, indicadores_sugeridos FROM curriculo_objetivos WHERE plan_id = ? AND activo = 1 ORDER BY orden ASC, codigo ASC`,
+                [planOatDb.id]
+            );
+            plan.oats_bcep_disponibles = rowsOat.map(r => {
+                let inds = [];
+                try { inds = JSON.parse(r.indicadores_sugeridos || '[]'); } catch (e) {}
+                return {
+                    id: r.id,
+                    codigo: r.codigo,
+                    nucleo: r.nucleo || 'Desarrollo Personal y Social',
+                    ambito: 'Desarrollo Personal y Social',
+                    unidad_sugerida: r.unidad_sugerida || 'Unidad 1',
+                    descripcion: r.descripcion,
+                    indicadores: inds
+                };
+            });
+        } else {
+            plan.oats_bcep_disponibles = curriculoSeed.OATS_TRANSVERSALES_BCEP_KINDER || [];
+        }
+        plan.actitudes_sugeridas = (plan.oats_bcep_disponibles || []).slice(0, 6).map(o => `[${o.codigo} • ${o.nucleo}] ${o.descripcion}`);
+    } else {
+        plan.nombre_nucleo_legible = '';
+        plan.oats_bcep_disponibles = [];
+        plan.actitudes_sugeridas = curriculoSeed.ACTITUDES_GENERALES_MINEDUC;
+    }
 
     // Detectar si alguna unidad estándar (1..4) conserva OAs con ID perteneciente a otro programa curricular
     const idsOasDisponibles = new Set(oasDisponibles.map(o => Number(o.id)).filter(Boolean));

@@ -1263,6 +1263,7 @@
             <label class="form-label text-muted small mb-1">Nivel Educativo</label>
             <select id="filtroNivelCurriculo" class="form-select form-select-sm" onchange="cargarObjetivosCurriculo()">
               <option value="">Todos los niveles</option>
+              <option value="Kinder">Kinder (NT2 - Parvularia)</option>
               <option value="1° Básico">1° Básico</option>
               <option value="2° Básico">2° Básico</option>
               <option value="3° Básico">3° Básico</option>
@@ -1298,6 +1299,18 @@
               <option value="EDUCACION FISICA Y SALUD">Educación Física y Salud</option>
               <option value="TECNOLOGIA">Tecnología</option>
               <option value="ORIENTACION">Orientación</option>
+              <optgroup label="Educación Parvularia (Kinder — BCEP 2018)">
+                <option value="DESARROLLO PERSONAL Y SOCIAL">Desarrollo Personal y Social (KDPYS - 33 OAT)</option>
+                <option value="LENGUAJE VERBAL">Lenguaje Verbal (LV)</option>
+                <option value="LENGUAJES ARTISTICOS">Lenguajes Artísticos (KLA)</option>
+                <option value="PENSAMIENTO MATEMATICO">Pensamiento Matemático (KPM)</option>
+                <option value="EXPLORACION DEL ENTORNO NATURAL Y SOCIOCULTURAL">Entorno Natural y Sociocultural (KEDEN)</option>
+                <option value="IDENTIDAD Y AUTONOMIA">Núcleo: Identidad y Autonomía</option>
+                <option value="CONVIVENCIA Y CIUDADANIA">Núcleo: Convivencia y Ciudadanía</option>
+                <option value="CORPORALIDAD Y MOVIMIENTO">Núcleo: Corporalidad y Movimiento</option>
+                <option value="EXPLORACION DEL ENTORNO NATURAL">Núcleo: Exploración del Entorno Natural</option>
+                <option value="COMPRENSION DEL ENTORNO SOCIOCULTURAL">Núcleo: Comprensión del Entorno Sociocultural</option>
+              </optgroup>
             </select>
           </div>
           <div class="col-md-2">
@@ -3596,6 +3609,52 @@
     let tagTarget = { tipo: 'unidad', uIdx: 0, sIdx: null, cIdx: null, cursoKey: null };
     let tagsSeleccionadosTemp = new Set();
 
+    // Helpers contextuales para Educación Parvularia (BCEP 2018 — Kinder / Transición)
+    const MAPA_SIGLAS_PARVULARIA_UI = {
+      'KDPYS': 'Desarrollo Personal y Social',
+      'DPYS': 'Desarrollo Personal y Social',
+      'DESARROLLO PERSONAL Y SOCIAL': 'Desarrollo Personal y Social',
+      'IDENTIDAD Y AUTONOMIA': 'Identidad y Autonomía',
+      'CONVIVENCIA Y CIUDADANIA': 'Convivencia y Ciudadanía',
+      'CORPORALIDAD Y MOVIMIENTO': 'Corporalidad y Movimiento',
+      'LV': 'Lenguaje Verbal',
+      'KLV': 'Lenguaje Verbal',
+      'KLENG': 'Lenguaje Verbal',
+      'LENGUAJE VERBAL': 'Lenguaje Verbal',
+      'KLA': 'Lenguajes Artísticos',
+      'LENGUAJES ARTISTICOS': 'Lenguajes Artísticos',
+      'KPM': 'Pensamiento Matemático',
+      'PENSAMIENTO MATEMATICO': 'Pensamiento Matemático',
+      'KEDEN': 'Entorno Natural y Sociocultural',
+      'EXPLORACION DEL ENTORNO NATURAL Y SOCIOCULTURAL': 'Entorno Natural y Sociocultural',
+      'EXPLORACION DEL ENTORNO NATURAL': 'Exploración del Entorno Natural',
+      'COMPRENSION DEL ENTORNO SOCIOCULTURAL': 'Comprensión del Entorno Sociocultural',
+      'INGLES': 'Inglés Educación Parvularia (NT2)'
+    };
+
+    function esCursoParvulariaUI(cursoONivel) {
+      if (!cursoONivel) return false;
+      const c = String(cursoONivel).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
+      return c.includes('KINDER') || c === 'PK' || c === 'KND' || /\bNT\s*[12]\b/.test(c) || c.includes('PARVUL') || c.includes('TRANSICION');
+    }
+
+    function esPlanActivoParvularia() {
+      return Boolean(planActivo && (planActivo.es_parvularia || esCursoParvulariaUI(planActivo.curso) || (planActivo.plan_curricular && esCursoParvulariaUI(planActivo.plan_curricular.nivel))));
+    }
+
+    function formatearAsignaturaVisibleUI(asignatura, cursoONivel = '') {
+      const raw = String(asignatura || '').trim();
+      if (!raw) return '';
+      if (!esCursoParvulariaUI(cursoONivel)) return raw;
+      const key = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
+      const legible = MAPA_SIGLAS_PARVULARIA_UI[key];
+      if (!legible) return raw;
+      if (['KDPYS', 'LV', 'KLA', 'KPM', 'KEDEN'].includes(key)) {
+        return `${legible} (${key})`;
+      }
+      return legible;
+    }
+
     // Catálogo de categorías de etiquetas preconfiguradas
     const CATEGORIAS_TAGS = {
       'DUA (Diseño Universal)': [
@@ -3628,20 +3687,66 @@
       ]
     };
 
+    const CATEGORIAS_TAGS_PARVULARIA = {
+      'Estrategias y Juego (BCEP Parvularia)': [
+        'Juego de Rincones / Zonas',
+        'Juego Sociodramático',
+        'Exploración Sensorial / Material Concreto',
+        'Asamblea / Círculo Inicial',
+        'Cuentacuentos / Lectura Compartida',
+        'Conciencia Fonológica Lúdica',
+        'Motricidad Fina / Grafomotricidad',
+        'Indagación en Patio / Naturaleza',
+        'Enfoque COPISI Concreto'
+      ],
+      'Evaluación Auténtica (Parvularia)': [
+        'Observación Directa / Anecdotario',
+        'Escala de Apreciación (L / ED / PL)',
+        'Lista de Cotejo',
+        'Documentación Pedagógica / Portafolio',
+        'Evaluación Diagnóstica',
+        'Formativa'
+      ],
+      'DUA (Diseño Universal)': [
+        'DUA I: Representación',
+        'DUA II: Acción y Expresión',
+        'DUA III: Compromiso'
+      ],
+      'Principios BCEP & Inclusión': [
+        'Principio del Juego',
+        'Principio de Bienestar',
+        'Principio de Singularidad',
+        'PIE / Adecuación',
+        'Socioemocional',
+        'Vínculo con la Familia'
+      ]
+    };
+
+    function esContextoModalTagsParvularia() {
+      if (tagTarget && tagTarget.tipo === 'sesion_semanal' && tagTarget.cursoKey) {
+        const c = typeof encontrarCursoPlanificador === 'function' ? encontrarCursoPlanificador(tagTarget.cursoKey) : null;
+        if (c && esCursoParvulariaUI(c.curso)) return true;
+      }
+      return esPlanActivoParvularia();
+    }
+
     function obtenerClaseTag(tag) {
       if (!tag) return 'badge-tag-custom';
       const t = String(tag).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
       if (t.includes('DUA')) return 'badge-tag-dua';
-      if (t.includes('ABP') || t.includes('AULA INVERTIDA') || t.includes('GAMIFIC') || t.includes('COLABORATIV') || t.includes('RUTINAS') || t.includes('STEAM')) return 'badge-tag-metodologia';
-      if (t.includes('FORMATIVA') || t.includes('SUMATIVA') || t.includes('AUTOEVAL') || t.includes('COEVAL') || t.includes('RUBRICA') || t.includes('TICKET') || t.includes('DIAGN') || t.includes('EVALUACI')) return 'badge-tag-evaluacion';
-      if (t.includes('PIE') || t.includes('SOCIOEMOCIONAL') || t.includes('TIC') || t.includes('AMBIENT')) return 'badge-tag-inclusion';
+      if (t.includes('JUEGO') || t.includes('RINCON') || t.includes('SENSORIAL') || t.includes('ASAMBLEA') || t.includes('CUENTACUENTOS') || t.includes('FONOLOG') || t.includes('MOTRICIDAD') || t.includes('INDAGACION') || t.includes('COPISI') || t.includes('ABP') || t.includes('AULA INVERTIDA') || t.includes('GAMIFIC') || t.includes('COLABORATIV') || t.includes('RUTINAS') || t.includes('STEAM')) return 'badge-tag-metodologia';
+      if (t.includes('OBSERVACION') || t.includes('ANECDOT') || t.includes('ESCALA DE APRECIACION') || t.includes('COTEJO') || t.includes('PORTAFOLIO') || t.includes('DOCUMENTACION') || t.includes('FORMATIVA') || t.includes('SUMATIVA') || t.includes('AUTOEVAL') || t.includes('COEVAL') || t.includes('RUBRICA') || t.includes('TICKET') || t.includes('DIAGN') || t.includes('EVALUACI')) return 'badge-tag-evaluacion';
+      if (t.includes('PRINCIPIO') || t.includes('FAMILIA') || t.includes('PIE') || t.includes('SOCIOEMOCIONAL') || t.includes('TIC') || t.includes('AMBIENT')) return 'badge-tag-inclusion';
       return 'badge-tag-custom';
     }
 
     function esTagEvaluacion(tag) {
       if (!tag) return false;
       const norm = String(tag).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase();
-      const catEval = Array.isArray(CATEGORIAS_TAGS['Evaluación']) ? CATEGORIAS_TAGS['Evaluación'] : [];
+      const catEval = [
+        ...(Array.isArray(CATEGORIAS_TAGS['Evaluación']) ? CATEGORIAS_TAGS['Evaluación'] : []),
+        ...(Array.isArray(CATEGORIAS_TAGS_PARVULARIA['Evaluación Auténtica (Parvularia)']) ? CATEGORIAS_TAGS_PARVULARIA['Evaluación Auténtica (Parvularia)'] : [])
+      ];
       if (catEval.some(t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase() === norm)) {
         return true;
       }
@@ -4031,8 +4136,8 @@
                       </div>
                       ${badgeEstado}
                     </div>
-                    <h6 class="fw-bold text-dark mb-1 text-truncate" title="${a.asignatura}">${a.asignatura}</h6>
-                    <p class="small text-muted mb-1">${a.nivel} • ${a.total_unidades} unidades planificadas${a.clases_semanales ? ` • <span class="badge bg-primary-subtle text-primary border border-primary-subtle">${a.clases_semanales} cl./sem</span>` : ''}</p>
+                    <h6 class="fw-bold text-dark mb-1 text-truncate" title="${escapeHtml(formatearAsignaturaVisibleUI(a.asignatura, a.curso))}">${escapeHtml(formatearAsignaturaVisibleUI(a.asignatura, a.curso))}</h6>
+                    <p class="small text-muted mb-1">${a.nivel}${esCursoParvulariaUI(a.curso) ? ' <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle" style="font-size:0.66rem;">BCEP 2018</span>' : ''} • ${a.total_unidades} ${esCursoParvulariaUI(a.curso) ? 'unidades temáticas' : 'unidades planificadas'}${a.clases_semanales ? ` • <span class="badge bg-primary-subtle text-primary border border-primary-subtle">${a.clases_semanales} ${esCursoParvulariaUI(a.curso) ? 'exp./sem' : 'cl./sem'}</span>` : ''}</p>
                     ${(() => {
                       const av = a.avance_semanal || {};
                       if (!av.total_semanas) return '';
@@ -4086,8 +4191,8 @@
                     </div>
                     ${badgeEstado}
                   </div>
-                  <h6 class="fw-bold text-dark mb-1 text-truncate" title="${a.asignatura}">${a.asignatura}</h6>
-                  <p class="small text-muted mb-3">${a.nivel} • 0 unidades planificadas${a.clases_semanales ? ` • <span class="badge bg-primary-subtle text-primary border border-primary-subtle">${a.clases_semanales} cl./sem</span>` : ''}</p>
+                  <h6 class="fw-bold text-dark mb-1 text-truncate" title="${escapeHtml(formatearAsignaturaVisibleUI(a.asignatura, a.curso))}">${escapeHtml(formatearAsignaturaVisibleUI(a.asignatura, a.curso))}</h6>
+                  <p class="small text-muted mb-3">${a.nivel}${esCursoParvulariaUI(a.curso) ? ' <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle" style="font-size:0.66rem;">BCEP 2018</span>' : ''} • 0 ${esCursoParvulariaUI(a.curso) ? 'unidades temáticas' : 'unidades planificadas'}${a.clases_semanales ? ` • <span class="badge bg-primary-subtle text-primary border border-primary-subtle">${a.clases_semanales} ${esCursoParvulariaUI(a.curso) ? 'exp./sem' : 'cl./sem'}</span>` : ''}</p>
                 </div>
                 <div>
                   ${btnImportarPrevio}
@@ -5491,9 +5596,10 @@
         : ((typeof sesionesSemanaActual !== 'undefined' && Array.isArray(sesionesSemanaActual) && sesionesSemanaActual[cIdx] && sesionesSemanaActual[cIdx].dia)
             ? sesionesSemanaActual[cIdx].dia
             : '');
+      const prefijoBase = esPlanActivoParvularia() ? 'Experiencia' : 'Clase';
       if (rawLabel) {
-        if (/^Clase\s+\d+/i.test(rawLabel)) {
-          label = rawLabel.replace(/^Clase\s+\d+/i, `Clase ${numMostrar}`);
+        if (/^(?:Clase|Experiencia)\s+\d+/i.test(rawLabel)) {
+          label = rawLabel.replace(/^(?:Clase|Experiencia)\s+\d+/i, `${prefijoBase} ${numMostrar}`);
         } else {
           label = rawLabel;
         }
@@ -5501,7 +5607,7 @@
           label = `${label} (${diaClase})`;
         }
       } else {
-        label = `Clase ${numMostrar}${diaClase ? ` (${diaClase})` : ''}`;
+        label = `${prefijoBase} ${numMostrar}${diaClase ? ` (${diaClase})` : ''}`;
       }
       return { numero: numMostrar, label };
     }
@@ -6271,7 +6377,7 @@
                                       <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom flex-wrap gap-2">
                                         <div class="d-flex align-items-center gap-2 flex-wrap">
                                           <span class="small fw-bold text-primary">
-                                            <i class="bi bi-columns-gap me-1"></i> Desglose por Sesiones de la Semana ${s.semana || (sIdx + 1)} (${planActivo.asignatura})
+                                            <i class="bi bi-columns-gap me-1"></i> ${esPlanActivoParvularia() ? 'Desglose de Experiencias de Aprendizaje' : 'Desglose por Sesiones'} de la Semana ${s.semana || (sIdx + 1)} (${escapeHtml(formatearAsignaturaVisibleUI(planActivo.asignatura, planActivo.curso))})
                                           </span>
                                           ${codigosOAsSemana.length > 0 ? `
                                             <span class="badge bg-primary-subtle text-primary border" style="font-size: 0.7rem;">
@@ -6285,10 +6391,10 @@
                                         </div>
                                         <div class="d-flex align-items-center gap-2">
                                           <span class="badge bg-light text-secondary border" style="font-size: 0.71rem;">
-                                            ${s.clases.length} clase(s)
+                                            ${s.clases.length} ${esPlanActivoParvularia() ? 'experiencia(s)' : 'clase(s)'}
                                           </span>
                                           <button type="button" class="btn btn-xs btn-outline-primary py-0 px-2" style="font-size: 0.7rem;" onclick="agregarSesionASemana(${idx}, ${sIdx})">
-                                            <i class="bi bi-plus-lg me-1"></i>Agregar Sesión
+                                            <i class="bi bi-plus-lg me-1"></i>${esPlanActivoParvularia() ? 'Agregar Experiencia' : 'Agregar Sesión'}
                                           </button>
                                         </div>
                                       </div>
@@ -6328,7 +6434,7 @@
                                               <div class="mb-2 p-2 rounded bg-white border">
                                                 <div class="oa-selector-header">
                                                   <label class="oa-selector-label mb-0">
-                                                    <i class="bi bi-bullseye text-primary"></i>OAs de la Sesión
+                                                    <i class="bi bi-bullseye text-primary"></i>${esPlanActivoParvularia() ? 'OA(s) del Núcleo en la Experiencia' : 'OAs de la Sesión'}
                                                   </label>
                                                   ${oasClaseSeleccionados.length > 0 ? `
                                                     <span class="oa-count-pill">${oasClaseSeleccionados.length} ${oasClaseSeleccionados.length === 1 ? 'seleccionado' : 'seleccionados'}</span>
@@ -6392,6 +6498,68 @@
                                                   </div>
                                                 `)}
                                               </div>
+
+                                              ${esPlanActivoParvularia() ? (() => {
+                                                const oatsCatalogo = Array.isArray(planActivo.oats_bcep_disponibles) ? planActivo.oats_bcep_disponibles : [];
+                                                const oatsUnidad = Array.isArray(u.oats_seleccionados) ? u.oats_seleccionados : [];
+                                                const oatsExpSel = Array.isArray(clase.oats_tags) ? clase.oats_tags : [];
+                                                const codsPoolOat = (oatsUnidad.length > 0 ? oatsUnidad.map(x => typeof x === 'object' ? x.codigo : String(x)) : oatsCatalogo.slice(0, 6).map(x => x.codigo))
+                                                  .filter(cod => !oatsExpSel.includes(cod));
+                                                return `
+                                                  <div class="mb-2 p-2 rounded bg-white border border-info-subtle">
+                                                    <div class="d-flex justify-content-between align-items-center mb-1 flex-wrap gap-1">
+                                                      <label class="form-label fw-bold text-dark mb-0" style="font-size: 0.72rem;">
+                                                        <i class="bi bi-heart-pulse-fill text-danger me-1"></i>OAT Transversal BCEP (Desarrollo Personal y Social)
+                                                      </label>
+                                                      <button type="button" class="btn btn-link p-0 text-decoration-none fw-semibold" style="font-size: 0.66rem;" onclick="abrirSelectorOATsParvularia(${idx}, ${sIdx}, ${cIdx})">
+                                                        <i class="bi bi-plus-circle me-1"></i>Catálogo 33 OAT
+                                                      </button>
+                                                    </div>
+                                                    ${oatsExpSel.length > 0 ? `
+                                                      <div class="d-flex flex-wrap gap-1 mb-1">
+                                                        ${oatsExpSel.map((codOat, oatIdx) => {
+                                                          const infoOat = oatsCatalogo.find(x => x.codigo === codOat) || { codigo: codOat, nucleo: 'Desarrollo Personal y Social', descripcion: '' };
+                                                          return `
+                                                            <span class="badge bg-danger-subtle text-dark border border-danger-subtle d-inline-flex align-items-center gap-1 py-1 px-2"
+                                                                  style="font-size: 0.7rem;"
+                                                                  data-bs-toggle="tooltip"
+                                                                  data-bs-placement="top"
+                                                                  title="${escapeHtml(`[${infoOat.nucleo}] ${infoOat.descripcion || codOat}`)}">
+                                                              <i class="bi bi-heart-fill text-danger"></i>
+                                                              <span>${escapeHtml(codOat)}</span>
+                                                              <i class="bi bi-x-circle-fill text-danger cursor-pointer ms-1" onclick="quitarOATClase(${idx}, ${sIdx}, ${cIdx}, ${oatIdx})" title="Quitar OAT"></i>
+                                                            </span>
+                                                          `;
+                                                        }).join('')}
+                                                      </div>
+                                                    ` : ''}
+                                                    ${codsPoolOat.length > 0 ? `
+                                                      <div class="p-1 px-2 rounded bg-light border border-dashed">
+                                                        <div class="text-secondary mb-1" style="font-size: 0.64rem;">
+                                                          <i class="bi bi-collection me-1"></i>OATs de la unidad (clic para articular OA + OAT en esta experiencia):
+                                                        </div>
+                                                        <div class="d-flex flex-wrap gap-1">
+                                                          ${codsPoolOat.map(codOat => {
+                                                            const infoOat = oatsCatalogo.find(x => x.codigo === codOat) || { codigo: codOat, nucleo: '', descripcion: '' };
+                                                            return `
+                                                              <button type="button"
+                                                                      class="btn btn-xs btn-outline-danger bg-white text-dark py-0 px-2 d-inline-flex align-items-center gap-1"
+                                                                      style="font-size: 0.68rem; border-style: dashed;"
+                                                                      onclick="agregarOATClase(${idx}, ${sIdx}, ${cIdx}, '${escapeHtml(codOat)}')"
+                                                                      data-bs-toggle="tooltip"
+                                                                      data-bs-placement="top"
+                                                                      title="${escapeHtml(`[${infoOat.nucleo}] ${infoOat.descripcion || codOat}`)}">
+                                                                <i class="bi bi-plus-lg text-danger"></i>
+                                                                <span>${escapeHtml(codOat)}</span>
+                                                              </button>
+                                                            `;
+                                                          }).join('')}
+                                                        </div>
+                                                      </div>
+                                                    ` : (oatsExpSel.length === 0 ? `<div class="text-muted fst-italic" style="font-size:0.68rem;">Haz clic en "Catálogo 33 OAT" para articular un OAT transversal en esta experiencia.</div>` : '')}
+                                                  </div>
+                                                `;
+                                              })() : ''}
 
                                               <!-- 1. HABILIDADES EN LA SESIÓN (Pool de Tags) -->
                                               <div class="mb-2 p-2 rounded bg-white border">
@@ -6521,7 +6689,7 @@
                                               <!-- 3. ACTIVIDADES, RECURSOS Y DUA DE LA SESIÓN -->
                                               <div class="mb-2">
                                                 <div class="d-flex justify-content-between align-items-center mb-1">
-                                                  <label class="form-label text-muted fw-semibold mb-0" style="font-size: 0.7rem;">Actividades de la Sesión</label>
+                                                  <label class="form-label text-muted fw-semibold mb-0" style="font-size: 0.7rem;">${esPlanActivoParvularia() ? 'Experiencia de Aprendizaje (Inicio/Focalización · Desarrollo/Exploración · Cierre)' : 'Actividades de la Sesión'}</label>
                                                   <button type="button"
                                                           class="btn btn-xs py-0 px-2 fw-semibold text-white shadow-xs d-inline-flex align-items-center gap-1"
                                                           style="font-size: 0.68rem; background: linear-gradient(135deg, #4f46e5, #7c3aed); border: none;"
@@ -6530,7 +6698,7 @@
                                                     <i class="bi bi-stars"></i><span>Prompt IA</span>
                                                   </button>
                                                 </div>
-                                                <textarea class="form-control form-control-sm" rows="2" placeholder="Experiencias de aprendizaje de la sesión..." oninput="actualizarCampoClase(${idx}, ${sIdx}, ${cIdx}, 'actividades', this.value)" onchange="actualizarCampoClase(${idx}, ${sIdx}, ${cIdx}, 'actividades', this.value)">${escapeHtml(clase.actividades || '')}</textarea>
+                                                <textarea class="form-control form-control-sm" rows="2" placeholder="${esPlanActivoParvularia() ? 'Describe la experiencia lúdica (focalización, exploración concreta/juego y cierre metacognitivo)...' : 'Experiencias de aprendizaje de la sesión...'}" oninput="actualizarCampoClase(${idx}, ${sIdx}, ${cIdx}, 'actividades', this.value)" onchange="actualizarCampoClase(${idx}, ${sIdx}, ${cIdx}, 'actividades', this.value)">${escapeHtml(clase.actividades || '')}</textarea>
                                               </div>
                                               <div class="row g-2 mt-1">
                                                 <!-- RECURSOS EN LA SESIÓN (Pool heredado de Semana / Unidad + texto libre) -->
@@ -6692,8 +6860,8 @@
                       <div class="plan-section-card mb-3 p-3">
                         <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
                           <div>
-                            <h6 class="fw-bold text-dark mb-0"><i class="bi bi-bullseye text-primary me-2"></i>Objetivos de Aprendizaje (OAs) Asignados</h6>
-                            <span class="small text-muted">Arrastra los OAs para reordenar la secuencia pedagógica.</span>
+                            <h6 class="fw-bold text-dark mb-0"><i class="bi bi-bullseye text-primary me-2"></i>${esPlanActivoParvularia() ? 'Objetivos de Aprendizaje del Núcleo (OA — BCEP 2018)' : 'Objetivos de Aprendizaje (OAs) Asignados'}</h6>
+                            <span class="small text-muted">${esPlanActivoParvularia() ? 'Selecciona los OAs del núcleo para esta Unidad Temática o Proyecto.' : 'Arrastra los OAs para reordenar la secuencia pedagógica.'}</span>
                           </div>
                           <div class="d-flex gap-2 flex-wrap">
                             <button class="btn btn-sm btn-success fw-semibold shadow-xs" onclick="completarBaseUnidadUnClic(${idx})" title="Completa en 1 clic: OAs oficiales + Habilidades + Actitudes + Indicadores + Instrumentos">
@@ -6735,6 +6903,48 @@
                         </div>
                       </div>
 
+                      ${esPlanActivoParvularia() ? (() => {
+                        const oatsSelU = Array.isArray(u.oats_seleccionados) ? u.oats_seleccionados : [];
+                        const catOats = Array.isArray(planActivo.oats_bcep_disponibles) ? planActivo.oats_bcep_disponibles : [];
+                        return `
+                          <!-- 1b. OAT TRANSVERSALES BCEP 2018 (DESARROLLO PERSONAL Y SOCIAL) -->
+                          <div class="plan-section-card mb-3 p-3 border-danger-subtle" style="background: #fffafb;">
+                            <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                              <div>
+                                <h6 class="fw-bold text-dark mb-0">
+                                  <i class="bi bi-heart-pulse-fill text-danger me-2"></i>Objetivos de Aprendizaje Transversales (OAT — Desarrollo Personal y Social)
+                                </h6>
+                                <span class="small text-muted">Articulación BCEP 2018: vincula OATs de <em>Identidad y Autonomía</em>, <em>Convivencia y Ciudadanía</em> y <em>Corporalidad y Movimiento</em> con esta Unidad Temática.</span>
+                              </div>
+                              <div class="d-flex gap-2 flex-wrap">
+                                <button type="button" class="btn btn-sm btn-outline-danger" onclick="precargarOATsSugeridosUnidadParvularia(${idx})">
+                                  <i class="bi bi-magic me-1"></i>Precargar OATs U${numU}
+                                </button>
+                                <button type="button" class="btn btn-sm btn-danger" onclick="abrirSelectorOATsParvularia(${idx})">
+                                  <i class="bi bi-plus-circle me-1"></i>Seleccionar OATs BCEP (33)
+                                </button>
+                              </div>
+                            </div>
+                            <div class="d-flex flex-wrap gap-2 mt-2" id="chipsOATsUnidad_${idx}">
+                              ${oatsSelU.length > 0 ? oatsSelU.map((oatItem, oatIdx) => {
+                                const cod = typeof oatItem === 'object' ? oatItem.codigo : String(oatItem);
+                                const info = catOats.find(x => x.codigo === cod) || (typeof oatItem === 'object' ? oatItem : { codigo: cod, nucleo: 'Desarrollo Personal y Social', descripcion: '' });
+                                return `
+                                  <span class="badge bg-danger-subtle text-dark border border-danger-subtle p-2 d-inline-flex align-items-center gap-2"
+                                        data-bs-toggle="tooltip"
+                                        data-bs-placement="top"
+                                        title="${escapeHtml(`[${info.nucleo || 'OAT'}] ${info.descripcion || cod}`)}">
+                                    <i class="bi bi-heart-fill text-danger"></i>
+                                    <span><strong>${escapeHtml(cod)}</strong> <small class="text-muted">(${escapeHtml(info.nucleo || 'Transversal')})</small></span>
+                                    <i class="bi bi-x-circle cursor-pointer text-danger" onclick="quitarOATUnidad(${idx}, ${oatIdx})" title="Quitar este OAT"></i>
+                                  </span>
+                                `;
+                              }).join('') : '<span class="text-muted small">Sin OATs transversales seleccionados aún. Usa "Precargar OATs" o "Seleccionar OATs BCEP (33)".</span>'}
+                            </div>
+                          </div>
+                        `;
+                      })() : ''}
+
                       <!-- 2. ETIQUETAS, DUA Y METODOLOGÍAS DE LA UNIDAD -->
                       <div class="plan-section-card mb-3 p-3">
                         <div class="d-flex justify-content-between align-items-center mb-2">
@@ -6771,21 +6981,21 @@
                           <div class="row g-3">
                             <div class="col-md-6">
                               <div class="d-flex justify-content-between align-items-center mb-1">
-                                <label class="form-label small fw-semibold mb-0">Habilidades Disciplinares</label>
+                                <label class="form-label small fw-semibold mb-0">${esPlanActivoParvularia() ? 'Habilidades del Núcleo & Principios BCEP' : 'Habilidades Disciplinares'}</label>
                                 <button type="button" class="btn btn-xs btn-outline-primary py-0 px-2" style="font-size: 0.74rem;" onclick="precargarHabilidadesMINEDUC(${idx})">
                                   <i class="bi bi-magic me-1"></i>+ Precargar Habilidades
                                 </button>
                               </div>
-                              <textarea id="unidad_hab_${idx}" class="form-control form-control-sm" rows="3" placeholder="Ej: Resolver problemas, modelar, argumentar..." onchange="actualizarCampoUnidad(${idx}, 'habilidades', this.value)">${escapeHtml(u.habilidades || '')}</textarea>
+                              <textarea id="unidad_hab_${idx}" class="form-control form-control-sm" rows="3" placeholder="${esPlanActivoParvularia() ? 'Habilidades del núcleo y principios pedagógicos BCEP (Juego, Bienestar, Singularidad...)' : 'Ej: Resolver problemas, modelar, argumentar...'}" onchange="actualizarCampoUnidad(${idx}, 'habilidades', this.value)">${escapeHtml(u.habilidades || '')}</textarea>
                             </div>
                             <div class="col-md-6">
                               <div class="d-flex justify-content-between align-items-center mb-1">
-                                <label class="form-label small fw-semibold mb-0">Actitudes & OATs</label>
-                                <button type="button" class="btn btn-xs btn-outline-primary py-0 px-2" style="font-size: 0.74rem;" onclick="precargarActitudesMINEDUC(${idx})">
-                                  <i class="bi bi-magic me-1"></i>+ Precargar Actitudes
+                                <label class="form-label small fw-semibold mb-0">${esPlanActivoParvularia() ? 'OATs Transversales & Disposiciones BCEP' : 'Actitudes & OATs'}</label>
+                                <button type="button" class="btn btn-xs btn-outline-primary py-0 px-2" style="font-size: 0.74rem;" onclick="${esPlanActivoParvularia() ? `abrirSelectorOATsParvularia(${idx})` : `precargarActitudesMINEDUC(${idx})`}">
+                                  <i class="bi bi-magic me-1"></i>${esPlanActivoParvularia() ? '+ Seleccionar OATs BCEP' : '+ Precargar Actitudes'}
                                 </button>
                               </div>
-                              <textarea id="unidad_act_${idx}" class="form-control form-control-sm" rows="3" placeholder="Ej: Demostrar curiosidad e interés, rigor y perseverancia..." onchange="actualizarCampoUnidad(${idx}, 'actitudes', this.value)">${escapeHtml(u.actitudes || '')}</textarea>
+                              <textarea id="unidad_act_${idx}" class="form-control form-control-sm" rows="3" placeholder="${esPlanActivoParvularia() ? 'OATs del ámbito Desarrollo Personal y Social articulados en esta unidad...' : 'Ej: Demostrar curiosidad e interés, rigor y perseverancia...'}" onchange="actualizarCampoUnidad(${idx}, 'actitudes', this.value)">${escapeHtml(u.actitudes || '')}</textarea>
                             </div>
                             <div class="col-md-6">
                               <div class="d-flex justify-content-between align-items-center mb-1">
@@ -6798,12 +7008,12 @@
                             </div>
                             <div class="col-md-6">
                               <div class="d-flex justify-content-between align-items-center mb-1">
-                                <label class="form-label small fw-semibold mb-0">Instrumentos de Evaluación</label>
+                                <label class="form-label small fw-semibold mb-0">${esPlanActivoParvularia() ? 'Instrumentos de Evaluación Auténtica' : 'Instrumentos de Evaluación'}</label>
                                 <button type="button" class="btn btn-xs btn-outline-warning text-dark py-0 px-2" style="font-size: 0.74rem;" onclick="precargarInstrumentosDesdeTags(${idx})" title="Importar etiquetas de evaluación de la unidad hacia Instrumentos de Evaluación">
                                   <i class="bi bi-magic me-1"></i>+ Precargar de Etiquetas
                                 </button>
                               </div>
-                              <textarea id="unidad_inst_${idx}" class="form-control form-control-sm" rows="3" placeholder="Ej: Rúbrica de proceso, prueba escrita, lista de cotejo..." onchange="actualizarCampoUnidad(${idx}, 'instrumentos_evaluacion', this.value)">${escapeHtml(u.instrumentos_evaluacion || '')}</textarea>
+                              <textarea id="unidad_inst_${idx}" class="form-control form-control-sm" rows="3" placeholder="${esPlanActivoParvularia() ? 'Ej: Registro de observación / anecdotario, escala de apreciación (L/ED/PL), lista de cotejo, portafolio...' : 'Ej: Rúbrica de proceso, prueba escrita, lista de cotejo...'}" onchange="actualizarCampoUnidad(${idx}, 'instrumentos_evaluacion', this.value)">${escapeHtml(u.instrumentos_evaluacion || '')}</textarea>
                             </div>
                           </div>
                         </div>
@@ -6984,7 +7194,8 @@
         }
       }
 
-      catCont.innerHTML = sugeridosUnidadHtml + Object.entries(CATEGORIAS_TAGS).map(([catNombre, tagList]) => {
+      const catalogoTagsActivo = esContextoModalTagsParvularia() ? CATEGORIAS_TAGS_PARVULARIA : CATEGORIAS_TAGS;
+      catCont.innerHTML = sugeridosUnidadHtml + Object.entries(catalogoTagsActivo).map(([catNombre, tagList]) => {
         return `
           <div class="col-md-6">
             <div class="card p-3 h-100 bg-white border">
@@ -7451,8 +7662,13 @@
 
       const subEl = document.getElementById('editorSubtituloPlan');
       if (subEl) {
+        const asigLegible = formatearAsignaturaVisibleUI(planActivo.asignatura, planActivo.curso);
+        const badgeBcep = esPlanActivoParvularia()
+          ? '<span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle ms-1"><i class="bi bi-balloon-heart-fill me-1"></i>Educación Parvularia • BCEP 2018</span>'
+          : '';
         subEl.innerHTML = `
-          <span>${escapeHtml(planActivo.curso)} • ${escapeHtml(planActivo.asignatura)} • Año Escolar ${escapeHtml(planActivo.anio)}</span>
+          <span>${escapeHtml(planActivo.curso)} • ${escapeHtml(asigLegible)} • Año Escolar ${escapeHtml(planActivo.anio)}</span>
+          ${badgeBcep}
           ${(planActivo.cursos_vinculados && planActivo.cursos_vinculados.length > 0) ? `<span class="badge badge-vinculado ms-1"><i class="bi bi-people me-1"></i>+${planActivo.cursos_vinculados.length} vinculado(s)</span>` : ''}
           ${badgeCurriculoHeader}
         `;
@@ -9182,14 +9398,26 @@
         }
       }
 
-      // 3. Actitudes MINEDUC
-      if (!u.actitudes || !u.actitudes.trim()) {
+      // 3. Actitudes MINEDUC / OAT Transversales BCEP
+      if (esPlanActivoParvularia()) {
+        const catOats = Array.isArray(planActivo.oats_bcep_disponibles) ? planActivo.oats_bcep_disponibles : [];
+        const sugeridosU = catOats.filter(o => o.unidad_sugerida === `Unidad ${numU}`).slice(0, 4);
+        const elegidos = sugeridosU.length > 0 ? sugeridosU : catOats.slice(0, 3);
+        if ((!Array.isArray(u.oats_seleccionados) || u.oats_seleccionados.length === 0) && elegidos.length > 0) {
+          u.oats_seleccionados = elegidos.map(o => ({ codigo: o.codigo, nucleo: o.nucleo, descripcion: o.descripcion }));
+        }
+        if ((!u.actitudes || !u.actitudes.trim()) && Array.isArray(u.oats_seleccionados) && u.oats_seleccionados.length > 0) {
+          u.actitudes = u.oats_seleccionados.map(o => `• [${o.codigo} • ${o.nucleo}] ${o.descripcion}`).join('\n');
+        }
+      } else if (!u.actitudes || !u.actitudes.trim()) {
         let acts = [];
         if (planActivo.plan_curricular && Array.isArray(planActivo.plan_curricular.actitudes_sugeridas)) {
           acts = planActivo.plan_curricular.actitudes_sugeridas;
         }
         if (acts.length > 0) {
           u.actitudes = acts.map(a => `• ${a.nombre || a.codigo || 'Actitud'}: ${a.descripcion}`).join('\n\n');
+        } else if (Array.isArray(planActivo.actitudes_sugeridas) && planActivo.actitudes_sugeridas.length > 0) {
+          u.actitudes = planActivo.actitudes_sugeridas.map(a => `• ${a}`).join('\n');
         }
       }
 
@@ -9210,7 +9438,9 @@
 
       // 5. Instrumentos de Evaluación
       if (!u.instrumentos_evaluacion || !u.instrumentos_evaluacion.trim()) {
-        u.instrumentos_evaluacion = 'Evaluación formativa de proceso (tickets de salida, observación directa, guías de trabajo y listas de cotejo); evaluación sumativa de unidad mediante rúbrica analítica y prueba escrita o de desempeño.';
+        u.instrumentos_evaluacion = esPlanActivoParvularia()
+          ? 'Observación directa y registro anecdótico en experiencias lúdicas y rincones; escala de apreciación cualitativa (Logrado / En Desarrollo / Por Lograr), lista de cotejo y documentación pedagógica en portafolio (evaluación auténtica formativa sin pruebas escritas).'
+          : 'Evaluación formativa de proceso (tickets de salida, observación directa, guías de trabajo y listas de cotejo); evaluación sumativa de unidad mediante rúbrica analítica y prueba escrita o de desempeño.';
       }
 
       renderizarUnidadesAcordeon();
@@ -10486,6 +10716,173 @@
           : 'Habilidades MINEDUC del curso precargadas en la unidad',
         showConfirmButton: false,
         timer: 2200
+      });
+    }
+
+    // =============================================================
+    // GESTIÓN DE OATs TRANSVERSALES BCEP 2018 (EDUCACIÓN PARVULARIA)
+    // =============================================================
+    function sincronizarTextoActitudesDesdeOATs(u) {
+      if (!u) return;
+      const catOats = (planActivo && Array.isArray(planActivo.oats_bcep_disponibles)) ? planActivo.oats_bcep_disponibles : [];
+      const lista = Array.isArray(u.oats_seleccionados) ? u.oats_seleccionados : [];
+      u.actitudes = lista.map(item => {
+        const cod = typeof item === 'object' ? item.codigo : String(item);
+        const info = catOats.find(x => x.codigo === cod) || (typeof item === 'object' ? item : { codigo: cod, nucleo: 'Desarrollo Personal y Social', descripcion: '' });
+        return `• [${cod} • ${info.nucleo || 'Transversal'}] ${info.descripcion || ''}`;
+      }).join('\n');
+    }
+
+    function precargarOATsSugeridosUnidadParvularia(uIdx) {
+      if (!planActivo || !planActivo.unidades || !planActivo.unidades[uIdx]) return;
+      const u = planActivo.unidades[uIdx];
+      const numU = obtenerNumeroUnidadSeguro(u, uIdx + 1);
+      const catOats = Array.isArray(planActivo.oats_bcep_disponibles) ? planActivo.oats_bcep_disponibles : [];
+      const sugeridos = catOats.filter(o => o.unidad_sugerida === `Unidad ${numU}`).slice(0, 4);
+      const elegidos = sugeridos.length > 0 ? sugeridos : catOats.slice(0, 4);
+      if (elegidos.length === 0) return;
+      u.oats_seleccionados = elegidos.map(o => ({ codigo: o.codigo, nucleo: o.nucleo, descripcion: o.descripcion }));
+      sincronizarTextoActitudesDesdeOATs(u);
+      renderizarUnidadesAcordeon();
+      guardarBorradorActual(false);
+      Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: `${elegidos.length} OATs BCEP precargados en la unidad`, showConfirmButton: false, timer: 2000 });
+    }
+
+    function quitarOATUnidad(uIdx, oatIdx) {
+      if (!planActivo || !planActivo.unidades || !planActivo.unidades[uIdx]) return;
+      const u = planActivo.unidades[uIdx];
+      if (!Array.isArray(u.oats_seleccionados)) return;
+      u.oats_seleccionados.splice(oatIdx, 1);
+      sincronizarTextoActitudesDesdeOATs(u);
+      renderizarUnidadesAcordeon();
+      guardarBorradorActual(false);
+    }
+
+    function agregarOATClase(uIdx, sIdx, cIdx, codOat) {
+      const u = planActivo?.unidades?.[uIdx];
+      const cl = u?.desglose_semanal?.[sIdx]?.clases?.[cIdx];
+      if (!cl || !codOat) return;
+      if (!Array.isArray(cl.oats_tags)) cl.oats_tags = [];
+      if (!cl.oats_tags.includes(codOat)) cl.oats_tags.push(codOat);
+      renderizarUnidadesAcordeon();
+      guardarBorradorActual(false);
+    }
+
+    function quitarOATClase(uIdx, sIdx, cIdx, oatIdx) {
+      const cl = planActivo?.unidades?.[uIdx]?.desglose_semanal?.[sIdx]?.clases?.[cIdx];
+      if (!cl || !Array.isArray(cl.oats_tags)) return;
+      cl.oats_tags.splice(oatIdx, 1);
+      renderizarUnidadesAcordeon();
+      guardarBorradorActual(false);
+    }
+
+    function abrirSelectorOATsParvularia(uIdx, sIdx = null, cIdx = null) {
+      if (!planActivo || !planActivo.unidades || !planActivo.unidades[uIdx]) return;
+      const u = planActivo.unidades[uIdx];
+      const catOats = Array.isArray(planActivo.oats_bcep_disponibles) ? planActivo.oats_bcep_disponibles : [];
+      if (catOats.length === 0) {
+        Swal.fire('Información', 'No hay OATs BCEP cargados para este nivel.', 'info');
+        return;
+      }
+      const esModoExperiencia = (sIdx !== null && cIdx !== null && u.desglose_semanal?.[sIdx]?.clases?.[cIdx]);
+      const cl = esModoExperiencia ? u.desglose_semanal[sIdx].clases[cIdx] : null;
+      const actuales = new Set(
+        esModoExperiencia
+          ? (Array.isArray(cl.oats_tags) ? cl.oats_tags : [])
+          : (Array.isArray(u.oats_seleccionados) ? u.oats_seleccionados.map(x => typeof x === 'object' ? x.codigo : String(x)) : [])
+      );
+
+      const nucleos = Array.from(new Set(catOats.map(o => o.nucleo || 'Desarrollo Personal y Social')));
+      const htmlModal = `
+        <div class="text-start">
+          <div class="row g-2 mb-2">
+            <div class="col-md-5">
+              <select id="swalFiltroNucleoOAT" class="form-select form-select-sm">
+                <option value="todos">Todos los Núcleos Transversales (33 OAT)</option>
+                ${nucleos.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="col-md-7">
+              <input type="text" id="swalFiltroTextoOAT" class="form-control form-control-sm" placeholder="Buscar OAT por palabra clave (ej: emociones, juego, normas, motricidad)...">
+            </div>
+          </div>
+          <div id="swalListaOATsBcep" class="border rounded p-2 bg-light" style="max-height: 370px; overflow-y: auto;"></div>
+        </div>
+      `;
+
+      Swal.fire({
+        title: esModoExperiencia ? 'Articular OAT Transversal en la Experiencia' : 'Seleccionar OATs Transversales (BCEP 2018)',
+        html: htmlModal,
+        width: 780,
+        showCancelButton: true,
+        confirmButtonColor: '#dc2626',
+        confirmButtonText: 'Aplicar OATs seleccionados',
+        cancelButtonText: 'Cancelar',
+        didOpen: () => {
+          const selNuc = document.getElementById('swalFiltroNucleoOAT');
+          const inpTxt = document.getElementById('swalFiltroTextoOAT');
+          const cont = document.getElementById('swalListaOATsBcep');
+          const renderItems = () => {
+            const fN = selNuc.value;
+            const q = (inpTxt.value || '').trim().toLowerCase();
+            const items = catOats.filter(o => {
+              if (fN !== 'todos' && o.nucleo !== fN) return false;
+              if (q && !o.codigo.toLowerCase().includes(q) && !(o.descripcion || '').toLowerCase().includes(q)) return false;
+              return true;
+            });
+            cont.innerHTML = items.map(o => {
+              const chk = actuales.has(o.codigo);
+              return `
+                <label class="d-flex align-items-start gap-2 p-2 mb-1 rounded border bg-white cursor-pointer" style="font-size:0.81rem;">
+                  <input type="checkbox" class="form-check-input mt-1 swal-chk-oat" value="${escapeHtml(o.codigo)}" ${chk ? 'checked' : ''}>
+                  <div>
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                      <span class="fw-bold text-danger font-monospace">${escapeHtml(o.codigo)}</span>
+                      <span class="badge bg-danger-subtle text-dark border border-danger-subtle">${escapeHtml(o.nucleo)}</span>
+                      <span class="badge bg-light text-secondary border">${escapeHtml(o.unidad_sugerida || '')}</span>
+                    </div>
+                    <div class="text-dark mt-1">${escapeHtml(o.descripcion)}</div>
+                  </div>
+                </label>
+              `;
+            }).join('') || '<div class="text-center text-muted py-3 small">Sin coincidencias.</div>';
+
+            cont.querySelectorAll('.swal-chk-oat').forEach(el => {
+              el.addEventListener('change', () => {
+                if (el.checked) actuales.add(el.value);
+                else actuales.delete(el.value);
+              });
+            });
+          };
+          selNuc.addEventListener('change', renderItems);
+          inpTxt.addEventListener('input', renderItems);
+          renderItems();
+        },
+        preConfirm: () => Array.from(actuales)
+      }).then(res => {
+        if (!res.isConfirmed || !Array.isArray(res.value)) return;
+        const codsElegidos = res.value;
+        if (esModoExperiencia) {
+          cl.oats_tags = codsElegidos;
+          // Asegurar que los OATs usados en la experiencia también queden registrados en la unidad
+          if (!Array.isArray(u.oats_seleccionados)) u.oats_seleccionados = [];
+          const setU = new Set(u.oats_seleccionados.map(x => typeof x === 'object' ? x.codigo : String(x)));
+          codsElegidos.forEach(c => {
+            if (!setU.has(c)) {
+              const info = catOats.find(x => x.codigo === c);
+              if (info) u.oats_seleccionados.push({ codigo: info.codigo, nucleo: info.nucleo, descripcion: info.descripcion });
+            }
+          });
+          sincronizarTextoActitudesDesdeOATs(u);
+        } else {
+          u.oats_seleccionados = codsElegidos.map(c => {
+            const info = catOats.find(x => x.codigo === c) || { codigo: c, nucleo: 'Desarrollo Personal y Social', descripcion: '' };
+            return { codigo: info.codigo, nucleo: info.nucleo, descripcion: info.descripcion };
+          });
+          sincronizarTextoActitudesDesdeOATs(u);
+        }
+        renderizarUnidadesAcordeon();
+        guardarBorradorActual(false);
       });
     }
 
@@ -15974,7 +16371,15 @@ Elabora una **Propuesta de Adecuación Curricular y Estrategias DUA** para **${a
           indicadores,
           recursos,
           dua,
-          actitudes: (u.actitudes || '').trim(),
+          actitudes: (() => {
+            if (Array.isArray(clase.oats_tags) && clase.oats_tags.length > 0 && Array.isArray(planActivo.oats_bcep_disponibles)) {
+              return clase.oats_tags.map(cod => {
+                const inf = planActivo.oats_bcep_disponibles.find(x => x.codigo === cod);
+                return inf ? `[${inf.codigo} • ${inf.nucleo}] ${inf.descripcion}` : cod;
+              }).join(' | ');
+            }
+            return (u.actitudes || '').trim();
+          })(),
           claseAnterior
         };
       }
@@ -16228,12 +16633,22 @@ Elabora una **Propuesta de Adecuación Curricular y Estrategias DUA** para **${a
       const optPreguntas = document.getElementById('wizOptPreguntas')?.checked;
       const optCotejo = document.getElementById('wizOptCotejo')?.checked;
 
+      const esParvWiz = esCursoParvulariaUI(ctx.curso);
+      const asigWiz = formatearAsignaturaVisibleUI(ctx.asignatura, ctx.curso);
       const lineas = [];
-      lineas.push(`Eres un planificador experto de clases según el Currículum Nacional chileno vigente (Educación Científico-Humanista MINEDUC). Usa un lenguaje simple aunque técnico, y prioriza clases didácticas y prácticas.`);
-      lineas.push('');
-      lineas.push(`Diseña la actividad de aula para una sesión de ${ctx.duracion} minutos:`);
-      lineas.push(`- Curso y Asignatura: ${ctx.curso} — ${ctx.asignatura}`);
-      lineas.push(`- Unidad ${ctx.unidadNumero}: ${ctx.unidadNombre} (Semana ${ctx.semanaNumero}${ctx.tema ? ` · Tema: ${ctx.tema}` : ''})`);
+      if (esParvWiz) {
+        lineas.push(`Eres una Educadora de Párvulos experta en las Bases Curriculares de la Educación Parvularia de Chile (BCEP 2018, Decreto 481/2018 — Segundo Nivel de Transición / Kinder, niños y niñas de 5 a 6 años). Diseña Experiencias de Aprendizaje lúdicas, activas, multisensoriales y pertinentes a la primera infancia, aplicando el Principio del Juego, mediación docente afectiva y evaluación auténtica (sin pruebas escritas ni guías extensas de lectoescritura convencional).`);
+        lineas.push('');
+        lineas.push(`Diseña una Experiencia de Aprendizaje de ${ctx.duracion} minutos:`);
+        lineas.push(`- Nivel y Núcleo de Aprendizaje: ${ctx.curso} — ${asigWiz}`);
+        lineas.push(`- Unidad Temática / Proyecto ${ctx.unidadNumero}: ${ctx.unidadNombre} (Semana ${ctx.semanaNumero}${ctx.tema ? ` · Foco: ${ctx.tema}` : ''})`);
+      } else {
+        lineas.push(`Eres un planificador experto de clases según el Currículum Nacional chileno vigente (Educación Científico-Humanista MINEDUC). Usa un lenguaje simple aunque técnico, y prioriza clases didácticas y prácticas.`);
+        lineas.push('');
+        lineas.push(`Diseña la actividad de aula para una sesión de ${ctx.duracion} minutos:`);
+        lineas.push(`- Curso y Asignatura: ${ctx.curso} — ${ctx.asignatura}`);
+        lineas.push(`- Unidad ${ctx.unidadNumero}: ${ctx.unidadNombre} (Semana ${ctx.semanaNumero}${ctx.tema ? ` · Tema: ${ctx.tema}` : ''})`);
+      }
 
       if (incOAs && ctx.oas.length > 0) {
         const oasStr = ctx.oas.map(o => `${o.codigo}${o.descripcion ? ': ' + o.descripcion : ''}`).join(' | ');
@@ -16289,12 +16704,12 @@ Elabora una **Propuesta de Adecuación Curricular y Estrategias DUA** para **${a
         lineas.push(`${reglaNum++}. **Objetivo de clase (Nivel Destacado)**: integra las 3 dimensiones (Conocimiento + Habilidad + Actitud/OAT) usando la fórmula: [Habilidad / Verbo activo en presente] + [Contenido específico] + [Procedimiento o acción concreta de los estudiantes] + [Actitud / OAT integrado].`);
       }
       if (optIDC) {
-        lineas.push(`${reglaNum++}. **Estructura con tiempos (${ctx.duracion} min)**: organiza la experiencia en Inicio, Desarrollo y Cierre con tiempos aproximados.`);
+        lineas.push(`${reglaNum++}. **Estructura con tiempos (${ctx.duracion} min)**: organiza la experiencia en ${esParvWiz ? 'Inicio (Focalización y motivación lúdica), Desarrollo (Exploración concreta / juego mediado) y Cierre (Metacognición oral con los párvulos)' : 'Inicio, Desarrollo y Cierre'} con tiempos aproximados.`);
       } else if (critSoloAct) {
-        lineas.push(`${reglaNum++}. **Solo la actividad**: NO planifiques bloques separados de Inicio, Desarrollo y Cierre; describe directamente la actividad de aprendizaje para que sea clara y accionable.`);
+        lineas.push(`${reglaNum++}. **Solo la actividad**: NO planifiques bloques separados de Inicio, Desarrollo y Cierre; describe directamente la ${esParvWiz ? 'experiencia de aprendizaje lúdica' : 'actividad de aprendizaje'} para que sea clara y accionable.`);
       }
       if (critContext) {
-        lineas.push(`${reglaNum++}. **Actividad Contextualizada (Nivel Destacado)**: incorpora al menos una tarea o problema situado en la vida cotidiana o entorno sociocultural de los estudiantes, evidenciando la utilidad práctica de ${ctx.asignatura || 'la asignatura'}.`);
+        lineas.push(`${reglaNum++}. **Actividad Contextualizada (Nivel Destacado)**: incorpora al menos una ${esParvWiz ? 'situación lúdica conectada con la vida cotidiana, familia o entorno cercano de los niños y niñas' : `tarea o problema situado en la vida cotidiana o entorno sociocultural de los estudiantes, evidenciando la utilidad práctica de ${ctx.asignatura || 'la asignatura'}`}.`);
       }
       if (critDuaMon) {
         lineas.push(`${reglaNum++}. **Diversidad (DUA) y Monitoreo integrados**: incluye en la misma descripción estrategias flexibles (tiempos, agrupamientos, múltiples formas de representación/expresión) y acciones claras de monitoreo formativo (preguntas mediadoras y retroalimentación en tiempo real).`);
@@ -16306,7 +16721,7 @@ Elabora una **Propuesta de Adecuación Curricular y Estrategias DUA** para **${a
         lineas.push(`${reglaNum++}. **Mínimo de materiales**: prioriza actividades que requieran pocos o ningún material extra${(incRec && ctx.recursos.length > 0) ? ` más allá de (${ctx.recursos.join(', ')})` : ''}, salvo indicación explícita.`);
       }
       if (optTicket) {
-        lineas.push(`${reglaNum++}. Incluye al final un **Ticket de Salida** muy breve (1 pregunta o ejercicio).`);
+        lineas.push(`${reglaNum++}. Incluye al final un **${esParvWiz ? 'Cierre metacognitivo lúdico oral' : 'Ticket de Salida'}** muy breve (${esParvWiz ? '1 dinámica o pregunta oral simple para párvulos' : '1 pregunta o ejercicio'}).`);
       }
       if (optPreguntas) {
         lineas.push(`${reglaNum++}. Incluye **3 preguntas mediadoras graduadas** para guiar la reflexión durante la actividad.`);
