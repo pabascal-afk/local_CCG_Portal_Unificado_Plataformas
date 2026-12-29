@@ -59,22 +59,62 @@ registrarPlan('1° BASICO', ORI, {
     'OA 08': { eje: EJE_TE, categoria: 'Basal', descripcion: 'Practicar hábitos y actitudes que favorezcan el proceso de aprendizaje, como: traer y cuidar los útiles escolares; mantener el orden de la sala de clases y materiales; identificar los nuevos aprendizajes adquiridos para incentivar la motivación.' }
 }, [
     [1, 'Unidad 1: Conociéndome, valorando mis emociones y mis hábitos escolares iniciales', [
-        ['OA 01', ['Nombran características personales, gustos y actividades en las que se sienten hábiles.']],
-        ['OA 02', ['Reconocen alegría, pena, rabia y miedo en sí mismos y en otros, distinguiendo formas respetuosas de expresarlas.']],
-        ['OA 08', ['Cuidan sus útiles escolares, mantienen su puesto ordenado y comentan qué cosas nuevas han aprendido.']]
+        ['OA 01', [
+            'Nombran características personales, gustos y actividades en las que se sienten hábiles.',
+            'Describen rasgos físicos, preferencias e intereses cotidianos que los distinguen dentro de su entorno escolar.',
+            'Expresan valoración positiva por sus propias habilidades durante conversaciones guiadas en el aula.'
+        ]],
+        ['OA 02', [
+            'Reconocen alegría, pena, rabia y miedo en sí mismos y en otros, distinguiendo formas respetuosas de expresarlas.',
+            'Identifican gestos faciales y posturas corporales asociadas a distintas emociones experimentadas por sus compañeros.',
+            'Practican maneras adecuadas de manifestar sus sentimientos sin dañar a los demás ni a sí mismos.'
+        ]],
+        ['OA 08', [
+            'Cuidan sus útiles escolares, mantienen su puesto ordenado y comentan qué cosas nuevas han aprendido.',
+            'Traen diariamente sus materiales escolares ordenados aplicando hábitos básicos de organización personal.',
+            'Reconocen aprendizajes nuevos alcanzados en clases fortaleciendo su disposición y motivación por aprender.'
+        ]]
     ]],
     [2, 'Unidad 2: Afecto familiar y escolar, hábitos saludables y autocuidado guiado', [
-        ['OA 03', ['Describen gestos cotidianos de cariño, escucha y ayuda mutua en su familia y en su curso.']],
-        ['OA 04', ['Practican con guía docente lavado de manos, alimentación saludable, descanso y resguardo de datos personales ante desconocidos.']]
+        ['OA 03', [
+            'Describen gestos cotidianos de cariño, escucha y ayuda mutua en su familia y en su curso.',
+            'Observan y valoran demostraciones de afecto recibidas y entregadas en sus espacios familiares y sociales cercanos.',
+            'Reconocen la importancia de compartir tiempo y escuchar atentamente a los demás como expresión de cuidado afectivo.'
+        ]],
+        ['OA 04', [
+            'Practican con guía docente lavado de manos, alimentación saludable, descanso y resguardo de datos personales ante desconocidos.',
+            'Identifican conductas protectoras de higiene diaria, actividad física y recreación segura bajo orientación del profesor.',
+            'Reconocen límites de privacidad corporal e informativa resguardando sus datos personales frente a personas desconocidas.'
+        ]]
     ]],
     [3, 'Unidad 3: Buen trato, respeto y solución pacífica de desacuerdos entre compañeros', [
-        ['OA 05', ['Saludan, piden por favor, dan las gracias, respetan turnos de palabra y comparten juegos y materiales.']],
-        ['OA 06', ['Reconocen desacuerdos simples en el recreo o sala y practican escuchar al compañero, pedir disculpas y acordar soluciones.']]
+        ['OA 05', [
+            'Saludan, piden por favor, dan las gracias, respetan turnos de palabra y comparten juegos y materiales.',
+            'Manifiestan actitudes de convivencia respetuosa cuidando las pertenencias de sus pares y las rutinas del aula.',
+            'Integran a sus compañeros en actividades recreativas y escolares demostrando solidaridad cotidiana.'
+        ]],
+        ['OA 06', [
+            'Reconocen desacuerdos simples en el recreo o sala y practican escuchar al compañero, pedir disculpas y acordar soluciones.',
+            'Identifican situaciones conflictivas habituales entre pares describiendo qué originó el desacuerdo.',
+            'Practican con apoyo docente ponerse en el lugar del otro para alcanzar acuerdos pacíficos y reconciliarse.'
+        ]]
     ]],
     [4, 'Unidad 4: Mi familia y mi curso: pertenencia, colaboración y motivación por aprender', [
-        ['OA 05', ['Colaboran solidariamente con compañeros que requieren apoyo en actividades cotidianas.']],
-        ['OA 07', ['Describen a los integrantes de su familia y de su curso valorando su aporte y cooperando en el orden común.']],
-        ['OA 08', ['Reconocen sus avances anuales en el aprendizaje escolar manteniendo orden y cuidado de los materiales del aula.']]
+        ['OA 05', [
+            'Colaboran solidariamente con compañeros que requieren apoyo en actividades cotidianas.',
+            'Utilizan formas constantes de buen trato en el trabajo grupal escuchando las ideas de sus pares con respeto.',
+            'Comparten útiles y espacios comunes favoreciendo una convivencia respetuosa al cierre del año escolar.'
+        ]],
+        ['OA 07', [
+            'Describen a los integrantes de su familia y de su curso valorando su aporte y cooperando en el orden común.',
+            'Identifican características propias de sus grupos de pertenencia reconociendo el vínculo afectivo que los une.',
+            'Participan activamente en tareas simples de cuidado y orden de la sala de clases y del hogar.'
+        ]],
+        ['OA 08', [
+            'Reconocen sus avances anuales en el aprendizaje escolar manteniendo orden y cuidado de los materiales del aula.',
+            'Practican rutinas constantes de ordenamiento de mobiliario y útiles al finalizar cada jornada de clases.',
+            'Identifican logros personales obtenidos durante el año demostrando entusiasmo frente a nuevos desafíos escolares.'
+        ]]
     ]]
 ]);
 
@@ -90,22 +130,62 @@ registrarPlan('2° BASICO', ORI, {
     'OA 08': { eje: EJE_TE, categoria: 'Basal', descripcion: 'Practicar hábitos y actitudes que favorezcan el proceso de aprendizaje, como: traer y cuidar los útiles escolares; mantener el orden de la sala de clases y materiales; identificar los nuevos aprendizajes adquiridos para incentivar la motivación.' }
 }, [
     [1, 'Unidad 1: Mis habilidades, expresión emocional y organización para aprender', [
-        ['OA 01', ['Describen sus intereses personales y talentos valorando también las cualidades distintas de sus compañeros.']],
-        ['OA 02', ['Distinguen reacciones impulsivas de formas constructivas de expresar rabia, frustración, miedo o alegría.']],
-        ['OA 08', ['Organizan su mochila y materiales diariamente e identifican logros que fortalecen su motivación escolar.']]
+        ['OA 01', [
+            'Describen sus intereses personales y talentos valorando también las cualidades distintas de sus compañeros.',
+            'Observan y nombran destrezas artísticas, motrices o académicas propias que fortalecen su autoestima escolar.',
+            'Manifiestan aprecio por sus características personales reconociendo lo que disfrutan hacer en distintos ámbitos.'
+        ]],
+        ['OA 02', [
+            'Distinguen reacciones impulsivas de formas constructivas de expresar rabia, frustración, miedo o alegría.',
+            'Identifican emociones experimentadas por sí mismos y por otros en relatos o situaciones reales del curso.',
+            'Seleccionan modos respetuosos de comunicar sus estados emocionales favoreciendo el bienestar integral en el aula.'
+        ]],
+        ['OA 08', [
+            'Organizan su mochila y materiales diariamente e identifican logros que fortalecen su motivación escolar.',
+            'Cuidan cuadernos, textos y útiles personales manteniéndolos disponibles para el desarrollo de las actividades.',
+            'Describen nuevos conocimientos y destrezas adquiridas reflexionando sobre cómo los lograron.'
+        ]]
     ]],
     [2, 'Unidad 2: Vínculos de afecto y prácticas guiadas de bienestar y autocuidado', [
-        ['OA 03', ['Valoran acciones concretas de cuidado, escucha y afecto que reciben y brindan en su familia y escuela.']],
-        ['OA 04', ['Aplican rutinas de higiene diaria, recreación saludable, límites de privacidad personal y acudida a adultos de confianza.']]
+        ['OA 03', [
+            'Valoran acciones concretas de cuidado, escucha y afecto que reciben y brindan en su familia y escuela.',
+            'Describen formas cotidianas de expresar cariño y gratitud hacia sus seres significativos en el ámbito familiar y social.',
+            'Reconocen cómo dar y recibir ayuda fortalece los lazos de confianza dentro del curso.'
+        ]],
+        ['OA 04', [
+            'Aplican rutinas de higiene diaria, recreación saludable, límites de privacidad personal y acudida a adultos de confianza.',
+            'Identifican y practican de modo guiado conductas de autocuidado vinculadas a alimentación equilibrada y descanso.',
+            'Distinguen información personal que debe resguardarse evitando compartir datos privados con personas ajenas.'
+        ]]
     ]],
     [3, 'Unidad 3: Convivencia solidaria, empatía inicial y reconciliación en conflictos', [
-        ['OA 05', ['Practican normas de cortesía, cuidado de pertenencias ajenas e integración de todos en juegos de patio.']],
-        ['OA 06', ['Aplican pasos guiados de diálogo, empatía y reconciliación frente a conflictos cotidianos entre pares.']]
+        ['OA 05', [
+            'Practican normas de cortesía, cuidado de pertenencias ajenas e integración de todos en juegos de patio.',
+            'Manifiestan actitudes solidarias prestando ayuda oportuna a compañeros que enfrentan dificultades en tareas o juegos.',
+            'Respetan turnos de participación, reglas comunes y acuerdos de convivencia respetuosa en la sala de clases.'
+        ]],
+        ['OA 06', [
+            'Aplican pasos guiados de diálogo, empatía y reconciliación frente a conflictos cotidianos entre pares.',
+            'Identifican causas frecuentes de desacuerdos escolares diferenciando acciones que agravan o resuelven el problema.',
+            'Escuchan la versión de sus compañeros poniéndose en su lugar antes de proponer una solución compartida.'
+        ]]
     ]],
     [4, 'Unidad 4: Participación activa en mis grupos de pertenencia y cierre formativo', [
-        ['OA 05', ['Demuestran actitudes de cooperación y solidaridad en proyectos grupales de cierre de año.']],
-        ['OA 07', ['Asumen encargos semanales en la sala de clases y describen cómo colaboran en su hogar y curso.']],
-        ['OA 08', ['Evalúan sus hábitos de orden, responsabilidad con útiles y aprendizajes logrados en el nivel.']]
+        ['OA 05', [
+            'Demuestran actitudes de cooperación y solidaridad en proyectos grupales de cierre de año.',
+            'Emplean lenguaje de buen trato al coordinarse con pares en actividades colectivas del curso.',
+            'Valoran la colaboración mutua respetando ritmos y pertenencias durante las dinámicas grupales.'
+        ]],
+        ['OA 07', [
+            'Asumen encargos semanales en la sala de clases y describen cómo colaboran en su hogar y curso.',
+            'Reconocen características distintivas de su familia, curso y grupo de amigos valorando su sentido de pertenencia.',
+            'Participan con entusiasmo en actividades comunitarias del aula contribuyendo al bienestar común.'
+        ]],
+        ['OA 08', [
+            'Evalúan sus hábitos de orden, responsabilidad con útiles y aprendizajes logrados en el nivel.',
+            'Mantienen ordenados los espacios de trabajo grupal cuidando los materiales compartidos de la sala.',
+            'Reconocen los principales aprendizajes alcanzados durante segundo básico proyectando interés por seguir aprendiendo.'
+        ]]
     ]]
 ]);
 
@@ -121,22 +201,62 @@ registrarPlan('3° BASICO', ORI, {
     'OA 08': { eje: EJE_TE, categoria: 'Basal', descripcion: 'Manifestar hábitos y actitudes de esfuerzo e interés que favorezcan el aprendizaje, como: asistir puntualmente a clases y cumplir a tiempo con los trabajos pedidos; organizar su tiempo y sus útiles; respetar el estudio y el trabajo de otros; evitar el plagio y la copia; preguntar y buscar información sobre temas de su interés; desarrollar actividades en relación a sus propios intereses.' }
 }, [
     [1, 'Unidad 1: Fortalezas personales, autorregulación emocional y hábitos de estudio', [
-        ['OA 01', ['Reconocen sus fortalezas familiares, sociales y escolares y se proponen una meta concreta de superación personal.']],
-        ['OA 02', ['Aplican estrategias simples de calma (respirar, hacer una pausa, escuchar) considerando el impacto de sus reacciones en otros.']],
-        ['OA 08', ['Cumplen plazos escolares, organizan su tiempo y útiles, evitan la copia y respetan el ambiente de estudio.']]
+        ['OA 01', [
+            'Reconocen sus fortalezas familiares, sociales y escolares y se proponen una meta concreta de superación personal.',
+            'Observan y valoran sus habilidades en distintos ámbitos describiendo aspectos específicos que desean mejorar.',
+            'Formulan acciones realizables a corto plazo para superar dificultades identificadas en su desempeño cotidiano.'
+        ]],
+        ['OA 02', [
+            'Aplican estrategias simples de calma (respirar, hacer una pausa, escuchar) considerando el impacto de sus reacciones en otros.',
+            'Aceptan sus propias emociones y las de sus compañeros sin descalificar lo que cada uno siente.',
+            'Practican estrategias personales de manejo emocional en situaciones de tensión escolar.'
+        ]],
+        ['OA 08', [
+            'Cumplen plazos escolares, organizan su tiempo y útiles, evitan la copia y respetan el ambiente de estudio.',
+            'Asisten puntualmente a clases y mantienen ordenados sus materiales para favorecer su trabajo escolar.',
+            'Desarrollan actividades de indagación sobre temas de su interés respetando el esfuerzo y producción de otros.'
+        ]]
     ]],
     [2, 'Unidad 2: Vínculos afectivos respetuosos y autonomía inicial en el autocuidado', [
-        ['OA 03', ['Valoran los vínculos de afecto, cuidado y respeto dentro de la familia y la comunidad cercana.']],
-        ['OA 04', ['Practican hábitos autónomos de higiene, descanso, alimentación, privacidad de datos y comunicación oportuna con adultos confiables.']]
+        ['OA 03', [
+            'Valoran los vínculos de afecto, cuidado y respeto dentro de la familia y la comunidad cercana.',
+            'Reconocen en la afectividad familiar una base fundamental para el respeto mutuo y el cuidado de la vida.',
+            'Describen actitudes concretas que fortalecen la confianza y el cariño en sus relaciones significativas.'
+        ]],
+        ['OA 04', [
+            'Practican hábitos autónomos de higiene, descanso, alimentación, privacidad de datos y comunicación oportuna con adultos confiables.',
+            'Identifican de manera autónoma conductas de autocuidado orientadas a prevenir situaciones de riesgo o exposición a sustancias nocivas.',
+            'Resguardan su privacidad personal y el manejo responsable de información propia en entornos presenciales y digitales.'
+        ]]
     ]],
     [3, 'Unidad 3: Empatía, inclusión sin discriminación y acuerdos frente a conflictos', [
-        ['OA 05', ['Actúan con empatía y buen trato rechazando burlas, exclusiones o discriminaciones por origen, género o creencias.']],
-        ['OA 06', ['Resuelven conflictos con mediación docente escuchando, reconociendo emociones del otro y acordando soluciones justas.']]
+        ['OA 05', [
+            'Actúan con empatía y buen trato rechazando burlas, exclusiones o discriminaciones por origen, género o creencias.',
+            'Manifiestan solidaridad prestando apoyo específico a compañeros que lo requieren en actividades académicas o recreativas.',
+            'Respetan el derecho de todos a expresar opiniones diversas y ser diferentes promoviendo una convivencia respetuosa.'
+        ]],
+        ['OA 06', [
+            'Resuelven conflictos con mediación docente escuchando, reconociendo emociones del otro y acordando soluciones justas.',
+            'Describen los sentimientos y necesidades de las partes involucradas frente a un desacuerdo escolar.',
+            'Aplican diversas estrategias de resolución de problemas buscando acuerdos satisfactorios para ambos compañeros.'
+        ]]
     ]],
     [4, 'Unidad 4: Organización democrática del curso, responsabilidades y esfuerzo académico', [
-        ['OA 05', ['Respetan opiniones diversas y contribuyen a mantener un clima de aula acogedor para el aprendizaje.']],
-        ['OA 07', ['Proponen iniciativas para el curso y cumplen encargos distribuidos equitativamente respetando derechos de todos.']],
-        ['OA 08', ['Formulan preguntas, indagan temas de interés y evalúan su constancia y honestidad en los trabajos escolares.']]
+        ['OA 05', [
+            'Respetan opiniones diversas y contribuyen a mantener un clima de aula acogedor para el aprendizaje.',
+            'Evitan actitudes de maltrato verbal o exclusión cuidando activamente el ambiente de aprendizaje compartido.',
+            'Practican diariamente formas de buen trato y escucha empática durante los debates y trabajos grupales.'
+        ]],
+        ['OA 07', [
+            'Proponen iniciativas para el curso y cumplen encargos distribuidos equitativamente respetando derechos de todos.',
+            'Participan en la organización guiada de actividades comunitarias aceptando iniciativas constructivas de sus pares.',
+            'Asumen con responsabilidad los roles asignados en el curso resguardando la equidad en la distribución de tareas.'
+        ]],
+        ['OA 08', [
+            'Formulan preguntas, indagan temas de interés y evalúan su constancia y honestidad en los trabajos escolares.',
+            'Organizan su tiempo de estudio evitando el plagio y demostrando perseverancia frente a tareas desafiantes.',
+            'Buscan información pertinente sobre temas de motivación personal compartiendo sus hallazgos con respeto.'
+        ]]
     ]]
 ]);
 
@@ -153,23 +273,67 @@ registrarPlan('4° BASICO', ORI, {
     'OA 09': { eje: EJE_TE, categoria: 'Basal', descripcion: 'Manifestar hábitos y actitudes de esfuerzo e interés que favorezcan el aprendizaje, como: asistir puntualmente a clases y cumplir a tiempo con los trabajos pedidos; organizar su tiempo y sus útiles; respetar el estudio y el trabajo de otros; evitar el plagio y la copia; preguntar y buscar información sobre temas de su interés; desarrollar actividades en relación a sus propios intereses.' }
 }, [
     [1, 'Unidad 1: Autovaloración, regulación emocional y responsabilidad en el aprendizaje', [
-        ['OA 01', ['Evalúan sus fortalezas personales y diseñan acciones concretas para superar dificultades académicas o relacionales.']],
-        ['OA 02', ['Regulan la expresión de sus emociones escuchando activamente y anticipando consecuencias en la convivencia.']],
-        ['OA 09', ['Planifican horarios de estudio, entregan trabajos puntualmente y actúan con honestidad académica evitando la copia.']]
+        ['OA 01', [
+            'Evalúan sus fortalezas personales y diseñan acciones concretas para superar dificultades académicas o relacionales.',
+            'Describen con objetividad sus habilidades familiares, afectivas y sociales reconociendo avances respecto de años anteriores.',
+            'Monitorean el cumplimiento de las acciones personales que se propusieron para mejorar áreas desafiantes.'
+        ]],
+        ['OA 02', [
+            'Regulan la expresión de sus emociones escuchando activamente y anticipando consecuencias en la convivencia.',
+            'Identifican y aceptan emociones propias y ajenas validando la diversidad de reacciones ante una misma situación.',
+            'Utilizan estrategias personales de autorregulación emocional antes de responder en momentos de conflicto.'
+        ]],
+        ['OA 09', [
+            'Planifican horarios de estudio, entregan trabajos puntualmente y actúan con honestidad académica evitando la copia.',
+            'Asisten puntualmente, organizan sus útiles y cuidan el silencio o concentración durante el trabajo escolar.',
+            'Respetan las producciones intelectuales de sus compañeros rechazando cualquier forma de plagio.'
+        ]]
     ]],
     [2, 'Unidad 2: Crecimiento, respeto por los ritmos de desarrollo y conductas de autocuidado', [
-        ['OA 03', ['Reconocen la importancia del afecto, el respeto y la confianza en los vínculos familiares y cercanos.']],
-        ['OA 04', ['Comprenden cambios físicos y socioafectivos iniciales de su crecimiento respetando los distintos ritmos entre pares.']],
-        ['OA 05', ['Practican autocuidado autónomo en higiene, nutrición, privacidad digital y acudida a redes familiares y escolares de apoyo.']]
+        ['OA 03', [
+            'Reconocen la importancia del afecto, el respeto y la confianza en los vínculos familiares y cercanos.',
+            'Valoran el compromiso y el cuidado mutuo como pilares de la afectividad en la familia y la comunidad escolar.',
+            'Identifican expresiones saludables de cariño que promueven la seguridad emocional y el respeto recíproco.'
+        ]],
+        ['OA 04', [
+            'Comprenden cambios físicos y socioafectivos iniciales de su crecimiento respetando los distintos ritmos entre pares.',
+            'Valoran su propio proceso de desarrollo físico y afectivo evitando comentarios descalificadores hacia el cuerpo de otros.',
+            'Reconocen que cada estudiante atraviesa la etapa evolutiva a un ritmo particular que merece respeto y consideración.'
+        ]],
+        ['OA 05', [
+            'Practican autocuidado autónomo en higiene, nutrición, privacidad digital y acudida a redes familiares y escolares de apoyo.',
+            'Implementan conductas de autocuidado en actividad física, recreación saludable y descanso adecuado para su bienestar integral.',
+            'Identifican conductas protectoras frente a riesgos cotidianos y sustancias nocivas manteniendo límites claros de privacidad.'
+        ]]
     ]],
     [3, 'Unidad 3: Convivencia inclusiva, buen trato y mediación guiada de conflictos', [
-        ['OA 06', ['Promueven la inclusión, la empatía y el rechazo activo a burlas, estereotipos o cualquier tipo de discriminación.']],
-        ['OA 07', ['Utilizan pasos de escucha empática, expresión de sentimientos y negociación para alcanzar acuerdos equitativos.']]
+        ['OA 06', [
+            'Promueven la inclusión, la empatía y el rechazo activo a burlas, estereotipos o cualquier tipo de discriminación.',
+            'Actúan solidariamente ayudando a compañeros vulnerables o que atraviesan dificultades en la convivencia escolar.',
+            'Respetan el derecho de todos a pensar diferente utilizando sistemáticamente formas de buen trato.'
+        ]],
+        ['OA 07', [
+            'Utilizan pasos de escucha empática, expresión de sentimientos y negociación para alcanzar acuerdos equitativos.',
+            'Resuelven desacuerdos entre pares en forma guiada describiendo con respeto cómo les afectó la situación.',
+            'Evalúan distintas alternativas de solución hasta consensuar un acuerdo que satisfaga a ambas partes.'
+        ]]
     ]],
     [4, 'Unidad 4: Acuerdos democráticos en el curso, ciudadanía escolar y proyección de intereses', [
-        ['OA 06', ['Cuidan el clima de respeto y solidaridad en actividades colaborativas del curso.']],
-        ['OA 08', ['Toman decisiones de curso mediante diálogo y votación democrática cumpliendo con responsabilidad los cargos asumidos.']],
-        ['OA 09', ['Investigan y comparten temas de su interés personal demostrando perseverancia y autonomía escolar.']]
+        ['OA 06', [
+            'Cuidan el clima de respeto y solidaridad en actividades colaborativas del curso.',
+            'Defienden un ambiente de aprendizaje libre de maltrato respetando normas acordadas colectivamente.',
+            'Fomentan la integración respetuosa de compañeros con opiniones o características culturales diversas.'
+        ]],
+        ['OA 08', [
+            'Toman decisiones de curso mediante diálogo y votación democrática cumpliendo con responsabilidad los cargos asumidos.',
+            'Proponen y acogen iniciativas para mejorar la vida comunitaria del curso respetando los derechos de cada integrante.',
+            'Participan en la distribución equitativa de roles y responsabilidades evaluando colectivamente los acuerdos logrados.'
+        ]],
+        ['OA 09', [
+            'Investigan y comparten temas de su interés personal demostrando perseverancia y autonomía escolar.',
+            'Formulan preguntas pertinentes en clases y buscan información confiable para profundizar áreas de interés propio.',
+            'Sostienen hábitos constantes de esfuerzo, puntualidad y organización personal hasta el término del año.'
+        ]]
     ]]
 ]);
 
@@ -186,22 +350,62 @@ registrarPlan('5° BASICO', ORI, {
     'OA 09': { eje: EJE_TE, categoria: 'Basal', descripcion: 'Practicar en forma autónoma y perseverante, hábitos y actitudes orientadas a favorecer el aprendizaje y a desarrollar sus intereses, tales como: establecer metas de aprendizaje; estudiar con anticipación, organizando su tiempo; trabajar en forma colaborativa; respetar el estudio y el trabajo de otros; evitar el plagio y la copia; preguntar y buscar información sobre temas de su interés.' }
 }, [
     [1, 'Unidad 1: Autoestima, expresión emocional y organización autónoma del estudio', [
-        ['OA 01', ['Reconocen con valoración positiva sus capacidades personales e identifican desafíos concretos de crecimiento.']],
-        ['OA 02', ['Describen matices emocionales y practican comunicación asertiva evaluando sus efectos en sí mismos y en sus pares.']],
-        ['OA 09', ['Establecen metas trimestrales/semestrales de aprendizaje y planifican su estudio con anticipación evitando el plagio.']]
+        ['OA 01', [
+            'Reconocen con valoración positiva sus capacidades personales e identifican desafíos concretos de crecimiento.',
+            'Demuestran aprecio equilibrado por sus habilidades y fortalezas evitando descalificaciones hacia sí mismos.',
+            'Asumen con actitud constructiva aquellos aspectos personales que requieren superación progresiva.'
+        ]],
+        ['OA 02', [
+            'Describen matices emocionales y practican comunicación asertiva evaluando sus efectos en sí mismos y en sus pares.',
+            'Distinguen emociones complejas en experiencias cotidianas diferenciando modos apropiados e inapropiados de expresarlas.',
+            'Consideran anticipadamente el impacto relacional de sus palabras y gestos sobre el bienestar de los demás.'
+        ]],
+        ['OA 09', [
+            'Establecen metas trimestrales/semestrales de aprendizaje y planifican su estudio con anticipación evitando el plagio.',
+            'Practican de forma autónoma y perseverante hábitos de estudio organizados para cumplir con sus objetivos académicos.',
+            'Trabajan colaborativamente respetando el esfuerzo ajeno y profundizando temas de su propio interés.'
+        ]]
     ]],
     [2, 'Unidad 2: Desarrollo en la pubertad, ciudadanía digital segura y prevención en salud', [
-        ['OA 03', ['Comprenden cambios propios de la pubertad valorando el respeto a sí mismos y a sus compañeros.']],
-        ['OA 04', ['Resguardan su privacidad en entornos digitales, acuden a fuentes confiables y mantienen diálogo con adultos de confianza.']],
-        ['OA 05', ['Identifican riesgos del tabaco y alcohol reconociendo factores protectores como el deporte, pasatiempos y manejo del estrés.']]
+        ['OA 03', [
+            'Comprenden cambios propios de la pubertad valorando el respeto a sí mismos y a sus compañeros.',
+            'Reconocen el proceso de desarrollo físico y afectivo puberal apreciando la confianza y el cuidado mutuo en sus vínculos.',
+            'Expresan dudas e inquietudes sobre su etapa evolutiva con respeto hacia la diversidad de ritmos entre pares.'
+        ]],
+        ['OA 04', [
+            'Resguardan su privacidad en entornos digitales, acuden a fuentes confiables y mantienen diálogo con adultos de confianza.',
+            'Practican conductas de autocuidado en internet evitando exponer datos personales o imágenes en redes sociales.',
+            'Seleccionan información verificada y realizan un uso seguro y responsable de las plataformas digitales escolares.'
+        ]],
+        ['OA 05', [
+            'Identifican riesgos del tabaco y alcohol reconociendo factores protectores como el deporte, pasatiempos y manejo del estrés.',
+            'Describen causas y consecuencias físicas y sociales del consumo de sustancias nocivas en la preadolescencia.',
+            'Proponen estrategias saludables concretas para enfrentar presiones de consumo y cuidar su bienestar integral.'
+        ]]
     ]],
     [3, 'Unidad 3: Convivencia empática, rechazo al acoso escolar y resolución autónoma de conflictos', [
-        ['OA 06', ['Promueven el buen trato, la inclusión y el rechazo activo al acoso presencial o digital y a toda discriminación.']],
-        ['OA 07', ['Seleccionan autónomamente estrategias de diálogo, negociación o solicitud de mediación para resolver conflictos entre pares.']]
+        ['OA 06', [
+            'Promueven el buen trato, la inclusión y el rechazo activo al acoso presencial o digital y a toda discriminación.',
+            'Actúan con empatía poniéndose en el lugar del otro y prestando ayuda oportuna a quien enfrenta dificultades.',
+            'Respetan el derecho a la diversidad de opiniones, creencias, género o nacionalidad cuidando el ambiente de aprendizaje.'
+        ]],
+        ['OA 07', [
+            'Seleccionan autónomamente estrategias de diálogo, negociación o solicitud de mediación para resolver conflictos entre pares.',
+            'Analizan problemas de convivencia cotidianos identificando intereses y necesidades de las personas involucradas.',
+            'Alcanzan acuerdos pacíficos sin intervención directiva constante evaluando la justicia de la solución adoptada.'
+        ]]
     ]],
     [4, 'Unidad 4: Consejo de Curso, liderazgo democrático y aprendizaje colaborativo', [
-        ['OA 08', ['Planifican y evalúan proyectos del Consejo de Curso, participan en elecciones de directiva y cumplen compromisos democráticos.']],
-        ['OA 09', ['Trabajan colaborativamente respetando aportes diversos y evalúan el cumplimiento de sus metas anuales de aprendizaje.']]
+        ['OA 08', [
+            'Planifican y evalúan proyectos del Consejo de Curso, participan en elecciones de directiva y cumplen compromisos democráticos.',
+            'Se organizan colaborativamente para abordar problemáticas cotidianas del curso respetando decisiones mayoritarias y derechos de minorías.',
+            'Distribuyen roles y responsabilidades sin discriminar promoviendo acuerdos mediante el diálogo democrático.'
+        ]],
+        ['OA 09', [
+            'Trabajan colaborativamente respetando aportes diversos y evalúan el cumplimiento de sus metas anuales de aprendizaje.',
+            'Buscan información en fuentes variadas para enriquecer trabajos grupales sin recurrir a la copia o al plagio.',
+            'Mantienen una actitud perseverante de indagación e interés autónomo en proyectos de cierre de año.'
+        ]]
     ]]
 ]);
 
@@ -218,22 +422,62 @@ registrarPlan('6° BASICO', ORI, {
     'OA 09': { eje: EJE_TE, categoria: 'Basal', descripcion: 'Practicar en forma autónoma y perseverante, hábitos y actitudes orientadas a favorecer el aprendizaje y a desarrollar sus intereses, tales como: establecer metas de aprendizaje; estudiar con anticipación, organizando su tiempo; trabajar en forma colaborativa; respetar el estudio y el trabajo de otros; evitar el plagio y la copia; preguntar y buscar información sobre temas de su interés.' }
 }, [
     [1, 'Unidad 1: Identidad preadolescente, gestión emocional y autonomía académica', [
-        ['OA 01', ['Argumentan una autovaloración equilibrada reconociendo talentos propios y metas de mejora al cierre del ciclo básico.']],
-        ['OA 02', ['Autorregulan estados emocionales intensos aplicando comunicación asertiva y consideración empática hacia los demás.']],
-        ['OA 09', ['Diseñan agendas personales de estudio anticipado, trabajo colaborativo e indagación honesta sin plagio.']]
+        ['OA 01', [
+            'Argumentan una autovaloración equilibrada reconociendo talentos propios y metas de mejora al cierre del ciclo básico.',
+            'Expresan confianza en sus capacidades personales valorando habilidades desarrolladas en ámbitos académicos, sociales y creativos.',
+            'Identifican aspectos personales susceptibles de fortalecimiento proponiendo estrategias realistas para superarlos.'
+        ]],
+        ['OA 02', [
+            'Autorregulan estados emocionales intensos aplicando comunicación asertiva y consideración empática hacia los demás.',
+            'Distinguen y describen emociones experimentadas en situaciones preadolescentes diferenciando reacciones constructivas de impulsivas.',
+            'Evalúan anticipadamente el impacto de sus formas de expresión emocional sobre su propio bienestar integral y el de sus compañeros.'
+        ]],
+        ['OA 09', [
+            'Diseñan agendas personales de estudio anticipado, trabajo colaborativo e indagación honesta sin plagio.',
+            'Fijan metas progresivas de aprendizaje escolar organizando tiempos semanales con autonomía y perseverancia.',
+            'Respetan el estudio y la producción intelectual de sus pares evitando la copia y compartiendo fuentes confiables.'
+        ]]
     ]],
     [2, 'Unidad 2: Autocuidado integral, convivencia digital responsable y vida saludable', [
-        ['OA 03', ['Reflexionan sobre los cambios socioafectivos de la pubertad valorando el respeto y el cuidado mutuo entre pares.']],
-        ['OA 04', ['Aplican criterios de seguridad digital, huella en redes sociales, consulta de fuentes serias y comunicación familiar.']],
-        ['OA 05', ['Analizan presiones de grupo frente a sustancias nocivas y proponen estrategias saludables de manejo del estrés.']]
+        ['OA 03', [
+            'Reflexionan sobre los cambios socioafectivos de la pubertad valorando el respeto y el cuidado mutuo entre pares.',
+            'Reconocen y valoran el proceso de desarrollo físico y afectivo en la preadolescencia fortaleciendo la empatía relacional.',
+            'Promueven vínculos basados en la responsabilidad y el respeto hacia la intimidad y ritmo evolutivo propio y ajeno.'
+        ]],
+        ['OA 04', [
+            'Aplican criterios de seguridad digital, huella en redes sociales, consulta de fuentes serias y comunicación familiar.',
+            'Practican conductas de autocuidado resguardando datos personales e imágenes sensibles frente a riesgos en entornos virtuales.',
+            'Mantienen canales efectivos de diálogo con su familia o adultos de confianza ante dudas o situaciones problemáticas en línea.'
+        ]],
+        ['OA 05', [
+            'Analizan presiones de grupo frente a sustancias nocivas y proponen estrategias saludables de manejo del estrés.',
+            'Explican causas y consecuencias del consumo de tabaco, alcohol y otras sustancias sobre la salud y proyectos juveniles.',
+            'Identifican factores protectores personales y familiares fortaleciendo hábitos de vida saludable en la vida diaria.'
+        ]]
     ]],
     [3, 'Unidad 3: Respeto a la diversidad, buen trato y mediación autónoma entre pares', [
-        ['OA 06', ['Lideran acciones de inclusión, solidaridad y cuidado del clima de aprendizaje frente a estereotipos o exclusiones.']],
-        ['OA 07', ['Aplican de manera autónoma protocolos de diálogo y negociación constructiva ante desacuerdos grupales.']]
+        ['OA 06', [
+            'Lideran acciones de inclusión, solidaridad y cuidado del clima de aprendizaje frente a estereotipos o exclusiones.',
+            'Practican diariamente actitudes de convivencia respetuosa rechazando toda manifestación de violencia física, verbal o digital.',
+            'Defienden el derecho de todas las personas a expresar sus ideas y ser diferentes sin sufrir discriminación.'
+        ]],
+        ['OA 07', [
+            'Aplican de manera autónoma protocolos de diálogo y negociación constructiva ante desacuerdos grupales.',
+            'Seleccionan estrategias pertinentes de resolución pacífica considerando las emociones y perspectivas de las partes involucradas.',
+            'Evalúan la eficacia y equidad de los acuerdos alcanzados para preservar la armonía dentro del curso.'
+        ]]
     ]],
     [4, 'Unidad 4: Proyectos comunitarios del Consejo de Curso y transición a 7° Básico', [
-        ['OA 08', ['Diseñan, ejecutan y evalúan democráticamente un proyecto de servicio o mejora para su curso o escuela.']],
-        ['OA 09', ['Sistematizan estrategias de estudio y organización personal que fortalezcan su transición hacia 7° Básico.']]
+        ['OA 08', [
+            'Diseñan, ejecutan y evalúan democráticamente un proyecto de servicio o mejora para su curso o escuela.',
+            'Participan activa y respetuosamente en elecciones y deliberaciones del curso aceptando resultados mediante toma de decisiones democrática.',
+            'Asumen responsabilidades compartidas sin discriminación de roles para resolver problemas cotidianos de la comunidad escolar.'
+        ]],
+        ['OA 09', [
+            'Sistematizan estrategias de estudio y organización personal que fortalezcan su transición hacia 7° Básico.',
+            'Indagan temas de interés personal demostrando autonomía, constancia y respeto por el ambiente de aprendizaje grupal.',
+            'Evalúan su trayectoria de hábitos escolares reconociendo fortalezas consolidadas al egresar de sexto básico.'
+        ]]
     ]]
 ]);
 
@@ -251,23 +495,67 @@ registrarPlan('7° BASICO', ORI, {
     'OA 10': { eje: EJE_GPA, categoria: 'Basal', descripcion: 'Gestionar de manera autónoma su propio proceso de aprendizaje escolar, a través del establecimiento de metas progresivas de aprendizaje, la definición de líneas de acción para lograrlas, el monitoreo de logros y la redefinición de acciones que resulten necesarias.' }
 }, [
     [1, 'Unidad 1: Identidad adolescente, autoconocimiento y gestión autónoma del aprendizaje', [
-        ['OA 01', ['Construyen una visión positiva de sí mismos integrando cambios propios de la adolescencia, motivaciones y capacidades.']],
-        ['OA 09', ['Vinculan sus intereses y talentos personales con las oportunidades que ofrece el aprendizaje en las distintas asignaturas.']],
-        ['OA 10', ['Definen metas académicas progresivas y monitorean sus hábitos y técnicas de estudio al iniciar 7° Básico.']]
+        ['OA 01', [
+            'Construyen una visión positiva de sí mismos integrando cambios propios de la adolescencia, motivaciones y capacidades.',
+            'Elaboran de modo individual y colectivo representaciones de sí mismos que valoran sus características e intereses emergentes.',
+            'Reconocen las transformaciones físicas y emocionales de la pubertad y adolescencia como oportunidades de crecimiento personal.'
+        ]],
+        ['OA 09', [
+            'Vinculan sus intereses y talentos personales con las oportunidades que ofrece el aprendizaje en las distintas asignaturas.',
+            'Comprenden la relevancia del aprendizaje escolar sistemático para explorar sus motivaciones y proyectar metas personales.',
+            'Identifican necesidades formativas propias relacionando contenidos escolares con el desarrollo de sus capacidades.'
+        ]],
+        ['OA 10', [
+            'Definen metas académicas progresivas y monitorean sus hábitos y técnicas de estudio al iniciar 7° Básico.',
+            'Establecen líneas de acción concretas para gestionar autónomamente sus tiempos y deberes escolares.',
+            'Revisan periódicamente sus avances académicos redefiniendo estrategias de estudio cuando detectan dificultades.'
+        ]]
     ]],
     [2, 'Unidad 2: Afectividad responsable, bienestar cotidiano y prevención de riesgos', [
-        ['OA 02', ['Reflexionan sobre las dimensiones afectiva, ética y social del desarrollo adolescente acudiendo a fuentes confiables.']],
-        ['OA 03', ['Identifican factores de riesgo adolescente practicando comunicación asertiva y reconociendo redes de apoyo escolar y familiar.']],
-        ['OA 04', ['Incorporan hábitos diarios de sueño reparador, alimentación, deporte y seguridad digital en redes sociales.']]
+        ['OA 02', [
+            'Reflexionan sobre las dimensiones afectiva, ética y social del desarrollo adolescente acudiendo a fuentes confiables.',
+            'Analizan la importancia del cuidado personal y el respeto mutuo para integrar equilibradamente la afectividad en sus vínculos.',
+            'Contrastan sus experiencias e inquietudes sobre afectividad utilizando información rigurosa y apropiada para su etapa.'
+        ]],
+        ['OA 03', [
+            'Identifican factores de riesgo adolescente practicando comunicación asertiva y reconociendo redes de apoyo escolar y familiar.',
+            'Evalúan situaciones que exponen al consumo de sustancias nocivas, conductas riesgosas o violencia en su entorno cercano.',
+            'Reconocen la relevancia de recurrir oportunamente a personas significativas y servicios especializados dentro o fuera del establecimiento.'
+        ]],
+        ['OA 04', [
+            'Incorporan hábitos diarios de sueño reparador, alimentación, deporte y seguridad digital en redes sociales.',
+            'Integran en su rutina escolar y familiar conductas de autocuidado orientadas a preservar su integridad personal y bienestar integral.',
+            'Adoptan medidas activas de resguardo de privacidad y prevención de riesgos al interactuar en entornos digitales.'
+        ]]
     ]],
     [3, 'Unidad 3: Convivencia presencial y digital basada en derechos y resolución pacífica', [
-        ['OA 05', ['Evalúan interacciones presenciales y en redes sociales desde la dignidad, igualdad, inclusión y no discriminación.']],
-        ['OA 06', ['Resuelven desacuerdos cotidianos mediante escucha empática, diálogo respetuoso y acuerdos libres de violencia.']]
+        ['OA 05', [
+            'Evalúan interacciones presenciales y en redes sociales desde la dignidad, igualdad, inclusión y no discriminación.',
+            'Identifican situaciones cotidianas o virtuales donde se vulneran derechos de pares analizando su impacto en el bienestar común.',
+            'Promueven formas de convivencia respetuosa acordes con los principios de igualdad y trato digno en el curso.'
+        ]],
+        ['OA 06', [
+            'Resuelven desacuerdos cotidianos mediante escucha empática, diálogo respetuoso y acuerdos libres de violencia.',
+            'Consideran legítimamente los puntos de vista de otros estudiantes al buscar soluciones pacíficas frente a conflictos escolares.',
+            'Practican alternativas constructivas de diálogo que evitan agresiones verbales, exclusión o represalias entre pares.'
+        ]]
     ]],
     [4, 'Unidad 4: Organización democrática del curso, metas colectivas y evaluación de logros', [
-        ['OA 07', ['Identifican necesidades comunes del curso y colaboran en metas compartidas valorando el aporte de cada integrante.']],
-        ['OA 08', ['Participan democráticamente en el Consejo de Curso y elecciones estudiantiles promoviendo equidad y respeto a la diversidad.']],
-        ['OA 10', ['Evalúan el cumplimiento de sus metas anuales de aprendizaje redefiniendo estrategias para el siguiente nivel.']]
+        ['OA 07', [
+            'Identifican necesidades comunes del curso y colaboran en metas compartidas valorando el aporte de cada integrante.',
+            'Reconocen intereses e inquietudes colectivas en sus grupos de pertenencia promoviendo el trabajo en equipo solidario.',
+            'Participan activamente en acciones colaborativas asumiendo tareas específicas en beneficio del bienestar grupal.'
+        ]],
+        ['OA 08', [
+            'Participan democráticamente en el Consejo de Curso y elecciones estudiantiles promoviendo equidad y respeto a la diversidad.',
+            'Aportan a la construcción de una comunidad escolar democrática basada en el diálogo y el reconocimiento igualitario de derechos entre hombres y mujeres.',
+            'Ejercen ciudadanía escolar respetando procedimientos de representación y acuerdos adoptados por el curso.'
+        ]],
+        ['OA 10', [
+            'Evalúan el cumplimiento de sus metas anuales de aprendizaje redefiniendo estrategias para el siguiente nivel.',
+            'Monitorean autónomamente logros y obstáculos experimentados durante séptimo básico en las diversas asignaturas.',
+            'Ajustan sus planes de organización personal proyectando hábitos sostenibles de aprendizaje escolar.'
+        ]]
     ]]
 ]);
 
@@ -285,23 +573,67 @@ registrarPlan('8° BASICO', ORI, {
     'OA 10': { eje: EJE_GPA, categoria: 'Basal', descripcion: 'Gestionar de manera autónoma su propio proceso de aprendizaje escolar, a través del establecimiento de metas progresivas de aprendizaje, la definición de líneas de acción para lograrlas, el monitoreo de logros y la redefinición de acciones que resulten necesarias.' }
 }, [
     [1, 'Unidad 1: Autoconcepto adolescente, exploración vocacional inicial y proyección a Educación Media', [
-        ['OA 01', ['Fortalecen individual y grupalmente su identidad adolescente reconociendo capacidades e intereses emergentes.']],
-        ['OA 09', ['Relacionan sus motivaciones y aptitudes con alternativas de continuidad en Educación Media (HC, TP, artística).']],
-        ['OA 10', ['Planifican metas académicas y líneas de acción concretas para cerrar con éxito la Educación Básica.']]
+        ['OA 01', [
+            'Fortalecen individual y grupalmente su identidad adolescente reconociendo capacidades e intereses emergentes.',
+            'Construyen representaciones positivas de sí mismos integrando aprendizajes y cambios vividos hacia el término de la enseñanza básica.',
+            'Valoran en actividades colectivas las motivaciones y cualidades propias que orientan su desarrollo personal.'
+        ]],
+        ['OA 09', [
+            'Relacionan sus motivaciones y aptitudes con alternativas de continuidad en Educación Media (HC, TP, artística).',
+            'Comprenden el valor del aprendizaje sistemático como herramienta para explorar opciones futuras y elaborar proyectos personales.',
+            'Analizan necesidades y capacidades propias vinculándolas con las exigencias formativas de la etapa siguiente.'
+        ]],
+        ['OA 10', [
+            'Planifican metas académicas y líneas de acción concretas para cerrar con éxito la Educación Básica.',
+            'Gestionan autónomamente sus tiempos de preparación escolar definiendo prioridades y mecanismos de seguimiento.',
+            'Redefinen acciones de estudio al identificar brechas entre sus metas progresivas y los resultados parciales obtenidos.'
+        ]]
     ]],
     [2, 'Unidad 2: Vínculos afectivos saludables, autocuidado digital y factores protectores', [
-        ['OA 02', ['Analizan el valor del respeto, la responsabilidad afectiva y la consulta de fuentes especializadas en la adolescencia.']],
-        ['OA 03', ['Desarrollan respuestas asertivas frente a presión social y reconocen redes institucionales y familiares de apoyo.']],
-        ['OA 04', ['Promueven en su curso rutinas equilibradas de sueño, nutrición, actividad física y ciudadanía digital segura.']]
+        ['OA 02', [
+            'Analizan el valor del respeto, la responsabilidad afectiva y la consulta de fuentes especializadas en la adolescencia.',
+            'Reflexionan sobre cómo integrar la dimensión afectiva, el cuidado personal y el respeto mutuo en sus relaciones interpersonales.',
+            'Evalúan la confiabilidad de fuentes de información juvenil para responder dudas propias del desarrollo adolescente.'
+        ]],
+        ['OA 03', [
+            'Desarrollan respuestas asertivas frente a presión social y reconocen redes institucionales y familiares de apoyo.',
+            'Identifican contextos de riesgo asociados al consumo de sustancias nocivas, violencia o conductas peligrosas en la adolescencia.',
+            'Elaboran estrategias preventivas personales valorando la ayuda de adultos significativos y equipos especializados.'
+        ]],
+        ['OA 04', [
+            'Promueven en su curso rutinas equilibradas de sueño, nutrición, actividad física y ciudadanía digital segura.',
+            'Integran cotidianamente conductas de autocuidado que resguardan su integridad física, emocional y bienestar integral.',
+            'Aplican medidas preventivas concretas en el uso responsable de redes sociales y espacios comunitarios escolares.'
+        ]]
     ]],
     [3, 'Unidad 3: Derechos en la convivencia presencial/virtual, negociación y mediación escolar', [
-        ['OA 05', ['Examinan críticamente situaciones de ciberconvivencia y trato cotidiano promoviendo dignidad, inclusión y respeto.']],
-        ['OA 06', ['Aplican negociación y mediación entre pares para transformar conflictos en acuerdos respetuosos y duraderos.']]
+        ['OA 05', [
+            'Examinan críticamente situaciones de ciberconvivencia y trato cotidiano promoviendo dignidad, inclusión y respeto.',
+            'Analizan relaciones presenciales y virtuales de su entorno verificando el respeto por los principios de igualdad y no discriminación.',
+            'Identifican las consecuencias emocionales y relacionales que provocan las conductas discriminatorias en los involucrados.'
+        ]],
+        ['OA 06', [
+            'Aplican negociación y mediación entre pares para transformar conflictos en acuerdos respetuosos y duraderos.',
+            'Resuelven desacuerdos de manera constructiva valorando la diversidad de opiniones mediante el diálogo empático.',
+            'Asumen roles de mediación imparcial facilitando consensos equitativos en situaciones cotidianas del curso.'
+        ]]
     ]],
     [4, 'Unidad 4: Solidaridad escolar, deliberación democrática en Consejo de Curso y cierre de ciclo', [
-        ['OA 07', ['Ejecutan acciones solidarias y colaborativas que aportan al bienestar de su curso y comunidad educativa.']],
-        ['OA 08', ['Deliberan y acuerdan democráticamente iniciativas en Consejo de Curso respetando diversidad de posturas e igualdad de derechos.']],
-        ['OA 10', ['Evalúan sus logros académicos anuales ajustando sus estrategias de estudio autónomo para I° Medio.']]
+        ['OA 07', [
+            'Ejecutan acciones solidarias y colaborativas que aportan al bienestar de su curso y comunidad educativa.',
+            'Manifiestan empatía y disposición de servicio frente a problemáticas comunes que afectan a integrantes de su escuela.',
+            'Evalúan el impacto comunitario de las iniciativas solidarias realizadas por el curso durante el año.'
+        ]],
+        ['OA 08', [
+            'Deliberan y acuerdan democráticamente iniciativas en Consejo de Curso respetando diversidad de posturas e igualdad de derechos.',
+            'Utilizan espacios formales de participación estudiantil para consensuar metas compartidas mediante debate respetuoso.',
+            'Resguardan la equidad entre hombres y mujeres al definir acuerdos y distribuir responsabilidades colectivas.'
+        ]],
+        ['OA 10', [
+            'Evalúan sus logros académicos anuales ajustando sus estrategias de estudio autónomo para I° Medio.',
+            'Monitorean el cumplimiento de sus metas anuales reconociendo hábitos efectivos que deben consolidar en Educación Media.',
+            'Proyectan líneas de acción realistas para afrontar con autonomía los desafíos académicos del próximo ciclo.'
+        ]]
     ]]
 ]);
 
@@ -319,23 +651,67 @@ registrarPlan('I° MEDIO', ORI, {
     'OA 10': { eje: EJE_GPA, categoria: 'Basal', descripcion: 'Diseñar aspectos de sus posibles proyectos de vida considerando elementos como habilidades, motivaciones, metas personales, posibilidades y limitaciones, asumiendo desafíos y compromisos académicos para alcanzarlos.' }
 }, [
     [1, 'Unidad 1: Adaptación a Educación Media, identidad juvenil e inicio del proyecto de vida', [
-        ['OA 01', ['Comparan alternativas iniciales de proyecto de vida reconociendo cómo sus decisiones cotidianas influyen en su futuro.']],
-        ['OA 09', ['Exploran áreas académicas, técnicas, artísticas y laborales contrastándolas con sus habilidades e intereses.']],
-        ['OA 10', ['Asumen compromisos concretos de organización y estudio en I° Medio alineados con sus metas personales.']]
+        ['OA 01', [
+            'Comparan alternativas iniciales de proyecto de vida reconociendo cómo sus decisiones cotidianas influyen en su futuro.',
+            'Analizan posibles trayectorias laborales, familiares y personales considerando sus intereses, capacidades y condiciones reales.',
+            'Reflexionan sobre cómo las experiencias actuales abren o restringen escenarios futuros en su proyecto de vida.'
+        ]],
+        ['OA 09', [
+            'Exploran áreas académicas, técnicas, artísticas y laborales contrastándolas con sus habilidades e intereses.',
+            'Evalúan distintos caminos formativos disponibles en la enseñanza media y postsecundaria según sus motivaciones personales.',
+            'Identifican requerimientos básicos de distintas opciones ocupacionales y académicas de su interés.'
+        ]],
+        ['OA 10', [
+            'Asumen compromisos concretos de organización y estudio en I° Medio alineados con sus metas personales.',
+            'Diseñan aspectos iniciales de su proyecto de vida integrando habilidades, posibilidades, limitaciones y desafíos académicos.',
+            'Planifican estrategias de desempeño escolar coherentes con las metas trazadas al ingresar a la Educación Media.'
+        ]]
     ]],
     [2, 'Unidad 2: Vínculos afectivos basados en el respeto, manejo del estrés y redes de apoyo', [
-        ['OA 02', ['Analizan situaciones de vínculos juveniles desde el respeto mutuo, la responsabilidad y el resguardo de la integridad física y emocional.']],
-        ['OA 03', ['Evalúan riesgos en contextos juveniles e identifican redes familiares, escolares y servicios especializados de orientación y salud.']],
-        ['OA 04', ['Practican estrategias autónomas de manejo del estrés académico, uso positivo del tiempo libre, descanso y nutrición.']]
+        ['OA 02', [
+            'Analizan situaciones de vínculos juveniles desde el respeto mutuo, la responsabilidad y el resguardo de la integridad física y emocional.',
+            'Fundamentan criterios éticos sobre afectividad juvenil considerando el cuidado de sí mismos, de los demás y de la privacidad.',
+            'Evalúan problemáticas interpersonales vinculadas a la salud integral y los límites consentidos en las relaciones.'
+        ]],
+        ['OA 03', [
+            'Evalúan riesgos en contextos juveniles e identifican redes familiares, escolares y servicios especializados de orientación y salud.',
+            'Analizan en sí mismos y en su entorno situaciones de consumo de sustancias, violencia o conductas riesgosas.',
+            'Localizan canales concretos de ayuda como centros comunitarios, líneas telefónicas y portales especializados de atención juvenil.'
+        ]],
+        ['OA 04', [
+            'Practican estrategias autónomas de manejo del estrés académico, uso positivo del tiempo libre, descanso y nutrición.',
+            'Promueven acciones de vida saludable en su entorno escolar abordando problemáticas cotidianas de seguridad personal y prevención.',
+            'Implementan hábitos de autocuidado y aprovechamiento constructivo del ocio para fortalecer su bienestar físico y socioemocional.'
+        ]]
     ]],
     [3, 'Unidad 3: Relaciones constructivas en entornos digitales/presenciales y acuerdos en marco de derechos', [
-        ['OA 05', ['Promueven activamente relaciones constructivas e inclusivas en el liceo y en redes sociales bajo principios de dignidad e igualdad.']],
-        ['OA 06', ['Evalúan alternativas frente a conflictos juveniles optando por acuerdos de beneficio mutuo y compromiso recíproco.']]
+        ['OA 05', [
+            'Promueven activamente relaciones constructivas e inclusivas en el liceo y en redes sociales bajo principios de dignidad e igualdad.',
+            'Analizan situaciones reales o virtuales identificando prácticas que fortalecen o vulneran la no discriminación entre jóvenes.',
+            'Impulsan acuerdos cotidianos de trato respetuoso en plataformas digitales y espacios presenciales del establecimiento.'
+        ]],
+        ['OA 06', [
+            'Evalúan alternativas frente a conflictos juveniles optando por acuerdos de beneficio mutuo y compromiso recíproco.',
+            'Discriminan estrategias de resolución de conflictos en un marco de derechos descartando soluciones impositivas o violentas.',
+            'Formulan compromisos verificables que resguardan los intereses legítimos de todas las partes involucradas.'
+        ]]
     ]],
     [4, 'Unidad 4: Participación democrática estudiantil e iniciativas de buen trato comunitario', [
-        ['OA 07', ['Evalúan canales institucionales de participación estudiantil (Consejo de Curso, Centro de Estudiantes) y comunitaria.']],
-        ['OA 08', ['Diseñan e implementan grupalmente una iniciativa escolar que promueve buen trato, justicia y convivencia pacífica.']],
-        ['OA 10', ['Revisan sus logros académicos anuales proyectando metas y hábitos para II° Medio.']]
+        ['OA 07', [
+            'Evalúan canales institucionales de participación estudiantil (Consejo de Curso, Centro de Estudiantes) y comunitaria.',
+            'Valoran el aporte de las formas de participación democrática para incidir organizadamente en asuntos públicos del entorno.',
+            'Identifican mecanismos formales mediante los cuales los estudiantes pueden presentar propuestas ante instituciones escolares o locales.'
+        ]],
+        ['OA 08', [
+            'Diseñan e implementan grupalmente una iniciativa escolar que promueve buen trato, justicia y convivencia pacífica.',
+            'Colaboran con diversos actores e instituciones de la comunidad educativa para fomentar relaciones basadas en el respeto.',
+            'Evalúan los alcances comunitarios de su iniciativa proponiendo continuidades que fortalezcan la convivencia del liceo.'
+        ]],
+        ['OA 10', [
+            'Revisan sus logros académicos anuales proyectando metas y hábitos para II° Medio.',
+            'Contrastan los compromisos asumidos al inicio del año con sus resultados académicos reconociendo fortalezas y áreas de ajuste.',
+            'Actualizan el diseño de su proyecto de vida incorporando aprendizajes alcanzados durante primer año medio.'
+        ]]
     ]]
 ]);
 
@@ -353,23 +729,67 @@ registrarPlan('II° MEDIO', ORI, {
     'OA 10': { eje: EJE_GPA, categoria: 'Basal', descripcion: 'Diseñar aspectos de sus posibles proyectos de vida considerando elementos como habilidades, motivaciones, metas personales, posibilidades y limitaciones, asumiendo desafíos y compromisos académicos para alcanzarlos.' }
 }, [
     [1, 'Unidad 1: Proyecto de vida y toma de decisiones vocacionales para la electividad de III° Medio', [
-        ['OA 01', ['Evalúan cómo sus decisiones académicas, intereses y capacidades configuran trayectorias posibles de proyecto de vida.']],
-        ['OA 09', ['Contrastan informadamente planes diferenciados HC, especialidades TP y trayectorias formativo-laborales para III° y IV° Medio.']],
-        ['OA 10', ['Diseñan un plan vocacional y académico concreto identificando requisitos, fortalezas y compromisos de estudio.']]
+        ['OA 01', [
+            'Evalúan cómo sus decisiones académicas, intereses y capacidades configuran trayectorias posibles de proyecto de vida.',
+            'Comparan alternativas laborales, familiares y de desarrollo personal considerando oportunidades y condiciones de su contexto.',
+            'Argumentan la coherencia entre sus elecciones actuales y las proyecciones que desean materializar a mediano plazo.'
+        ]],
+        ['OA 09', [
+            'Contrastan informadamente planes diferenciados HC, especialidades TP y trayectorias formativo-laborales para III° y IV° Medio.',
+            'Analizan información curricular y vocacional relacionando asignaturas electivas con sus intereses y habilidades consolidadas.',
+            'Evalúan diversas rutas académicas y laborales futuras ponderando exigencias, proyecciones y afinidad personal.'
+        ]],
+        ['OA 10', [
+            'Diseñan un plan vocacional y académico concreto identificando requisitos, fortalezas y compromisos de estudio.',
+            'Integran motivaciones personales, posibilidades reales y limitaciones en la definición de metas vocacionales para el ciclo superior.',
+            'Asumen desafíos académicos específicos orientados a sustentar su postulación a la modalidad o especialidad elegida.'
+        ]]
     ]],
     [2, 'Unidad 2: Ética del cuidado en vínculos juveniles, salud mental y prevención colectiva', [
-        ['OA 02', ['Fundamentan criterios de respeto, reciprocidad, privacidad y cuidado emocional en las relaciones afectivas juveniles.']],
-        ['OA 03', ['Evalúan factores de riesgo y protección en su entorno cercano articulando estrategias preventivas y uso oportuno de redes de apoyo.']],
-        ['OA 04', ['Lideran prácticas autónomas de salud mental, regulación del estrés, ocio saludable y seguridad personal y colectiva.']]
+        ['OA 02', [
+            'Fundamentan criterios de respeto, reciprocidad, privacidad y cuidado emocional en las relaciones afectivas juveniles.',
+            'Analizan dilemas propios de la afectividad y los vínculos desde valores éticos que resguardan la salud y dignidad personal.',
+            'Evalúan el rol de la responsabilidad mutua para prevenir relaciones abusivas o vulneraciones de la integridad física y emocional.'
+        ]],
+        ['OA 03', [
+            'Evalúan factores de riesgo y protección en su entorno cercano articulando estrategias preventivas y uso oportuno de redes de apoyo.',
+            'Analizan críticamente situaciones de violencia, consumo problemático o conductas de riesgo presentes en espacios juveniles.',
+            'Identifican y difunden recursos especializados institucionales, comunitarios y digitales disponibles para solicitar ayuda oportuna.'
+        ]],
+        ['OA 04', [
+            'Lideran prácticas autónomas de salud mental, regulación del estrés, ocio saludable y seguridad personal y colectiva.',
+            'Promueven iniciativas de vida saludable que atienden inquietudes reales de alimentación, descanso y prevención de riesgos en el liceo.',
+            'Sostienen autónomamente rutinas cotidianas orientadas al equilibrio emocional y bienestar personal y social.'
+        ]]
     ]],
     [3, 'Unidad 3: Ciudadanía digital ética, inclusión y mediación de conflictos en marco de derechos', [
-        ['OA 05', ['Lideran campañas o acuerdos de convivencia presencial y digital fundamentados en derechos humanos, inclusión y no discriminación.']],
-        ['OA 06', ['Resuelven conflictos complejos en el curso discerniendo soluciones justas con compromisos verificables de las partes.']]
+        ['OA 05', [
+            'Lideran campañas o acuerdos de convivencia presencial y digital fundamentados en derechos humanos, inclusión y no discriminación.',
+            'Analizan problemáticas relacionales de su entorno presencial y virtual promoviendo el respeto irrestricto a la dignidad e igualdad.',
+            'Fomentan relaciones interpersonales constructivas interviniendo asertivamente frente a conductas excluyentes en redes sociales.'
+        ]],
+        ['OA 06', [
+            'Resuelven conflictos complejos en el curso discerniendo soluciones justas con compromisos verificables de las partes.',
+            'Discriminan alternativas de mediación y negociación en un marco de derechos que asegure acuerdos de beneficio mutuo.',
+            'Monitorean el cumplimiento recíproco de los compromisos asumidos tras abordar desacuerdos comunitarios.'
+        ]]
     ]],
     [4, 'Unidad 4: Liderazgo democrático juvenil, acción comunitaria y proyección al ciclo diferenciado', [
-        ['OA 07', ['Analizan críticamente mecanismos de participación democrática escolar y local proponiendo mejoras de representatividad.']],
-        ['OA 08', ['Ejecutan en alianza con estamentos del liceo o actores locales un proyecto de promoción del buen trato y justicia escolar.']],
-        ['OA 10', ['Consolidan su elección vocacional y metas académicas para iniciar el ciclo de Formación Diferenciada en III° Medio.']]
+        ['OA 07', [
+            'Analizan críticamente mecanismos de participación democrática escolar y local proponiendo mejoras de representatividad.',
+            'Evalúan la efectividad de canales institucionales de incidencia juvenil valorando su contribución a la vida en sociedad.',
+            'Identifican oportunidades concretas de participación ciudadana para abordar asuntos públicos de interés juvenil y comunitario.'
+        ]],
+        ['OA 08', [
+            'Ejecutan en alianza con estamentos del liceo o actores locales un proyecto de promoción del buen trato y justicia escolar.',
+            'Articulan trabajo colaborativo con redes escolares o territoriales para impulsar relaciones pacíficas y solidarias.',
+            'Evalúan los resultados de su proyecto comunitario sistematizando aprendizajes de liderazgo ético y corresponsabilidad.'
+        ]],
+        ['OA 10', [
+            'Consolidan su elección vocacional y metas académicas para iniciar el ciclo de Formación Diferenciada en III° Medio.',
+            'Evalúan fortalezas, limitaciones y compromisos académicos alcanzados en segundo medio proyectando su trayectoria hacia el egreso.',
+            'Sistematizan un plan personal de metas formativas que oriente sus decisiones en los últimos años de Educación Media.'
+        ]]
     ]]
 ]);
 

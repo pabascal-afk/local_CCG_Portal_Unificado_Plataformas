@@ -256,9 +256,16 @@ router.get('/curriculo/objetivos', (req, res) => {
             } catch (e) {
                 inds = [];
             }
+            let habs = [];
+            try {
+                habs = JSON.parse(r.habilidades_sugeridas || '[]');
+            } catch (e) {
+                habs = [];
+            }
             return {
                 ...r,
-                indicadores_sugeridos: inds
+                indicadores_sugeridos: inds,
+                habilidades_sugeridas: habs
             };
         });
         res.json(data);
@@ -267,11 +274,14 @@ router.get('/curriculo/objetivos', (req, res) => {
 
 // 5b. Obtener habilidades y actitudes sugeridas MINEDUC
 router.get('/curriculo/habilidades', (req, res) => {
-    const { asignatura = '' } = req.query;
+    const { asignatura = '', nivel = '' } = req.query;
     const asigNorm = curriculoSeed.normalizarNombreAsignatura(asignatura);
-    const habs = curriculoSeed.HABILIDADES_POR_ASIGNATURA[asigNorm] || curriculoSeed.HABILIDADES_POR_ASIGNATURA[asignatura] || [];
+    const habs = curriculoSeed.obtenerHabilidadesOficiales
+        ? curriculoSeed.obtenerHabilidadesOficiales(asigNorm, nivel)
+        : (curriculoSeed.HABILIDADES_POR_ASIGNATURA[asigNorm] || curriculoSeed.HABILIDADES_POR_ASIGNATURA[asignatura] || []);
     res.json({
         asignatura: asigNorm,
+        nivel: nivel ? curriculoSeed.normalizarNivel(nivel) : '',
         habilidades: habs,
         actitudes: curriculoSeed.ACTITUDES_GENERALES_MINEDUC
     });
@@ -451,7 +461,8 @@ router.put('/curriculo/objetivos/:id', (req, res) => {
         unidad_sugerida,
         nombre_unidad_oficial,
         categoria,
-        indicadores_sugeridos
+        indicadores_sugeridos,
+        habilidades_sugeridas
     } = req.body;
 
     if (!codigo || !descripcion) {
@@ -476,11 +487,25 @@ router.put('/curriculo/objetivos/:id', (req, res) => {
         if (errGet) return res.status(500).json({ error: errGet.message });
         if (!row) return res.status(404).json({ error: 'Objetivo de aprendizaje no encontrado.' });
 
+        let habsJson = row.habilidades_sugeridas || '[]';
+        if (habilidades_sugeridas !== undefined) {
+            const habArr = Array.isArray(habilidades_sugeridas)
+                ? habilidades_sugeridas
+                : (typeof habilidades_sugeridas === 'string'
+                    ? habilidades_sugeridas.split(/\r?\n/).map(x => x.trim()).filter(Boolean).map(line => {
+                        const idx = line.indexOf(':');
+                        if (idx > 0 && idx < 80) return { nombre: line.slice(0, idx).trim(), descripcion: line.slice(idx + 1).trim() };
+                        return { nombre: line.slice(0, 50), descripcion: line };
+                    })
+                    : []);
+            habsJson = JSON.stringify(habArr);
+        }
+
         db.run(`
             UPDATE curriculo_objetivos
-            SET codigo = ?, descripcion = ?, eje_unidad = ?, unidad_sugerida = ?, nombre_unidad_oficial = ?, categoria = ?, indicadores_sugeridos = ?, editado_manual = 1
+            SET codigo = ?, descripcion = ?, eje_unidad = ?, unidad_sugerida = ?, nombre_unidad_oficial = ?, categoria = ?, indicadores_sugeridos = ?, habilidades_sugeridas = ?, editado_manual = 1
             WHERE id = ?
-        `, [codNorm, descNorm, ejeNorm, uNorm, nomUnidad || row.nombre_unidad_oficial || uNorm, catNorm, JSON.stringify(indArr), oaId], function(errUpd) {
+        `, [codNorm, descNorm, ejeNorm, uNorm, nomUnidad || row.nombre_unidad_oficial || uNorm, catNorm, JSON.stringify(indArr), habsJson, oaId], function(errUpd) {
             if (errUpd) return res.status(500).json({ error: errUpd.message });
 
             if (nomUnidad) {
@@ -542,13 +567,22 @@ router.post('/curriculo/objetivos', (req, res) => {
             : []);
 
     const insertarEnPlan = (targetPlanId) => {
-        db.run(`
-            INSERT INTO curriculo_objetivos
-            (plan_id, tipo_objetivo, eje_unidad, unidad_sugerida, nombre_unidad_oficial, codigo, descripcion, categoria, indicadores_sugeridos, orden, activo, editado_manual)
-            VALUES (?, 'OA', ?, ?, ?, ?, ?, ?, ?, ?, 1, 1)
-        `, [targetPlanId, ejeNorm, uNorm, nomUnidad, codNorm, descNorm, catNorm, JSON.stringify(indArr), numUnidad * 100], function(errIns) {
-            if (errIns) return res.status(500).json({ error: errIns.message });
-            res.json({ success: true, id: this.lastID, plan_id: targetPlanId, mensaje: 'Objetivo de aprendizaje creado exitosamente.' });
+        db.get(`SELECT asignatura, nivel FROM curriculo_planes WHERE id = ?`, [targetPlanId], (ePlan, pRow) => {
+            let autoHabs = [];
+            if (!ePlan && pRow && curriculoSeed.vincularHabilidadesPlanYOAs) {
+                const resVinc = curriculoSeed.vincularHabilidadesPlanYOAs(pRow.asignatura, pRow.nivel, [{ codigo: codNorm, eje: ejeNorm, unidad: uNorm, descripcion: descNorm, indicadores: indArr }]);
+                if (resVinc && resVinc.objetivosEnriquecidos && resVinc.objetivosEnriquecidos[0]) {
+                    autoHabs = resVinc.objetivosEnriquecidos[0].habilidades || [];
+                }
+            }
+            db.run(`
+                INSERT INTO curriculo_objetivos
+                (plan_id, tipo_objetivo, eje_unidad, unidad_sugerida, nombre_unidad_oficial, codigo, descripcion, categoria, indicadores_sugeridos, habilidades_sugeridas, orden, activo, editado_manual)
+                VALUES (?, 'OA', ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1)
+            `, [targetPlanId, ejeNorm, uNorm, nomUnidad, codNorm, descNorm, catNorm, JSON.stringify(indArr), JSON.stringify(autoHabs), numUnidad * 100], function(errIns) {
+                if (errIns) return res.status(500).json({ error: errIns.message });
+                res.json({ success: true, id: this.lastID, plan_id: targetPlanId, mensaje: 'Objetivo de aprendizaje creado exitosamente.' });
+            });
         });
     };
 
@@ -899,7 +933,7 @@ router.get('/curriculo/exportar', async (req, res) => {
         const whereObjs = wherePlanes + (incInactivos ? '' : ' AND COALESCE(o.activo, 1) = 1');
         const objetivos = await dbAll(`
             SELECT o.id, o.plan_id, o.tipo_objetivo, o.eje_unidad, o.codigo, o.descripcion,
-                   o.indicadores_sugeridos, o.categoria, o.orden, o.unidad_sugerida,
+                   o.indicadores_sugeridos, o.habilidades_sugeridas, o.categoria, o.orden, o.unidad_sugerida,
                    o.nombre_unidad_oficial, o.editado_manual, o.activo,
                    cp.anio, cp.tipo AS tipo_plan, cp.nivel, cp.asignatura
             FROM curriculo_objetivos o
@@ -963,6 +997,15 @@ router.get('/curriculo/exportar', async (req, res) => {
             } catch (e) {
                 indText = o.indicadores_sugeridos || '';
             }
+            let habText = '';
+            try {
+                const hArr = JSON.parse(o.habilidades_sugeridas || '[]');
+                if (Array.isArray(hArr) && hArr.length > 0) {
+                    habText = hArr.map(h => typeof h === 'object' ? `• ${h.nombre}${h.descripcion ? ': ' + h.descripcion : ''}` : `• ${h}`).join('\n');
+                }
+            } catch (e) {
+                habText = '';
+            }
             return {
                 'OA ID': o.id,
                 'Plan ID': o.plan_id,
@@ -977,6 +1020,7 @@ router.get('/curriculo/exportar', async (req, res) => {
                 'Unidad Sugerida': o.unidad_sugerida || '',
                 'Nombre Unidad Oficial': o.nombre_unidad_oficial || '',
                 'Descripción del Objetivo (OA)': o.descripcion || '',
+                'Habilidades Asociadas (OAH)': habText,
                 'Indicadores de Evaluación Sugeridos': indText,
                 'Orden': o.orden || 0,
                 'Editado Manual': o.editado_manual ? 'Sí' : 'No',
@@ -1010,15 +1054,19 @@ router.get('/curriculo/exportar', async (req, res) => {
             let habs = [];
             try { habs = JSON.parse(p.habilidades_sugeridas || '[]'); } catch (e) { habs = []; }
             if (Array.isArray(habs)) {
-                habs.forEach(h => {
+                habs.forEach((h, idx) => {
                     sheetHabilidades.push({
                         'Plan ID': p.id,
                         'Año': p.anio,
                         'Fuente': p.tipo,
                         'Nivel': p.nivel,
                         'Asignatura': p.asignatura,
+                        'Código': h.codigo || `HAB ${idx + 1}`,
+                        'Eje de Habilidad': h.eje_habilidad || '',
                         'Habilidad': h.nombre || '',
-                        'Descripción': h.descripcion || ''
+                        'Descripción': h.descripcion || '',
+                        'Unidades Asociadas': Array.isArray(h.unidades_asociadas) ? h.unidades_asociadas.join(', ') : '',
+                        'OAs Asociados': Array.isArray(h.oas_asociados) ? h.oas_asociados.join(', ') : ''
                     });
                 });
             }
@@ -1038,7 +1086,7 @@ router.get('/curriculo/exportar', async (req, res) => {
         wsOAs['!cols'] = [
             { wch: 8 }, { wch: 8 }, { wch: 7 }, { wch: 10 }, { wch: 14 }, { wch: 32 },
             { wch: 12 }, { wch: 13 }, { wch: 15 }, { wch: 24 }, { wch: 15 }, { wch: 40 },
-            { wch: 75 }, { wch: 85 }, { wch: 8 }, { wch: 14 }, { wch: 8 }
+            { wch: 75 }, { wch: 75 }, { wch: 85 }, { wch: 8 }, { wch: 14 }, { wch: 8 }
         ];
         wsUnidades['!cols'] = [
             { wch: 8 }, { wch: 7 }, { wch: 10 }, { wch: 14 }, { wch: 32 },
@@ -1046,7 +1094,7 @@ router.get('/curriculo/exportar', async (req, res) => {
         ];
         wsHabilidades['!cols'] = [
             { wch: 8 }, { wch: 7 }, { wch: 10 }, { wch: 14 }, { wch: 32 },
-            { wch: 30 }, { wch: 85 }
+            { wch: 11 }, { wch: 28 }, { wch: 38 }, { wch: 85 }, { wch: 24 }, { wch: 32 }
         ];
 
         xlsx.utils.book_append_sheet(wb, wsResumen, 'Resumen Curricular');

@@ -8,7 +8,12 @@
 const path = require('path');
 const xlsx = require('xlsx');
 
-const CURRICULO_SEED_VERSION = '2026.8-MINEDUC-OFICIAL-AUDITADO';
+const CURRICULO_SEED_VERSION = '2026.11-MINEDUC-OAH-E-INDICADORES-COMPLETOS';
+
+const {
+  obtenerHabilidadesOficiales: obtenerHabilidadesMapper,
+  vincularHabilidadesPlanYOAs
+} = require('./curriculo_data/habilidades_mapper');
 
 function extraerArregloCurriculo(mod, propName) {
   if (Array.isArray(mod)) return mod;
@@ -25,100 +30,38 @@ const INGLES_CURRICULO = extraerArregloCurriculo(require('./curriculo_data/ingle
 const ESPECIALIDADES_CURRICULO = extraerArregloCurriculo(require('./curriculo_data/especialidades'), 'ESPECIALIDADES_CURRICULO');
 
 // -------------------------------------------------------------
-// HABILIDADES OFICIALES MINEDUC POR ASIGNATURA
+// HABILIDADES OFICIALES MINEDUC POR ASIGNATURA, NIVEL Y OA
+// Catálogo completo modular en ./curriculo_data/habilidades_*.js
 // -------------------------------------------------------------
+function obtenerHabilidadesOficiales(asignatura, nivel = '') {
+  const asigNorm = normalizarNombreAsignatura(asignatura);
+  const nivNorm = nivel ? normalizarNivel(nivel) : '';
+  return obtenerHabilidadesMapper(asigNorm, nivNorm);
+}
+
 const HABILIDADES_POR_ASIGNATURA = {
-  'LENGUAJE Y COMUNICACION': [
-    { nombre: 'Comprensión lectora', descripcion: 'Localizar información explícita e implícita, interpretar sentido global, inferir significados y reflexionar sobre textos literarios y no literarios.' },
-    { nombre: 'Producción escrita', descripcion: 'Planificar, escribir, revisar y editar textos narrativos e informativos adecuados al propósito y destinatario, con coherencia y cohesión.' },
-    { nombre: 'Comunicación oral', descripcion: 'Expresar ideas con claridad, fluidez y adecuación pragmática en diversas situaciones comunicativas, y escuchar comprensiva y empáticamente.' },
-    { nombre: 'Investigación y uso de fuentes', descripcion: 'Buscar, seleccionar, evaluar y registrar información de diversas fuentes impresas y digitales citando adecuadamente.' }
-  ],
-  'LENGUA Y LITERATURA': [
-    { nombre: 'Comprensión e interpretación crítica', descripcion: 'Interpretar textos literarios y discursos públicos evaluando recursos estéticos, posturas ideológicas y visiones de mundo.' },
-    { nombre: 'Escritura argumentativa e investigativa', descripcion: 'Elaborar textos académicos y ensayos bien estructurados, fundamentando tesis con evidencia rigurosa.' },
-    { nombre: 'Diálogo y debate argumentativo', descripcion: 'Participar constructivamente en debates y exposiciones orales, rebatiendo argumentos con respeto y rigor.' },
-    { nombre: 'Investigación en lengua y literatura', descripcion: 'Delimitar temas, seleccionar y evaluar críticamente la confiabilidad de fuentes impresas y digitales, y sintetizar hallazgos con rigor.' }
-  ],
-  'MATEMATICA': [
-    { nombre: 'Resolver problemas', descripcion: 'Comprender situaciones problemáticas, seleccionar y adaptar estrategias heurísticas, verificar resultados y comunicar soluciones.' },
-    { nombre: 'Modelar', descripcion: 'Traducir situaciones del entorno cotidiano y científico a expresiones y modelos matemáticos, evaluando su validez y límites.' },
-    { nombre: 'Representar', descripcion: 'Utilizar y transitar entre representaciones concretas, pictóricas, gráficas y simbólicas para visualizar relaciones y conceptos matemáticos.' },
-    { nombre: 'Argumentar y comunicar', descripcion: 'Explicar razonamientos de manera clara, justificar afirmaciones matemáticas mediante propiedades y evaluar la validez de razonamientos ajenos.' }
-  ],
-  'CIENCIAS NATURALES': [
-    { nombre: 'Observar y plantear preguntas', descripcion: 'Formular preguntas e hipótesis comprobables sobre fenómenos naturales del entorno a partir de observaciones sistemáticas.' },
-    { nombre: 'Planificar y conducir investigaciones', descripcion: 'Diseñar y ejecutar procedimientos experimentales y no experimentales de forma rigurosa, ordenada y segura.' },
-    { nombre: 'Procesar y analizar evidencia', descripcion: 'Organizar datos cualitativos y cuantitativos en tablas y gráficos, identificar tendencias o relaciones causa-efecto y extraer conclusiones fundamentadas.' },
-    { nombre: 'Evaluar y comunicar', descripcion: 'Discutir la validez de los resultados experimentales y comunicar hallazgos usando vocabulario, modelos y formatos científicos adecuados.' }
-  ],
-  'BIOLOGIA': [
-    { nombre: 'Pensamiento científico y bioético', descripcion: 'Analizar problemáticas biológicas contemporáneas evaluando implicancias éticas, sociales y ambientales.' },
-    { nombre: 'Investigación experimental y modelamiento biológico', descripcion: 'Diseñar experimentos biológicos y construir modelos explicativos de procesos celulares, genéticos y ecológicos.' }
-  ],
-  'FISICA': [
-    { nombre: 'Modelamiento físico y cuantitativo', descripcion: 'Aplicar leyes de la física clásica y moderna para resolver problemas cuantitativos del movimiento, energía y materia.' },
-    { nombre: 'Experimentación y análisis de sistemas físicos', descripcion: 'Manipular instrumentos de medición física, evaluar fuentes de incertidumbre y relacionar variables teóricas y empíricas.' }
-  ],
-  'QUIMICA': [
-    { nombre: 'Interpretación a nivel molecular y macroscópico', descripcion: 'Relacionar fenómenos químicos macroscópicos con interacciones a escala atómica y molecular.' },
-    { nombre: 'Cálculo estequiométrico y trabajo experimental de laboratorio', descripcion: 'Realizar cálculos de reactivos y productos, manipulando sustancias químicas con rigurosidad y medidas de seguridad.' }
-  ],
-  'HISTORIA, GEOGRAFIA Y CIENCIAS SOCIALES': [
-    { nombre: 'Pensamiento temporal y espacial', descripcion: 'Secuenciar procesos históricos, utilizar coordenadas y mapas temáticos, y comprender la simultaneidad y multicausalidad de los fenómenos.' },
-    { nombre: 'Análisis y trabajo con fuentes', descripcion: 'Analizar y contrastar fuentes primarias y secundarias evaluando su confiabilidad, origen, intencionalidad y perspectiva histórica.' },
-    { nombre: 'Pensamiento crítico y deliberación', descripcion: 'Fundamentar opiniones sobre problemáticas históricas, geográficas y ciudadanas con argumentos sólidos basados en derechos humanos.' },
-    { nombre: 'Comunicación', descripcion: 'Elaborar explicaciones históricas y geográficas organizadas, escritas y orales, integrando vocabulario disciplinar.' }
-  ],
-  'HISTORIA Y GEOGRAFIA': [
-    { nombre: 'Pensamiento temporal y espacial', descripcion: 'Secuenciar procesos históricos, utilizar coordenadas y mapas temáticos, y comprender la simultaneidad y multicausalidad de los fenómenos.' },
-    { nombre: 'Análisis y trabajo con fuentes', descripcion: 'Analizar y contrastar fuentes primarias y secundarias evaluando su confiabilidad, origen, intencionalidad y perspectiva histórica.' },
-    { nombre: 'Pensamiento crítico y deliberación', descripcion: 'Fundamentar opiniones sobre problemáticas históricas, geográficas y ciudadanas con argumentos sólidos basados en derechos humanos.' },
-    { nombre: 'Comunicación', descripcion: 'Elaborar explicaciones históricas y geográficas organizadas, escritas y orales, integrando vocabulario disciplinar.' }
-  ],
-  'EDUCACION CIUDADANA': [
-    { nombre: 'Deliberación y participación democrática', descripcion: 'Analizar dilemas éticos y políticos de la sociedad democrática, proponiendo iniciativas de bien común.' },
-    { nombre: 'Juicio crítico sobre la institucionalidad y los medios', descripcion: 'Evaluar el funcionamiento del Estado de derecho, la justicia social y el impacto de los discursos mediáticos.' }
-  ],
-  'INGLES': [
-    { nombre: 'Listening (Comprensión auditiva)', descripcion: 'Identificar ideas clave y detalles específicos en textos orales auténticos y adaptados en diversas situaciones comunicativas.' },
-    { nombre: 'Reading (Comprensión lectora)', descripcion: 'Comprender propósitos comunicativos, vocabulario temático y estructuras gramaticales en textos escritos simples y complejos.' },
-    { nombre: 'Speaking (Expresión oral)', descripcion: 'Participar en diálogos, responder preguntas y realizar presentaciones orales fluidas y comprensibles sobre temas de interés.' },
-    { nombre: 'Writing (Expresión escrita)', descripcion: 'Redactar oraciones, mensajes breves, correos y párrafos aplicando conectores, ortografía y vocabulario meta.' }
-  ],
-  'CIENCIAS PARA LA CIUDADANIA': [
-    { nombre: 'Pensamiento científico reflexivo', descripcion: 'Evaluar críticamente controversias sociocientíficas e impactos de la ciencia y la tecnología en la sociedad.' },
-    { nombre: 'Diseño de proyectos colaborativos', descripcion: 'Planificar e implementar soluciones sustentables a problemáticas ambientales y de salud comunitaria.' }
-  ],
-  'ARTES VISUALES': [
-    { nombre: 'Expresar y crear visualmente', descripcion: 'Experimentar con diversas técnicas, materiales, soportes y medios digitales de expresión artística bidimensional y tridimensional.' },
-    { nombre: 'Apreciar y responder frente al arte', descripcion: 'Analizar e interpretar obras de arte visual de distintas culturas y épocas, fundamentando juicios estéticos y personales.' }
-  ],
-  'MUSICA': [
-    { nombre: 'Escuchar y apreciar', descripcion: 'Reconocer auditivamente elementos del lenguaje musical, timbres, formas y contextos socioculturales de diversas tradiciones sonoras.' },
-    { nombre: 'Interpretar y crear', descripcion: 'Cantar, tocar instrumentos musicales y experimentar con sonoridades individuales y grupales con precisión rítmica y expresividad.' }
-  ],
-  'EDUCACION FISICA Y SALUD': [
-    { nombre: 'Habilidades motrices específicas', descripcion: 'Ejecutar habilidades motrices básicas y específicas en diversos juegos predeportivos, deportes colectivos e individuales.' },
-    { nombre: 'Vida activa y hábitos saludables', descripcion: 'Practicar actividad física de intensidad moderada a vigorosa reconociendo sus beneficios para el bienestar integral.' }
-  ],
-  'EDUCACION FISICA': [
-    { nombre: 'Habilidades motrices específicas', descripcion: 'Ejecutar habilidades motrices básicas y específicas en diversos juegos predeportivos, deportes colectivos e individuales.' },
-    { nombre: 'Vida activa y hábitos saludables', descripcion: 'Practicar actividad física de intensidad moderada a vigorosa reconociendo sus beneficios para el bienestar integral.' }
-  ],
-  'TECNOLOGIA': [
-    { nombre: 'Diseñar y planificar soluciones', descripcion: 'Idear soluciones tecnológicas a necesidades del entorno seleccionando materiales, herramientas y procesos pertinentes.' },
-    { nombre: 'Elaborar, probar y evaluar', descripcion: 'Construir objetos o sistemas tecnológicos siguiendo normas de seguridad y evaluando su impacto social y ambiental.' }
-  ],
-  'ORIENTACION': [
-    { nombre: 'Crecimiento personal y autoconocimiento', descripcion: 'Reconocer fortalezas, intereses y metas personales, gestionando emociones y conductas con autonomía.' },
-    { nombre: 'Relaciones interpersonales y convivencia', descripcion: 'Fomentar la resolución pacífica de conflictos, la empatía y la participación en la comunidad escolar.' }
-  ],
-  'FILOSOFIA': [
-    { nombre: 'Problematización filosófica', descripcion: 'Formular preguntas fundamentales sobre la realidad, el conocimiento, la ética y el sentido de la existencia.' },
-    { nombre: 'Análisis y argumentación conceptual', descripcion: 'Examinar rigurosamente conceptos, supuestos y argumentos en textos filosóficos clásicos y contemporáneos.' }
-  ]
+  'LENGUAJE Y COMUNICACION': obtenerHabilidadesMapper('LENGUAJE Y COMUNICACION', '4° Básico'),
+  'LENGUA Y LITERATURA': obtenerHabilidadesMapper('LENGUA Y LITERATURA', '8° Básico'),
+  'MATEMATICA': obtenerHabilidadesMapper('MATEMATICA', '6° Básico'),
+  'CIENCIAS NATURALES': obtenerHabilidadesMapper('CIENCIAS NATURALES', '4° Básico'),
+  'BIOLOGIA': obtenerHabilidadesMapper('BIOLOGIA', 'I° Medio'),
+  'FISICA': obtenerHabilidadesMapper('FISICA', 'I° Medio'),
+  'QUIMICA': obtenerHabilidadesMapper('QUIMICA', 'I° Medio'),
+  'CIENCIAS PARA LA CIUDADANIA': obtenerHabilidadesMapper('CIENCIAS PARA LA CIUDADANIA', 'III° Medio'),
+  'HISTORIA, GEOGRAFIA Y CIENCIAS SOCIALES': obtenerHabilidadesMapper('HISTORIA, GEOGRAFIA Y CIENCIAS SOCIALES', '8° Básico'),
+  'HISTORIA Y GEOGRAFIA': obtenerHabilidadesMapper('HISTORIA, GEOGRAFIA Y CIENCIAS SOCIALES', '8° Básico'),
+  'EDUCACION CIUDADANA': obtenerHabilidadesMapper('EDUCACION CIUDADANA', 'III° Medio'),
+  'INGLES': obtenerHabilidadesMapper('INGLES', '6° Básico'),
+  'FILOSOFIA': obtenerHabilidadesMapper('FILOSOFIA', 'III° Medio'),
+  'ARTES VISUALES': obtenerHabilidadesMapper('ARTES VISUALES', '7° Básico'),
+  'MUSICA': obtenerHabilidadesMapper('MUSICA', '7° Básico'),
+  'EDUCACION FISICA Y SALUD': obtenerHabilidadesMapper('EDUCACION FISICA Y SALUD', '7° Básico'),
+  'EDUCACION FISICA': obtenerHabilidadesMapper('EDUCACION FISICA Y SALUD', '7° Básico'),
+  'TECNOLOGIA': obtenerHabilidadesMapper('TECNOLOGIA', '7° Básico'),
+  'ORIENTACION': obtenerHabilidadesMapper('ORIENTACION', '7° Básico')
 };
+
+const HABILIDADES_POR_CICLO = HABILIDADES_POR_ASIGNATURA;
 
 // -------------------------------------------------------------
 // ACTITUDES TRANSVERSALES MINEDUC (OATs)
@@ -236,6 +179,7 @@ function inicializarCurriculo(db, callback, { forzarActualizacion = false, ignor
     db.run("ALTER TABLE curriculo_planes ADD COLUMN unidades_oficiales TEXT DEFAULT '[]'", () => {});
     db.run("ALTER TABLE curriculo_objetivos ADD COLUMN unidad_sugerida TEXT DEFAULT 'Unidad 1'", () => {});
     db.run("ALTER TABLE curriculo_objetivos ADD COLUMN nombre_unidad_oficial TEXT DEFAULT ''", () => {});
+    db.run("ALTER TABLE curriculo_objetivos ADD COLUMN habilidades_sugeridas TEXT DEFAULT '[]'", () => {});
     db.run("ALTER TABLE curriculo_objetivos ADD COLUMN editado_manual INTEGER DEFAULT 0", () => {});
     db.run("DELETE FROM curriculo_objetivos WHERE plan_id NOT IN (SELECT id FROM curriculo_planes)", () => {});
 
@@ -243,7 +187,7 @@ function inicializarCurriculo(db, callback, { forzarActualizacion = false, ignor
     db.get("SELECT valor FROM config_global WHERE clave = 'curriculo_seed_version'", [], (errVer, verRow) => {
       const versionGuardada = verRow ? verRow.valor : '';
 
-      db.get("SELECT COUNT(*) as total, SUM(CASE WHEN nombre_unidad_oficial IS NOT NULL AND nombre_unidad_oficial != '' THEN 1 ELSE 0 END) as con_nombre_unidad FROM curriculo_objetivos", [], (err, row) => {
+      db.get("SELECT COUNT(*) as total, SUM(CASE WHEN nombre_unidad_oficial IS NOT NULL AND nombre_unidad_oficial != '' THEN 1 ELSE 0 END) as con_nombre_unidad, SUM(CASE WHEN habilidades_sugeridas IS NOT NULL AND habilidades_sugeridas != '' AND habilidades_sugeridas != '[]' THEN 1 ELSE 0 END) as con_habs_oa FROM curriculo_objetivos", [], (err, row) => {
         if (err) {
           console.error("[CURRICULO] Error verificando estado:", err);
           if (callback) callback(err);
@@ -252,9 +196,10 @@ function inicializarCurriculo(db, callback, { forzarActualizacion = false, ignor
 
         const totalOAs = (row && row.total) || 0;
         const conNombreUnidad = (row && row.con_nombre_unidad) || 0;
+        const conHabsOA = (row && row.con_habs_oa) || 0;
 
-        // Si ya está en la versión vigente con nombres de unidades oficiales y no se fuerza actualización, conservar intacto
-        if (!forzarActualizacion && versionGuardada === CURRICULO_SEED_VERSION && totalOAs >= catalogoActual.length && conNombreUnidad > 0) {
+        // Si ya está en la versión vigente con nombres de unidades oficiales y habilidades por OA, conservar intacto
+        if (!forzarActualizacion && versionGuardada === CURRICULO_SEED_VERSION && totalOAs >= catalogoActual.length && conNombreUnidad > 0 && conHabsOA >= catalogoActual.length) {
           console.log(`[CURRICULO] Catálogo oficial MINEDUC v${CURRICULO_SEED_VERSION} activo (${totalOAs} OAs). Ediciones manuales preservadas.`);
           if (callback) callback(null);
           return;
@@ -269,17 +214,22 @@ function inicializarCurriculo(db, callback, { forzarActualizacion = false, ignor
           const asigNorm = normalizarNombreAsignatura(item.asignatura);
           const key = `${nivNorm}___${asigNorm}`;
           if (!planesAgrupados[key]) {
-            const habs = HABILIDADES_POR_ASIGNATURA[asigNorm] || HABILIDADES_POR_ASIGNATURA[item.asignatura] || [];
-
             planesAgrupados[key] = {
               nivel: nivNorm,
               asignatura: asigNorm,
               tipo: 'MINEDUC',
-              habilidades: habs,
+              habilidades: [],
               objetivos: []
             };
           }
           planesAgrupados[key].objetivos.push(item);
+        }
+
+        // Vincular bidireccionalmente OAH oficiales y OAs por cada plan
+        for (const pData of Object.values(planesAgrupados)) {
+          const { habilidadesPlan, objetivosEnriquecidos } = vincularHabilidadesPlanYOAs(pData.asignatura, pData.nivel, pData.objetivos);
+          pData.habilidades = habilidadesPlan;
+          pData.objetivos = objetivosEnriquecidos;
         }
 
         const keys = Object.keys(planesAgrupados);
@@ -362,8 +312,8 @@ function inicializarCurriculo(db, callback, { forzarActualizacion = false, ignor
             : `DELETE FROM curriculo_objetivos WHERE plan_id = ? AND (editado_manual IS NULL OR editado_manual = 0)`;
 
           db.run(sqlDelete, [planId], () => {
-            db.all(`SELECT codigo, unidad_sugerida FROM curriculo_objetivos WHERE plan_id = ? AND editado_manual = 1`, [planId], (errMan, manualRows) => {
-              const manualSet = new Set((manualRows || []).map(r => `${r.codigo}___${r.unidad_sugerida}`));
+            db.all(`SELECT id, codigo, unidad_sugerida, habilidades_sugeridas FROM curriculo_objetivos WHERE plan_id = ? AND editado_manual = 1`, [planId], (errMan, manualRows) => {
+              const manualMap = new Map((manualRows || []).map(r => [`${r.codigo}___${r.unidad_sugerida}`, r]));
               let count = 0;
 
               objetivos.forEach((obj, orderIdx) => {
@@ -372,7 +322,13 @@ function inicializarCurriculo(db, callback, { forzarActualizacion = false, ignor
                 const numU = mNum ? parseInt(mNum[1], 10) : 1;
                 const uSug = `Unidad ${numU}`;
                 const mKey = `${obj.codigo}___${uSug}`;
-                if (!ignorarEdicionesManuales && manualSet.has(mKey)) {
+                const habsOAJson = JSON.stringify(obj.habilidades || []);
+
+                if (!ignorarEdicionesManuales && manualMap.has(mKey)) {
+                  const mRow = manualMap.get(mKey);
+                  if (!mRow.habilidades_sugeridas || mRow.habilidades_sugeridas === '[]') {
+                    db.run(`UPDATE curriculo_objetivos SET habilidades_sugeridas = ? WHERE id = ?`, [habsOAJson, mRow.id]);
+                  }
                   count++;
                   if (count === objetivos.length) onDone();
                   return;
@@ -386,8 +342,8 @@ function inicializarCurriculo(db, callback, { forzarActualizacion = false, ignor
                 const catNormalizada = (obj.categoria === 'Complementario') ? 'Complementario' : 'Basal';
 
                 db.run(
-                  `INSERT INTO curriculo_objetivos (plan_id, tipo_objetivo, eje_unidad, unidad_sugerida, nombre_unidad_oficial, codigo, descripcion, categoria, indicadores_sugeridos, orden, editado_manual, activo)
-                   VALUES (?, 'OA', ?, ?, ?, ?, ?, ?, ?, ?, 0, 1)`,
+                  `INSERT INTO curriculo_objetivos (plan_id, tipo_objetivo, eje_unidad, unidad_sugerida, nombre_unidad_oficial, codigo, descripcion, categoria, indicadores_sugeridos, habilidades_sugeridas, orden, editado_manual, activo)
+                   VALUES (?, 'OA', ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1)`,
                   [
                     planId,
                     obj.eje || 'General',
@@ -397,6 +353,7 @@ function inicializarCurriculo(db, callback, { forzarActualizacion = false, ignor
                     obj.descripcion,
                     catNormalizada,
                     indicsJson,
+                    habsOAJson,
                     orderIdx + 1
                   ],
                   (errObj) => {
@@ -460,7 +417,7 @@ function importarCurriculoExcel(db, buffer, anio, tipo = 'MINEDUC', opciones = {
         const key = `${nivel}___${asignatura}`;
         if (!planesMap[key]) {
           const asigNorm = normalizarNombreAsignatura(asignatura);
-          const habs = HABILIDADES_POR_ASIGNATURA[asigNorm] || HABILIDADES_POR_ASIGNATURA[asignatura] || [];
+          const habs = obtenerHabilidadesOficiales(asigNorm, nivel);
           const excluirMineduc = suplantarColumna || (tipo === 'PROPIO' && opciones.excluir_oas_mineduc);
           planesMap[key] = {
             nivel,
@@ -486,6 +443,14 @@ function importarCurriculoExcel(db, buffer, anio, tipo = 'MINEDUC', opciones = {
       const keys = Object.keys(planesMap);
       if (keys.length === 0) {
         return reject(new Error("No se encontraron registros válidos con las columnas requeridas (Nivel, Asignatura, Codigo/Codigo_OA, Descripcion/Descripcion_OA)."));
+      }
+
+      for (const pItem of Object.values(planesMap)) {
+        const asigNorm = normalizarNombreAsignatura(pItem.asignatura);
+        const nivNorm = normalizarNivel(pItem.nivel);
+        const { habilidadesPlan, objetivosEnriquecidos } = vincularHabilidadesPlanYOAs(asigNorm, nivNorm, pItem.objetivos);
+        pItem.habilidades = habilidadesPlan;
+        pItem.objetivos = objetivosEnriquecidos;
       }
 
       db.serialize(() => {
@@ -546,8 +511,8 @@ function importarCurriculoExcel(db, buffer, anio, tipo = 'MINEDUC', opciones = {
               (errExist, existingOa) => {
                 if (existingOa) {
                   db.run(
-                    `UPDATE curriculo_objetivos SET eje_unidad = ?, nombre_unidad_oficial = ?, descripcion = ?, categoria = ?, indicadores_sugeridos = ?, editado_manual = 1, activo = 1 WHERE id = ?`,
-                    [obj.eje, obj.nombre_unidad, obj.descripcion, obj.categoria, JSON.stringify(obj.indicadores || []), existingOa.id],
+                    `UPDATE curriculo_objetivos SET eje_unidad = ?, nombre_unidad_oficial = ?, descripcion = ?, categoria = ?, indicadores_sugeridos = ?, habilidades_sugeridas = ?, editado_manual = 1, activo = 1 WHERE id = ?`,
+                    [obj.eje, obj.nombre_unidad, obj.descripcion, obj.categoria, JSON.stringify(obj.indicadores || []), JSON.stringify(obj.habilidades || []), existingOa.id],
                     (errUpd) => {
                       if (!errUpd) objetivosCreados++;
                       count++;
@@ -556,9 +521,9 @@ function importarCurriculoExcel(db, buffer, anio, tipo = 'MINEDUC', opciones = {
                   );
                 } else {
                   db.run(
-                    `INSERT INTO curriculo_objetivos (plan_id, tipo_objetivo, eje_unidad, unidad_sugerida, nombre_unidad_oficial, codigo, descripcion, categoria, indicadores_sugeridos, orden, editado_manual, activo)
-                     VALUES (?, 'OA', ?, ?, ?, ?, ?, ?, ?, ?, 1, 1)`,
-                    [planId, obj.eje, obj.unidad, obj.nombre_unidad, obj.codigo, obj.descripcion, obj.categoria, JSON.stringify(obj.indicadores || []), idx + 1],
+                    `INSERT INTO curriculo_objetivos (plan_id, tipo_objetivo, eje_unidad, unidad_sugerida, nombre_unidad_oficial, codigo, descripcion, categoria, indicadores_sugeridos, habilidades_sugeridas, orden, editado_manual, activo)
+                     VALUES (?, 'OA', ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1)`,
+                    [planId, obj.eje, obj.unidad, obj.nombre_unidad, obj.codigo, obj.descripcion, obj.categoria, JSON.stringify(obj.indicadores || []), JSON.stringify(obj.habilidades || []), idx + 1],
                     (errObj) => {
                       if (!errObj) objetivosCreados++;
                       count++;
@@ -583,6 +548,9 @@ module.exports = {
   CURRICULO_SEED_VERSION,
   CATALOGO_MINEDUC_COMPLETO,
   HABILIDADES_POR_ASIGNATURA,
+  HABILIDADES_POR_CICLO,
+  obtenerHabilidadesOficiales,
+  vincularHabilidadesPlanYOAs,
   ACTITUDES_GENERALES_MINEDUC,
   obtenerCatalogoMineducCompleto,
   construirUnidadesOficialesPlan,

@@ -4399,6 +4399,7 @@
 
         tbody.innerHTML = oas.map(o => {
           const indics = Array.isArray(o.indicadores_sugeridos) ? o.indicadores_sugeridos : [];
+          const habs = Array.isArray(o.habilidades_sugeridas) ? o.habilidades_sugeridas : [];
           const esPropio = o.tipo_plan === 'PROPIO';
           const nomUnidad = o.nombre_unidad_oficial && o.nombre_unidad_oficial !== o.unidad_sugerida
             ? o.nombre_unidad_oficial
@@ -4425,6 +4426,16 @@
               <td><span class="badge ${o.categoria === 'Basal' ? 'badge-oa-basal' : 'badge-oa-comp'}">${escapeHtml(o.categoria)}</span></td>
               <td class="small">
                 <div class="fw-semibold text-dark mb-1">${escapeHtml(o.descripcion)}</div>
+                ${habs.length > 0 ? `
+                  <div class="mt-1">
+                    <span class="badge bg-info-subtle text-dark border border-info-subtle cursor-pointer" onclick="this.nextElementSibling.classList.toggle('d-none')">
+                      <i class="bi bi-stars text-primary me-1"></i>${habs.length} habilidades asociadas (clic para ver)
+                    </span>
+                    <ul class="text-muted mt-2 ps-3 d-none mb-1" style="font-size: 0.78rem;">
+                      ${habs.map(h => `<li><strong>${escapeHtml(h.nombre || h.codigo || 'Habilidad')}:</strong> ${escapeHtml(h.descripcion || '')}</li>`).join('')}
+                    </ul>
+                  </div>
+                ` : ''}
                 ${indics.length > 0 ? `
                   <div class="mt-1">
                     <span class="badge bg-success-subtle text-success border border-success-subtle cursor-pointer" onclick="this.nextElementSibling.classList.toggle('d-none')">
@@ -4459,6 +4470,9 @@
       const oa = catalogoOAsCache.find(x => Number(x.id) === Number(oaId));
       if (!oa) return;
       const indTexto = Array.isArray(oa.indicadores_sugeridos) ? oa.indicadores_sugeridos.join('\n') : '';
+      const habTexto = Array.isArray(oa.habilidades_sugeridas)
+        ? oa.habilidades_sugeridas.map(h => (typeof h === 'object' ? `${h.nombre}: ${h.descripcion || ''}` : String(h))).join('\n')
+        : '';
 
       Swal.fire({
         title: `<i class="bi bi-pencil-square text-primary me-2"></i>Editar ${escapeHtml(oa.codigo)} (${escapeHtml(oa.nivel)})`,
@@ -4506,6 +4520,10 @@
               <label class="fw-semibold mb-1">Descripción Oficial del OA</label>
               <textarea id="swalEditOADesc" class="form-control form-control-sm" rows="3">${escapeHtml(oa.descripcion)}</textarea>
             </div>
+            <div class="mb-2">
+              <label class="fw-semibold mb-1">Habilidades Asociadas (una por línea — Nombre: Descripción)</label>
+              <textarea id="swalEditOAHab" class="form-control form-control-sm" rows="3" placeholder="OAH a · Resolver problemas: Descripción...">${escapeHtml(habTexto)}</textarea>
+            </div>
             <div class="mb-1">
               <label class="fw-semibold mb-1">Indicadores de Evaluación Sugeridos (uno por línea)</label>
               <textarea id="swalEditOAInd" class="form-control form-control-sm" rows="4" placeholder="Un indicador por línea...">${escapeHtml(indTexto)}</textarea>
@@ -4522,6 +4540,7 @@
           const eje_unidad = document.getElementById('swalEditOAEje').value.trim() || 'General';
           const nombre_unidad_oficial = document.getElementById('swalEditOANombreUnidad').value.trim();
           const descripcion = document.getElementById('swalEditOADesc').value.trim();
+          const habilidades_sugeridas = document.getElementById('swalEditOAHab').value;
           const indicadores_sugeridos = document.getElementById('swalEditOAInd').value
             .split(/\r?\n/)
             .map(s => s.trim())
@@ -4530,7 +4549,7 @@
             Swal.showValidationMessage('Código y Descripción son obligatorios.');
             return false;
           }
-          return { codigo, unidad_sugerida, categoria, eje_unidad, nombre_unidad_oficial, descripcion, indicadores_sugeridos };
+          return { codigo, unidad_sugerida, categoria, eje_unidad, nombre_unidad_oficial, descripcion, habilidades_sugeridas, indicadores_sugeridos };
         }
       }).then(async r => {
         if (r.isConfirmed && r.value) {
@@ -6174,8 +6193,9 @@
                                           const oasClaseSeleccionados = Array.isArray(clase.oas_tags) ? clase.oas_tags : [];
                                           const oasBaseSemana = (codigosOAsSemana.length > 0) ? codigosOAsSemana : oasUnidad.map(o => o.codigo);
                                           const oasClaseDisponibles = oasBaseSemana.filter(cod => !oasClaseSeleccionados.includes(cod));
+                                          const poolHabilidadesClase = obtenerPoolHabilidadesClase(idx, sIdx, cIdx);
                                           const habSeleccionadas = Array.isArray(clase.habilidades_tags) ? clase.habilidades_tags : [];
-                                          const habDisponiblesPool = poolHabilidades.filter(hItem => !habSeleccionadas.some(hs => (typeof hs === 'object' ? hs.label : String(hs)) === hItem.label));
+                                          const habDisponiblesPool = poolHabilidadesClase.filter(hItem => !habSeleccionadas.some(hs => (typeof hs === 'object' ? hs.label : String(hs)) === hItem.label));
                                           const indSeleccionados = Array.isArray(clase.indicadores_tags) ? clase.indicadores_tags : [];
                                           const indDisponiblesPool = (poolIndicadoresInfo.items || []).filter(it => !indSeleccionados.includes(it.texto));
                                           const poolRecursos = obtenerPoolRecursosClase(idx, sIdx);
@@ -6302,15 +6322,15 @@
                                                   </div>
                                                 ` : ''}
 
-                                                ${poolHabilidades.length === 0 ? `
+                                                ${poolHabilidadesClase.length === 0 ? `
                                                   <div class="text-muted fst-italic" style="font-size: 0.69rem;">
-                                                    Sin habilidades en la unidad. Ve a "2. Fundamentos & Evaluación" arriba para precargarlas.
+                                                    Sin habilidades asociadas a los OAs seleccionados.
                                                   </div>
                                                 ` : (habDisponiblesPool.length > 0 ? `
                                                   <div class="p-1 px-2 rounded bg-light border border-dashed">
-                                                    <div class="text-secondary mb-1" style="font-size: 0.65rem;"><i class="bi bi-collection me-1"></i>Pool de Habilidades (clic para agregar):</div>
+                                                    <div class="text-secondary mb-1" style="font-size: 0.65rem;"><i class="bi bi-collection me-1"></i>Pool de Habilidades de los OAs seleccionados (clic para agregar):</div>
                                                     <div class="d-flex flex-wrap gap-1">
-                                                      ${poolHabilidades.map((hItem, hPoolIdx) => {
+                                                      ${poolHabilidadesClase.map((hItem, hPoolIdx) => {
                                                         const yaEsta = habSeleccionadas.some(hs => (typeof hs === 'object' ? hs.label : String(hs)) === hItem.label);
                                                         if (yaEsta) return '';
                                                         return `
@@ -7409,7 +7429,13 @@
         eje: o.eje_unidad
       }));
 
-      // También precargar indicadores si están vacíos
+      // También precargar habilidades e indicadores asociados a los OAs de la unidad si están vacíos
+      if (!u.habilidades || !u.habilidades.trim()) {
+        const habsUnidad = obtenerHabilidadesDeOAsSeleccionados(uIdx);
+        if (habsUnidad.length > 0) {
+          u.habilidades = habsUnidad.map(h => `• ${h.nombre}: ${h.descripcion}`).join('\n\n');
+        }
+      }
       if (!u.indicadores_evaluacion || !u.indicadores_evaluacion.trim()) {
         const inds = [];
         oasUnidad.forEach(o => {
@@ -8627,10 +8653,10 @@
         }));
       }
 
-      // 2. Habilidades MINEDUC
+      // 2. Habilidades MINEDUC asociadas a los OAs de la unidad
       if (!u.habilidades || !u.habilidades.trim()) {
-        let habs = [];
-        if (planActivo.plan_curricular && Array.isArray(planActivo.plan_curricular.habilidades_sugeridas)) {
+        let habs = obtenerHabilidadesDeOAsSeleccionados(uIdx);
+        if (habs.length === 0 && planActivo.plan_curricular && Array.isArray(planActivo.plan_curricular.habilidades_sugeridas)) {
           habs = planActivo.plan_curricular.habilidades_sugeridas;
         }
         if (habs.length > 0) {
@@ -8766,15 +8792,14 @@
             { numero: 2, dia: 'Miércoles', duracion_minutos: 90, label: 'Clase 2 (90 min)' }
           ];
 
-      const poolHabilidades = obtenerPoolHabilidadesUnidad(uIdx);
-
       semanas.forEach((s, sIdx) => {
         s.dividir_clases = nuevoEstado;
         if (nuevoEstado && (!s.clases || s.clases.length === 0)) {
+          const poolHabilidadesSem = obtenerPoolHabilidadesClase(uIdx, sIdx, null);
           const poolIndicadores = obtenerPoolIndicadoresSemana(uIdx, sIdx);
           s.clases = plantillas.map((ses, i) => {
-            const habTags = (poolHabilidades.length > 0)
-              ? [{ label: poolHabilidades[i % poolHabilidades.length].label, fullText: poolHabilidades[i % poolHabilidades.length].fullText }]
+            const habTags = (poolHabilidadesSem.length > 0)
+              ? [{ label: poolHabilidadesSem[i % poolHabilidadesSem.length].label, fullText: poolHabilidadesSem[i % poolHabilidadesSem.length].fullText }]
               : [];
             const indTags = (poolIndicadores.items && poolIndicadores.items.length > 0)
               ? [poolIndicadores.items[i % poolIndicadores.items.length].texto]
@@ -9075,9 +9100,40 @@
           codigo: cod,
           categoria: (typeof o === 'object' && o.categoria) ? o.categoria : (match && match.categoria ? match.categoria : 'Basal'),
           descripcion: (typeof o === 'object' && o.descripcion) ? o.descripcion : (match && match.descripcion ? match.descripcion : ''),
-          indicadores_sugeridos: (match && Array.isArray(match.indicadores_sugeridos)) ? match.indicadores_sugeridos : ((typeof o === 'object' && Array.isArray(o.indicadores_sugeridos)) ? o.indicadores_sugeridos : [])
+          indicadores_sugeridos: (match && Array.isArray(match.indicadores_sugeridos)) ? match.indicadores_sugeridos : ((typeof o === 'object' && Array.isArray(o.indicadores_sugeridos)) ? o.indicadores_sugeridos : []),
+          habilidades_sugeridas: (match && Array.isArray(match.habilidades_sugeridas)) ? match.habilidades_sugeridas : ((typeof o === 'object' && Array.isArray(o.habilidades_sugeridas)) ? o.habilidades_sugeridas : [])
         };
       });
+    }
+
+    function obtenerHabilidadesDeOAsSeleccionados(uIdx, codigosFiltro = null) {
+      if (!planActivo || !planActivo.unidades || !planActivo.unidades[uIdx]) return [];
+      const oasUnidad = obtenerOAsDeUnidad(uIdx);
+      const setFiltro = Array.isArray(codigosFiltro) && codigosFiltro.length > 0
+        ? new Set(codigosFiltro.map(c => String(c).trim().toUpperCase()))
+        : null;
+      const mapa = new Map();
+      oasUnidad.forEach(oa => {
+        const codNorm = String(oa.codigo || '').trim().toUpperCase();
+        if (setFiltro && !setFiltro.has(codNorm)) return;
+        if (Array.isArray(oa.habilidades_sugeridas)) {
+          oa.habilidades_sugeridas.forEach(h => {
+            if (!h || !h.nombre) return;
+            const key = h.nombre.trim().toLowerCase();
+            if (!mapa.has(key)) {
+              mapa.set(key, {
+                codigo: h.codigo || '',
+                nombre: h.nombre.trim(),
+                descripcion: (h.descripcion || '').trim(),
+                oas: [oa.codigo]
+              });
+            } else if (!mapa.get(key).oas.includes(oa.codigo)) {
+              mapa.get(key).oas.push(oa.codigo);
+            }
+          });
+        }
+      });
+      return Array.from(mapa.values());
     }
 
     function obtenerCodigosOAsSemana(uIdx, sIdx) {
@@ -9131,24 +9187,56 @@
       guardarBorradorActual(false);
     }
 
-    function obtenerPoolHabilidadesUnidad(uIdx) {
+    function obtenerPoolHabilidadesClase(uIdx, sIdx = null, cIdx = null) {
       if (!planActivo || !planActivo.unidades || !planActivo.unidades[uIdx]) return [];
       const u = planActivo.unidades[uIdx];
       const resultado = [];
       const vistos = new Set();
 
-      // 1. Habilidades escritas o precargadas en la unidad (u.habilidades)
+      // Determinar códigos OA activos en la sesión -> semana -> unidad
+      let codigosActivos = [];
+      if (sIdx !== null && sIdx !== undefined && u.desglose_semanal && u.desglose_semanal[sIdx]) {
+        const sem = u.desglose_semanal[sIdx];
+        if (cIdx !== null && cIdx !== undefined && sem.clases && sem.clases[cIdx] && Array.isArray(sem.clases[cIdx].oas_tags) && sem.clases[cIdx].oas_tags.length > 0) {
+          codigosActivos = sem.clases[cIdx].oas_tags;
+        } else {
+          codigosActivos = obtenerCodigosOAsSemana(uIdx, sIdx);
+        }
+      }
+
+      // 1. Habilidades oficiales asociadas directamente a los OAs activos (de la clase, semana o unidad)
+      const habsDeOAs = obtenerHabilidadesDeOAsSeleccionados(uIdx, codigosActivos.length > 0 ? codigosActivos : null);
+      habsDeOAs.forEach(h => {
+        const label = h.nombre;
+        const oasTxt = h.oas && h.oas.length > 0 ? ` [${h.oas.join(', ')}]` : '';
+        const fullText = h.descripcion ? `${label}: ${h.descripcion}${oasTxt}` : `${label}${oasTxt}`;
+        const key = label.toLowerCase();
+        if (!vistos.has(key)) {
+          vistos.add(key);
+          resultado.push({ label, fullText });
+        }
+      });
+
+      // Conjunto de nombres oficiales del catálogo del plan para distinguir ediciones manuales del docente
+      const nombresCatalogoPlan = new Set(
+        ((planActivo.plan_curricular && Array.isArray(planActivo.plan_curricular.habilidades_sugeridas)) ? planActivo.plan_curricular.habilidades_sugeridas : [])
+          .map(h => (h && h.nombre ? h.nombre.trim().toLowerCase() : ''))
+          .filter(Boolean)
+      );
+
+      // 2. Añadir habilidades personalizadas escritas manualmente en la unidad (sin reinyectar otras OAH no pertenecientes a los OAs activos)
       if (u.habilidades && u.habilidades.trim()) {
         const lineas = u.habilidades.split(/\r?\n/).map(l => l.replace(/^[•\-\*]\s*/, '').trim()).filter(Boolean);
         lineas.forEach(linea => {
           const idxDosPuntos = linea.indexOf(':');
           let label = linea;
-          if (idxDosPuntos > 0 && idxDosPuntos < 60) {
+          if (idxDosPuntos > 0 && idxDosPuntos < 80) {
             label = linea.slice(0, idxDosPuntos).trim();
-          } else if (linea.length > 55) {
-            label = linea.slice(0, 52).trim() + '...';
+          } else if (linea.length > 65) {
+            label = linea.slice(0, 62).trim() + '...';
           }
           const key = label.toLowerCase();
+          if (habsDeOAs.length > 0 && nombresCatalogoPlan.has(key)) return;
           if (!vistos.has(key)) {
             vistos.add(key);
             resultado.push({ label, fullText: linea });
@@ -9156,8 +9244,8 @@
         });
       }
 
-      // 2. Complementar con habilidades oficiales sugeridas de la asignatura
-      if (planActivo.plan_curricular && Array.isArray(planActivo.plan_curricular.habilidades_sugeridas)) {
+      // 3. Respaldo al catálogo del plan solo si la unidad aún no tiene OAs seleccionados ni habilidades escritas
+      if (resultado.length === 0 && planActivo.plan_curricular && Array.isArray(planActivo.plan_curricular.habilidades_sugeridas)) {
         planActivo.plan_curricular.habilidades_sugeridas.forEach(h => {
           if (!h || !h.nombre) return;
           const label = h.nombre.trim();
@@ -9171,6 +9259,10 @@
       }
 
       return resultado;
+    }
+
+    function obtenerPoolHabilidadesUnidad(uIdx) {
+      return obtenerPoolHabilidadesClase(uIdx, null, null);
     }
 
     function obtenerPoolIndicadoresSemana(uIdx, sIdx) {
@@ -9272,7 +9364,7 @@
       const clase = s.clases[cIdx];
       if (!Array.isArray(clase.habilidades_tags)) clase.habilidades_tags = [];
 
-      const pool = obtenerPoolHabilidadesUnidad(uIdx);
+      const pool = obtenerPoolHabilidadesClase(uIdx, sIdx, cIdx);
       const item = pool[hPoolIdx];
       if (!item) return;
 
@@ -9299,7 +9391,7 @@
       const s = planActivo.unidades[uIdx].desglose_semanal[sIdx];
       if (!s || !s.clases || !s.clases[cIdx]) return;
       const clase = s.clases[cIdx];
-      const pool = obtenerPoolHabilidadesUnidad(uIdx);
+      const pool = obtenerPoolHabilidadesClase(uIdx, sIdx, cIdx);
       clase.habilidades_tags = pool.map(item => ({ label: item.label, fullText: item.fullText }));
       renderizarUnidadesAcordeon();
       guardarBorradorActual(false);
@@ -9723,6 +9815,7 @@
         const oId = Number(o.id);
         const isChecked = oasSeleccionadosTemp.has(oId);
         const indics = Array.isArray(o.indicadores_sugeridos) ? o.indicadores_sugeridos : [];
+        const habs = Array.isArray(o.habilidades_sugeridas) ? o.habilidades_sugeridas : [];
         return `
           <div class="card mb-2 border ${isChecked ? 'border-primary bg-primary-subtle' : 'bg-white'}">
             <div class="card-body p-3">
@@ -9740,6 +9833,17 @@
                   <p class="small text-dark mb-2">${escapeHtml(o.descripcion)}</p>
                 </label>
               </div>
+
+              ${habs.length > 0 ? `
+                <div class="mt-2 pt-2 border-top bg-info-subtle bg-opacity-25 p-2 rounded">
+                  <div class="small fw-semibold text-dark mb-1">
+                    <i class="bi bi-stars text-primary me-1"></i>Habilidades Asociadas MINEDUC (${habs.length}):
+                  </div>
+                  <ul class="small text-muted ps-3 mb-0" style="font-size: 0.79rem;">
+                    ${habs.map(h => `<li><strong>${escapeHtml(h.nombre || h.codigo || 'Habilidad')}:</strong> ${escapeHtml(h.descripcion || '')}</li>`).join('')}
+                  </ul>
+                </div>
+              ` : ''}
 
               ${indics.length > 0 ? `
                 <div class="mt-2 pt-2 border-top bg-light p-2 rounded">
@@ -9783,6 +9887,7 @@
         const u = planActivo.unidades[unidadEditandoIndex];
         const nuevosOAs = [];
         const indicadoresAImportar = [];
+        const habilidadesMapImportar = new Map();
 
         oasDisponiblesModal.forEach(o => {
           if (oasSeleccionadosTemp.has(Number(o.id))) {
@@ -9802,18 +9907,30 @@
                 }
               });
             }
+            if (Array.isArray(o.habilidades_sugeridas)) {
+              o.habilidades_sugeridas.forEach(h => {
+                if (h && h.nombre && !habilidadesMapImportar.has(h.nombre.trim().toLowerCase())) {
+                  habilidadesMapImportar.set(h.nombre.trim().toLowerCase(), `• ${h.nombre.trim()}: ${(h.descripcion || '').trim()}`);
+                }
+              });
+            }
           }
         });
         u.oas_seleccionados = nuevosOAs;
 
-        // Si la casilla de auto-importar indicadores está activada
+        // Si la casilla de auto-importar indicadores está activada, sincronizar también habilidades si están vacías
         const chkAuto = document.getElementById('chkAutoImportarIndicadores');
-        if (chkAuto && chkAuto.checked && indicadoresAImportar.length > 0) {
-          const textoIndics = indicadoresAImportar.map(i => `• ${i}`).join('\n');
-          if (!u.indicadores_evaluacion || u.indicadores_evaluacion.trim() === '') {
-            u.indicadores_evaluacion = textoIndics;
-          } else {
-            u.indicadores_evaluacion += `\n\n${textoIndics}`;
+        if (chkAuto && chkAuto.checked) {
+          if (indicadoresAImportar.length > 0) {
+            const textoIndics = indicadoresAImportar.map(i => `• ${i}`).join('\n');
+            if (!u.indicadores_evaluacion || u.indicadores_evaluacion.trim() === '') {
+              u.indicadores_evaluacion = textoIndics;
+            } else {
+              u.indicadores_evaluacion += `\n\n${textoIndics}`;
+            }
+          }
+          if (habilidadesMapImportar.size > 0 && (!u.habilidades || u.habilidades.trim() === '')) {
+            u.habilidades = Array.from(habilidadesMapImportar.values()).join('\n\n');
           }
         }
 
@@ -9823,11 +9940,12 @@
       }
     }
 
-    // Precarga de habilidades sugeridas del programa oficial
+    // Precarga de habilidades oficiales asociadas a los OAs seleccionados en la unidad
     function precargarHabilidadesMINEDUC(uIdx) {
       const u = planActivo.unidades[uIdx];
-      let habs = [];
-      if (planActivo.plan_curricular && Array.isArray(planActivo.plan_curricular.habilidades_sugeridas)) {
+      let habs = obtenerHabilidadesDeOAsSeleccionados(uIdx);
+      const filtradasPorOA = habs.length > 0;
+      if (!filtradasPorOA && planActivo.plan_curricular && Array.isArray(planActivo.plan_curricular.habilidades_sugeridas)) {
         habs = planActivo.plan_curricular.habilidades_sugeridas;
       }
       if (habs.length === 0) {
@@ -9845,9 +9963,11 @@
         toast: true,
         position: 'top-end',
         icon: 'success',
-        title: 'Habilidades MINEDUC precargadas en la unidad',
+        title: filtradasPorOA
+          ? `${habs.length} habilidades asociadas a los OAs de la unidad precargadas`
+          : 'Habilidades MINEDUC del curso precargadas en la unidad',
         showConfirmButton: false,
-        timer: 2000
+        timer: 2200
       });
     }
 

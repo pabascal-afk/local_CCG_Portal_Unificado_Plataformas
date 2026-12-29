@@ -1229,12 +1229,14 @@ async function obtenerPlanificacionDetalle(id) {
             planCurr.unidades_oficiales = [];
         }
         if (planCurr.habilidades_sugeridas.length === 0) {
-            planCurr.habilidades_sugeridas = curriculoSeed.HABILIDADES_POR_ASIGNATURA[planCurr.asignatura] || [];
+            planCurr.habilidades_sugeridas = curriculoSeed.obtenerHabilidadesOficiales
+                ? curriculoSeed.obtenerHabilidadesOficiales(planCurr.asignatura, planCurr.nivel)
+                : (curriculoSeed.HABILIDADES_POR_ASIGNATURA[planCurr.asignatura] || []);
         }
         plan.plan_curricular = planCurr;
 
         oasDisponibles = await queryAll(`
-            SELECT id, plan_id, tipo_objetivo, eje_unidad, unidad_sugerida, nombre_unidad_oficial, codigo, descripcion, categoria, indicadores_sugeridos, orden, editado_manual
+            SELECT id, plan_id, tipo_objetivo, eje_unidad, unidad_sugerida, nombre_unidad_oficial, codigo, descripcion, categoria, indicadores_sugeridos, habilidades_sugeridas, orden, editado_manual
             FROM curriculo_objetivos 
             WHERE plan_id = ? AND activo = 1
             ORDER BY orden ASC, codigo ASC
@@ -1246,7 +1248,7 @@ async function obtenerPlanificacionDetalle(id) {
             const pm = todosPlanesM.find(p => matchNivelCurricular(p.nivel, nivel) && matchAsignaturaCurricular(p.asignatura, plan.asignatura, nivel));
             if (pm) {
                 const oasMineduc = await queryAll(`
-                    SELECT id, plan_id, tipo_objetivo, eje_unidad, unidad_sugerida, nombre_unidad_oficial, codigo, descripcion, categoria, indicadores_sugeridos, orden, editado_manual
+                    SELECT id, plan_id, tipo_objetivo, eje_unidad, unidad_sugerida, nombre_unidad_oficial, codigo, descripcion, categoria, indicadores_sugeridos, habilidades_sugeridas, orden, editado_manual
                     FROM curriculo_objetivos 
                     WHERE plan_id = ? AND activo = 1
                     ORDER BY orden ASC, codigo ASC
@@ -1259,7 +1261,7 @@ async function obtenerPlanificacionDetalle(id) {
     // Si aún no hay OAs por coincidencia directa de ID, búsqueda tolerante en memoria
     if (oasDisponibles.length === 0) {
         const todosObjetivos = await queryAll(`
-            SELECT o.id, o.plan_id, o.tipo_objetivo, o.eje_unidad, o.unidad_sugerida, o.nombre_unidad_oficial, o.codigo, o.descripcion, o.categoria, o.indicadores_sugeridos, o.orden, o.editado_manual, cp.asignatura as asignatura_programa, cp.nivel as nivel_programa
+            SELECT o.id, o.plan_id, o.tipo_objetivo, o.eje_unidad, o.unidad_sugerida, o.nombre_unidad_oficial, o.codigo, o.descripcion, o.categoria, o.indicadores_sugeridos, o.habilidades_sugeridas, o.orden, o.editado_manual, cp.asignatura as asignatura_programa, cp.nivel as nivel_programa
             FROM curriculo_objetivos o
             JOIN curriculo_planes cp ON cp.id = o.plan_id
             WHERE (cp.anio = ? OR cp.anio = 2026) AND cp.activo = 1 AND o.activo = 1
@@ -1271,7 +1273,7 @@ async function obtenerPlanificacionDetalle(id) {
         );
     }
 
-    // Parsear indicadores_sugeridos para cada OA y armar catálogo de unidades oficiales
+    // Parsear indicadores_sugeridos y habilidades_sugeridas para cada OA y armar catálogo de unidades oficiales
     const mapaUnidadesOficiales = new Map();
     if (planCurr && Array.isArray(planCurr.unidades_oficiales)) {
         planCurr.unidades_oficiales.forEach(u => {
@@ -1283,6 +1285,11 @@ async function obtenerPlanificacionDetalle(id) {
             o.indicadores_sugeridos = JSON.parse(o.indicadores_sugeridos || '[]');
         } catch (e) {
             o.indicadores_sugeridos = [];
+        }
+        try {
+            o.habilidades_sugeridas = JSON.parse(o.habilidades_sugeridas || '[]');
+        } catch (e) {
+            o.habilidades_sugeridas = [];
         }
         const mNum = String(o.unidad_sugerida || '').match(/(\d+)/);
         if (mNum) {
@@ -1537,12 +1544,23 @@ function construirUnidadesInicialesDesdeCurriculo(planCurrRow, oasPlanCurr = [],
         }));
 
         const indicadoresSet = new Set();
+        const habilidadesMap = new Map();
         oasUnidad.forEach(o => {
             try {
                 const inds = typeof o.indicadores_sugeridos === 'string'
                     ? JSON.parse(o.indicadores_sugeridos || '[]')
                     : (o.indicadores_sugeridos || []);
                 inds.forEach(i => { if (i) indicadoresSet.add(`• [${o.codigo}] ${i}`); });
+            } catch (e) {}
+            try {
+                const habs = typeof o.habilidades_sugeridas === 'string'
+                    ? JSON.parse(o.habilidades_sugeridas || '[]')
+                    : (o.habilidades_sugeridas || []);
+                habs.forEach(h => {
+                    if (h && h.nombre && !habilidadesMap.has(h.nombre)) {
+                        habilidadesMap.set(h.nombre, `• ${h.nombre}: ${h.descripcion || ''}`);
+                    }
+                });
             } catch (e) {}
         });
 
@@ -1554,6 +1572,7 @@ function construirUnidadesInicialesDesdeCurriculo(planCurrRow, oasPlanCurr = [],
             fecha_fin: rango.fin,
             horas_estimadas: horasPorUnidad,
             oas_seleccionados: oasSeleccionados,
+            habilidades: Array.from(habilidadesMap.values()).join('\n\n'),
             indicadores_evaluacion: Array.from(indicadoresSet).join('\n'),
             orden: idx + 1
         };
@@ -1570,7 +1589,7 @@ async function cargarUnidadesOficialesEnPlan(planId, opciones = {}, usuario) {
         if (pc) {
             detalle.plan_curricular = pc;
             detalle.oas_disponibles = await queryAll(`
-                SELECT id, plan_id, tipo_objetivo, eje_unidad, unidad_sugerida, nombre_unidad_oficial, codigo, descripcion, categoria, indicadores_sugeridos, orden, editado_manual
+                SELECT id, plan_id, tipo_objetivo, eje_unidad, unidad_sugerida, nombre_unidad_oficial, codigo, descripcion, categoria, indicadores_sugeridos, habilidades_sugeridas, orden, editado_manual
                 FROM curriculo_objetivos 
                 WHERE plan_id = ? AND activo = 1
                 ORDER BY orden ASC, codigo ASC
@@ -4628,26 +4647,55 @@ async function obtenerPlanificadorSemanalDocente(usuario = {}, fechaStr = '', an
         }
         const oasSemana = Array.from(oasSemanaSet);
 
-        // Pool de Habilidades de la Unidad
+        // Pool de Habilidades filtrado por los OAs de la semana/unidad (con respaldo a habilidades escritas manualmente en la unidad)
         const poolHabilidades = [];
         const habVistos = new Set();
+        const codsFiltroHab = new Set((oasSemana.length > 0 ? oasSemana : oasUnidad.map(o => o.codigo)).map(c => String(c).trim().toUpperCase()));
+
+        // 1. Primero habilidades oficiales asociadas directamente a los OAs seleccionados en la semana/unidad
+        oasUnidad.forEach(oa => {
+            if (codsFiltroHab.size > 0 && !codsFiltroHab.has(String(oa.codigo).trim().toUpperCase())) return;
+            if (Array.isArray(oa.habilidades_sugeridas)) {
+                oa.habilidades_sugeridas.forEach(h => {
+                    if (!h || !h.nombre) return;
+                    const label = h.nombre.trim();
+                    const fullText = h.descripcion ? `${label}: ${h.descripcion.trim()}` : label;
+                    const k = label.toLowerCase();
+                    if (!habVistos.has(k)) {
+                        habVistos.add(k);
+                        poolHabilidades.push({ label, fullText, oaCodigo: oa.codigo });
+                    }
+                });
+            }
+        });
+
+        // 2. Añadir habilidades personalizadas escritas manualmente en la unidad (si no son otras OAH no asignadas a los OAs de esta semana)
+        const nombresCatalogoPlan = new Set(
+            ((planDet.plan_curricular && Array.isArray(planDet.plan_curricular.habilidades_sugeridas)) ? planDet.plan_curricular.habilidades_sugeridas : [])
+                .map(h => (h && h.nombre ? h.nombre.trim().toLowerCase() : ''))
+                .filter(Boolean)
+        );
         if (unidadActiva.habilidades && typeof unidadActiva.habilidades === 'string' && unidadActiva.habilidades.trim()) {
             unidadActiva.habilidades.split(/\r?\n/).map(l => l.replace(/^[•\-\*]\s*/, '').trim()).filter(Boolean).forEach(linea => {
                 const idxDosPuntos = linea.indexOf(':');
                 let label = linea;
-                if (idxDosPuntos > 0 && idxDosPuntos < 60) {
+                if (idxDosPuntos > 0 && idxDosPuntos < 80) {
                     label = linea.slice(0, idxDosPuntos).trim();
-                } else if (linea.length > 55) {
-                    label = linea.slice(0, 52).trim() + '...';
+                } else if (linea.length > 65) {
+                    label = linea.slice(0, 62).trim() + '...';
                 }
                 const k = label.toLowerCase();
+                // Si ya cargamos habilidades filtradas por los OAs de la semana, evitar reinyectar otras habilidades oficiales del catálogo que no pertenecen a esos OAs
+                if (poolHabilidades.length > 0 && nombresCatalogoPlan.has(k)) return;
                 if (!habVistos.has(k)) {
                     habVistos.add(k);
                     poolHabilidades.push({ label, fullText: linea });
                 }
             });
         }
-        if (planDet.plan_curricular && Array.isArray(planDet.plan_curricular.habilidades_sugeridas)) {
+
+        // 3. Respaldo al catálogo del plan solo si aún no hay OAs ni habilidades en la unidad
+        if (poolHabilidades.length === 0 && planDet.plan_curricular && Array.isArray(planDet.plan_curricular.habilidades_sugeridas)) {
             planDet.plan_curricular.habilidades_sugeridas.forEach(h => {
                 if (!h || !h.nombre) return;
                 const label = h.nombre.trim();

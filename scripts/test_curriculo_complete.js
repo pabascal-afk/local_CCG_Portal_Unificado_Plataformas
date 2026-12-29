@@ -14,13 +14,20 @@ async function runTests() {
   const totalOAs = await new Promise(r => db.get("SELECT COUNT(*) as c FROM curriculo_objetivos", (e, row) => r(row.c)));
   const sinUnidad = await new Promise(r => db.get("SELECT COUNT(*) as c FROM curriculo_objetivos WHERE unidad_sugerida IS NULL OR unidad_sugerida = ''", (e, row) => r(row.c)));
   const sinIndicadores = await new Promise(r => db.get("SELECT COUNT(*) as c FROM curriculo_objetivos WHERE indicadores_sugeridos IS NULL OR indicadores_sugeridos = '' OR indicadores_sugeridos = '[]'", (e, row) => r(row.c)));
+  const sinHabilidades = await new Promise(r => db.get("SELECT COUNT(*) as c FROM curriculo_objetivos WHERE habilidades_sugeridas IS NULL OR habilidades_sugeridas = '' OR habilidades_sugeridas = '[]'", (e, row) => r(row.c)));
+  const todosInds = await new Promise(r => db.all("SELECT indicadores_sugeridos FROM curriculo_objetivos", (e, rows) => r(rows || [])));
+  const menosDeTresInds = todosInds.filter(x => {
+    try { return (JSON.parse(x.indicadores_sugeridos || '[]')).length < 3; } catch (e) { return true; }
+  }).length;
 
   console.log(`[TEST 1] Total Planes: ${totalPlanes} (Esperado >= 70)`);
   console.log(`[TEST 1] Total OAs: ${totalOAs} (Esperado >= 200)`);
   console.log(`[TEST 1] OAs sin unidad: ${sinUnidad} (Esperado: 0)`);
   console.log(`[TEST 1] OAs sin indicadores: ${sinIndicadores} (Esperado: 0)`);
+  console.log(`[TEST 1] OAs con < 3 indicadores: ${menosDeTresInds} (Esperado: 0)`);
+  console.log(`[TEST 1] OAs sin habilidades: ${sinHabilidades} (Esperado: 0)`);
 
-  if (sinUnidad !== 0 || sinIndicadores !== 0 || totalOAs < 200) {
+  if (sinUnidad !== 0 || sinIndicadores !== 0 || menosDeTresInds !== 0 || sinHabilidades !== 0 || totalOAs < 200) {
     throw new Error("Fallo en verificación de catálogo curricular");
   }
 
