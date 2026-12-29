@@ -8,7 +8,7 @@
 const path = require('path');
 const xlsx = require('xlsx');
 
-const CURRICULO_SEED_VERSION = '2026.12-MINEDUC-AUDITORIA-EXHAUSTIVA';
+const CURRICULO_SEED_VERSION = '2026.13-MINEDUC-FDHC-E-IMPORTADORES';
 
 const {
   obtenerHabilidadesOficiales: obtenerHabilidadesMapper,
@@ -21,38 +21,52 @@ function extraerArregloCurriculo(mod, propName) {
   return [];
 }
 
-// Importación de catálogos curriculares oficiales por área
+// Importación de catálogos curriculares oficiales por área (Formación General + Diferenciada HC)
 const LENGUAJE_CURRICULO = extraerArregloCurriculo(require('./curriculo_data/lenguaje'), 'LENGUAJE_CURRICULO');
 const MATEMATICA_CURRICULO = extraerArregloCurriculo(require('./curriculo_data/matematica'), 'MATEMATICA_CURRICULO');
 const CIENCIAS_CURRICULO = extraerArregloCurriculo(require('./curriculo_data/ciencias'), 'CIENCIAS_CURRICULO');
 const HISTORIA_CURRICULO = extraerArregloCurriculo(require('./curriculo_data/historia'), 'HISTORIA_CURRICULO');
 const INGLES_CURRICULO = extraerArregloCurriculo(require('./curriculo_data/ingles'), 'INGLES_CURRICULO');
 const ESPECIALIDADES_CURRICULO = extraerArregloCurriculo(require('./curriculo_data/especialidades'), 'ESPECIALIDADES_CURRICULO');
+const DIFERENCIADOS_MAT_CIEN = extraerArregloCurriculo(require('./curriculo_data/diferenciados_mat_cien'), 'DIFERENCIADOS_MAT_CIEN');
+const DIFERENCIADOS_HUM_ARTES = extraerArregloCurriculo(require('./curriculo_data/diferenciados_hum_artes'), 'DIFERENCIADOS_HUM_ARTES');
 
 // -------------------------------------------------------------
 // HABILIDADES OFICIALES MINEDUC POR ASIGNATURA, NIVEL Y OA
 // Catálogo completo modular en ./curriculo_data/habilidades_*.js
 // -------------------------------------------------------------
 function obtenerHabilidadesOficiales(asignatura, nivel = '') {
-  const asigNorm = normalizarNombreAsignatura(asignatura);
   const nivNorm = nivel ? normalizarNivel(nivel) : '';
+  const asigNorm = normalizarNombreAsignatura(asignatura, nivNorm);
   return obtenerHabilidadesMapper(asigNorm, nivNorm);
 }
 
 const HABILIDADES_POR_ASIGNATURA = {
   'LENGUAJE Y COMUNICACION': obtenerHabilidadesMapper('LENGUAJE Y COMUNICACION', '4° Básico'),
   'LENGUA Y LITERATURA': obtenerHabilidadesMapper('LENGUA Y LITERATURA', '8° Básico'),
+  'LECTURA Y ESCRITURA ESPECIALIZADA': obtenerHabilidadesMapper('LECTURA Y ESCRITURA ESPECIALIZADA', 'III° Medio'),
+  'TALLER DE LITERATURA': obtenerHabilidadesMapper('TALLER DE LITERATURA', 'III° Medio'),
   'MATEMATICA': obtenerHabilidadesMapper('MATEMATICA', '6° Básico'),
+  'LIMITES, DERIVADAS E INTEGRALES': obtenerHabilidadesMapper('LIMITES, DERIVADAS E INTEGRALES', 'III° Medio'),
+  'PROBABILIDADES Y ESTADISTICA DESCRIPTIVA E INFERENCIAL': obtenerHabilidadesMapper('PROBABILIDADES Y ESTADISTICA DESCRIPTIVA E INFERENCIAL', 'III° Medio'),
   'CIENCIAS NATURALES': obtenerHabilidadesMapper('CIENCIAS NATURALES', '4° Básico'),
   'BIOLOGIA': obtenerHabilidadesMapper('BIOLOGIA', 'I° Medio'),
   'FISICA': obtenerHabilidadesMapper('FISICA', 'I° Medio'),
   'QUIMICA': obtenerHabilidadesMapper('QUIMICA', 'I° Medio'),
   'CIENCIAS PARA LA CIUDADANIA': obtenerHabilidadesMapper('CIENCIAS PARA LA CIUDADANIA', 'III° Medio'),
+  'FISICA DIFERENCIADO': obtenerHabilidadesMapper('FISICA DIFERENCIADO', 'III° Medio'),
+  'QUIMICA DIFERENCIADO': obtenerHabilidadesMapper('QUIMICA DIFERENCIADO', 'III° Medio'),
+  'BIOLOGIA CELULAR Y MOLECULAR': obtenerHabilidadesMapper('BIOLOGIA CELULAR Y MOLECULAR', 'III° Medio'),
+  'BIOLOGIA DE LOS ECOSISTEMAS': obtenerHabilidadesMapper('BIOLOGIA DE LOS ECOSISTEMAS', 'III° Medio'),
   'HISTORIA, GEOGRAFIA Y CIENCIAS SOCIALES': obtenerHabilidadesMapper('HISTORIA, GEOGRAFIA Y CIENCIAS SOCIALES', '8° Básico'),
   'HISTORIA Y GEOGRAFIA': obtenerHabilidadesMapper('HISTORIA, GEOGRAFIA Y CIENCIAS SOCIALES', '8° Básico'),
   'EDUCACION CIUDADANA': obtenerHabilidadesMapper('EDUCACION CIUDADANA', 'III° Medio'),
+  'COMPRENSION HISTORICA DEL PRESENTE': obtenerHabilidadesMapper('COMPRENSION HISTORICA DEL PRESENTE', 'III° Medio'),
+  'ECONOMIA Y SOCIEDAD': obtenerHabilidadesMapper('ECONOMIA Y SOCIEDAD', 'III° Medio'),
+  'GEOGRAFIA, TERRITORIO Y DESAFIOS SOCIOAMBIENTALES': obtenerHabilidadesMapper('GEOGRAFIA, TERRITORIO Y DESAFIOS SOCIOAMBIENTALES', 'III° Medio'),
   'INGLES': obtenerHabilidadesMapper('INGLES', '6° Básico'),
   'FILOSOFIA': obtenerHabilidadesMapper('FILOSOFIA', 'III° Medio'),
+  'FILOSOFIA POLITICA': obtenerHabilidadesMapper('FILOSOFIA POLITICA', 'III° Medio'),
   'ARTES VISUALES': obtenerHabilidadesMapper('ARTES VISUALES', '7° Básico'),
   'MUSICA': obtenerHabilidadesMapper('MUSICA', '7° Básico'),
   'EDUCACION FISICA Y SALUD': obtenerHabilidadesMapper('EDUCACION FISICA Y SALUD', '7° Básico'),
@@ -82,6 +96,8 @@ function obtenerCatalogoMineducCompleto() {
   delete require.cache[require.resolve('./curriculo_data/historia')];
   delete require.cache[require.resolve('./curriculo_data/ingles')];
   delete require.cache[require.resolve('./curriculo_data/especialidades')];
+  delete require.cache[require.resolve('./curriculo_data/diferenciados_mat_cien')];
+  delete require.cache[require.resolve('./curriculo_data/diferenciados_hum_artes')];
 
   const L = extraerArregloCurriculo(require('./curriculo_data/lenguaje'), 'LENGUAJE_CURRICULO');
   const M = extraerArregloCurriculo(require('./curriculo_data/matematica'), 'MATEMATICA_CURRICULO');
@@ -89,8 +105,10 @@ function obtenerCatalogoMineducCompleto() {
   const H = extraerArregloCurriculo(require('./curriculo_data/historia'), 'HISTORIA_CURRICULO');
   const I = extraerArregloCurriculo(require('./curriculo_data/ingles'), 'INGLES_CURRICULO');
   const E = extraerArregloCurriculo(require('./curriculo_data/especialidades'), 'ESPECIALIDADES_CURRICULO');
+  const DMC = extraerArregloCurriculo(require('./curriculo_data/diferenciados_mat_cien'), 'DIFERENCIADOS_MAT_CIEN');
+  const DHA = extraerArregloCurriculo(require('./curriculo_data/diferenciados_hum_artes'), 'DIFERENCIADOS_HUM_ARTES');
 
-  return [...L, ...M, ...C, ...H, ...I, ...E];
+  return [...L, ...M, ...C, ...H, ...I, ...E, ...DMC, ...DHA];
 }
 
 // Catálogo inicial exportado
@@ -100,36 +118,164 @@ const CATALOGO_MINEDUC_COMPLETO = [
   ...CIENCIAS_CURRICULO,
   ...HISTORIA_CURRICULO,
   ...INGLES_CURRICULO,
-  ...ESPECIALIDADES_CURRICULO
+  ...ESPECIALIDADES_CURRICULO,
+  ...DIFERENCIADOS_MAT_CIEN,
+  ...DIFERENCIADOS_HUM_ARTES
 ];
 
 /**
- * Normaliza niveles educativos al formato canónico de la plataforma (ej: '6° BASICO' -> '6° Básico', 'I° MEDIO' -> 'I° Medio')
+ * Normaliza niveles educativos al formato canónico de la plataforma (ej: '6° BASICO' -> '6° Básico', '2° medio' -> 'II° Medio', '4°Medio' -> 'IV° Medio')
  */
 function normalizarNivel(nivel) {
   if (!nivel) return '';
   const clean = String(nivel).trim().toUpperCase()
     .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .replace(/\s+/g, ' ');
-  const mBas = clean.match(/^([1-8])\s*°?\s*BASICO$/);
+  if (/^GRUPO\s*\d+/.test(clean) || clean.includes('DIFERENCIADO') || clean.includes('ELECTIVO')) {
+    return 'III° Medio';
+  }
+  const mBas = clean.match(/^([1-8])\s*(?:°|º|RO|DO|TO|MO|VO|ERO|NDO)?\s*BASICO(?:\s+[A-F])?$/);
   if (mBas) return `${mBas[1]}° Básico`;
-  const mMed = clean.match(/^(I|II|III|IV)\s*°?\s*MEDIO$/);
-  if (mMed) return `${mMed[1]}° Medio`;
+
+  const mMedRom = clean.match(/^(I|II|III|IV)\s*(?:°|º)?\s*MEDIO(?:\s+[A-F])?$/);
+  if (mMedRom) return `${mMedRom[1]}° Medio`;
+
+  const mMedNum = clean.match(/^([1-4])\s*(?:°|º|RO|DO|TO|ERO|NDO)?\s*MEDIO(?:\s+[A-F])?$/);
+  if (mMedNum) {
+    const mapRom = { '1': 'I', '2': 'II', '3': 'III', '4': 'IV' };
+    return `${mapRom[mMedNum[1]]}° Medio`;
+  }
+  if (clean.includes('PRIMERO MEDIO')) return 'I° Medio';
+  if (clean.includes('SEGUNDO MEDIO')) return 'II° Medio';
+  if (clean.includes('TERCERO MEDIO')) return 'III° Medio';
+  if (clean.includes('CUARTO MEDIO')) return 'IV° Medio';
+
   return String(nivel).trim();
 }
 
 /**
- * Normaliza nombres de asignaturas
+ * Expande cadenas multinivel de electivos (ej: '3°-4° Medio', '3° y 4°', 'III y IV Medio') a sus niveles canónicos
  */
-function normalizarNombreAsignatura(asig) {
-  if (!asig) return '';
-  const clean = asig.trim().toUpperCase()
+function expandirNivelesImportacion(nivelRaw) {
+  if (!nivelRaw) return [];
+  const clean = String(nivelRaw).trim().toUpperCase()
     .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .replace(/\s+/g, ' ');
-  if (clean === 'LENGUAJE' || clean === 'LENGUAJE Y COMUNICACION') return 'LENGUAJE Y COMUNICACION';
-  if (clean === 'HISTORIA Y GEOGRAFIA' || clean === 'HISTORIA, GEOGRAFIA Y CIENCIAS SOCIALES') return 'HISTORIA, GEOGRAFIA Y CIENCIAS SOCIALES';
-  if (clean === 'MATEMATICAS') return 'MATEMATICA';
-  if (clean === 'EDUCACION FISICA') return 'EDUCACION FISICA Y SALUD';
+
+  if ((/\b(3|III)\s*(?:°|º)?\s*(?:-|\/|Y|A|AL)\s*(4|IV)\b/.test(clean)) || /^GRUPO\s*\d+/.test(clean)) {
+    return ['III° Medio', 'IV° Medio'];
+  }
+  if (/\b(1|I)\s*(?:°|º)?\s*(?:-|\/|Y|A|AL)\s*(2|II)\b/.test(clean) && clean.includes('MED')) {
+    return ['I° Medio', 'II° Medio'];
+  }
+  if (clean.includes(',') && clean.includes('MED')) {
+    const partes = clean.split(',').map(p => normalizarNivel(p.includes('MED') ? p : `${p} MEDIO`)).filter(Boolean);
+    if (partes.length > 0) return Array.from(new Set(partes));
+  }
+  return [normalizarNivel(nivelRaw)];
+}
+
+/**
+ * Normaliza nombres de asignaturas (Formación General, Electivos FDHC y alias institucionales)
+ */
+function normalizarNombreAsignatura(asig, nivel = '') {
+  if (!asig) return '';
+  const clean = String(asig).trim().toUpperCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, ' ');
+  const nivClean = String(nivel || '').trim().toUpperCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, ' ');
+
+  const esCiclo3y4M = /\b(III|IV|3|4)\s*(?:°|º)?\s*MED/.test(nivClean) || /^GRUPO\s*\d+/.test(nivClean) || /\b3\s*(?:°|º)?\s*(?:-|\/|Y)\s*4\b/.test(nivClean);
+  const sinPrefijo = clean
+    .replace(/^(?:DIF\.|DIF|DIFERENCIADO DE|DIFERENCIADO|ELECTIVO DE|ELECTIVO)\s+/, '')
+    .trim();
+
+  // Lenguaje / Lengua y Literatura / Electivos de Lengua
+  if (clean === 'LENGUA CASTELLANA Y COMUNICACION') return 'LENGUA Y LITERATURA';
+  if (clean === 'LENGUAJE' || clean === 'LENGUAJE Y COMUNICACION') {
+    if (nivClean.includes('MED') || /\b(7|8)\s*(?:°|º)?\s*BAS/.test(nivClean)) return 'LENGUA Y LITERATURA';
+    return 'LENGUAJE Y COMUNICACION';
+  }
+  if (clean === 'LENGUA Y LITERATURA') return 'LENGUA Y LITERATURA';
+  if (clean === 'LECTURA Y ESCRITURA ESPECIALIZADA' || clean === 'LECTURA Y ESCRITURA ESPECIALIZADAS' ||
+      sinPrefijo === 'LECTURA Y ESCRITURA ESPECIALIZADA' || sinPrefijo === 'LECTURA Y ESCRITURA ESPECIALIZADAS') {
+    return 'LECTURA Y ESCRITURA ESPECIALIZADA';
+  }
+  if (clean === 'TALLER DE LITERATURA' || clean === 'TALLER LITERATURA' || sinPrefijo === 'TALLER DE LITERATURA') {
+    return 'TALLER DE LITERATURA';
+  }
+
+  // Matemática y Electivos FDHC Matemática
+  if (clean === 'MATEMATICAS' || clean === 'MATEMATICA') return 'MATEMATICA';
+  if (clean === 'LIMITES, DERIVADAS E INTEGRALES' || clean === 'LIMITES DERIVADAS E INTEGRALES' ||
+      sinPrefijo === 'LIMITES, DERIVADAS E INTEGRALES' || sinPrefijo === 'LIMITES DERIVADAS E INTEGRALES') {
+    return 'LIMITES, DERIVADAS E INTEGRALES';
+  }
+  if (clean === 'PROBABILIDADES Y ESTADISTICA DESCRIPTIVA E INFERENCIAL' ||
+      clean === 'ESTADISTICA Y PROBABILIDAD' || clean === 'ESTADISTICA Y PROBABILIDADES' ||
+      clean === 'PROBABILIDADES Y ESTADISTICA' || clean === 'PROBABILIDAD Y ESTADISTICA' ||
+      sinPrefijo === 'PROBABILIDADES Y ESTADISTICA DESCRIPTIVA E INFERENCIAL' ||
+      sinPrefijo === 'ESTADISTICA Y PROBABILIDAD') {
+    return 'PROBABILIDADES Y ESTADISTICA DESCRIPTIVA E INFERENCIAL';
+  }
+
+  // Ciencias Naturales, I°-II° Medio y Electivos FDHC Ciencias
+  if (clean === 'BIOLOGIA CELULAR Y MOLECULAR' || clean === 'BIOLOGIA CELULAR Y NOLECULAR' || clean === 'BIOLOGIA CELULAR' ||
+      sinPrefijo === 'BIOLOGIA CELULAR Y MOLECULAR' || sinPrefijo === 'BIOLOGIA CELULAR Y NOLECULAR' || sinPrefijo === 'BIOLOGIA CELULAR') {
+    return 'BIOLOGIA CELULAR Y MOLECULAR';
+  }
+  if (clean === 'BIOLOGIA DE LOS ECOSISTEMAS' || clean === 'BIOLOGIA DE ECOSISTEMAS' || clean === 'ECOSISTEMAS' ||
+      sinPrefijo === 'BIOLOGIA DE LOS ECOSISTEMAS' || sinPrefijo === 'BIOLOGIA DE ECOSISTEMAS' || sinPrefijo === 'ECOSISTEMAS') {
+    return 'BIOLOGIA DE LOS ECOSISTEMAS';
+  }
+  if (clean === 'FISICA DIFERENCIADO' || clean === 'FISICA DIFERENCIADA' || clean === 'DIFERENCIADO FISICA' || clean === 'ELECTIVO FISICA') {
+    return 'FISICA DIFERENCIADO';
+  }
+  if (clean === 'QUIMICA DIFERENCIADO' || clean === 'QUIMICA DIFERENCIADA' || clean === 'DIFERENCIADO QUIMICA' || clean === 'ELECTIVO QUIMICA') {
+    return 'QUIMICA DIFERENCIADO';
+  }
+  if (/^CIENCIAS\s*NATURALES\s*[-–/]\s*BIOLOGIA$/.test(clean) || clean === 'CIENCIAS NATURALES BIOLOGIA') {
+    return nivClean.includes('BAS') ? 'CIENCIAS NATURALES' : 'BIOLOGIA';
+  }
+  if (/^CIENCIAS\s*NATURALES\s*[-–/]\s*FISICA$/.test(clean) || clean === 'CIENCIAS NATURALES FISICA') {
+    if (nivClean.includes('BAS')) return 'CIENCIAS NATURALES';
+    return esCiclo3y4M ? 'FISICA DIFERENCIADO' : 'FISICA';
+  }
+  if (/^CIENCIAS\s*NATURALES\s*[-–/]\s*QUIMICA$/.test(clean) || clean === 'CIENCIAS NATURALES QUIMICA') {
+    if (nivClean.includes('BAS')) return 'CIENCIAS NATURALES';
+    return esCiclo3y4M ? 'QUIMICA DIFERENCIADO' : 'QUIMICA';
+  }
+  if (clean === 'FISICA') return esCiclo3y4M ? 'FISICA DIFERENCIADO' : 'FISICA';
+  if (clean === 'QUIMICA') return esCiclo3y4M ? 'QUIMICA DIFERENCIADO' : 'QUIMICA';
+
+  // Historia, Educación Ciudadana, Filosofía y Electivos FDHC Humanidades
+  if (clean === 'HISTORIA Y GEOGRAFIA' || clean === 'HISTORIA, GEOGRAFIA Y CIENCIAS SOCIALES') {
+    return 'HISTORIA, GEOGRAFIA Y CIENCIAS SOCIALES';
+  }
+  if (clean === 'COMPRENSION HISTORICA DEL PRESENTE' || sinPrefijo === 'COMPRENSION HISTORICA DEL PRESENTE') {
+    return 'COMPRENSION HISTORICA DEL PRESENTE';
+  }
+  if (clean === 'ECONOMIA Y SOCIEDAD' || sinPrefijo === 'ECONOMIA Y SOCIEDAD') {
+    return 'ECONOMIA Y SOCIEDAD';
+  }
+  if (clean === 'GEOGRAFIA, TERRITORIO Y DESAFIOS SOCIOAMBIENTALES' ||
+      clean === 'GEOGRAFIA TERRITORIO Y DESAFIOS SOCIOAMBIENTALES' ||
+      clean === 'GEOGRAFIA Y TERRITORIO' ||
+      sinPrefijo === 'GEOGRAFIA, TERRITORIO Y DESAFIOS SOCIOAMBIENTALES' ||
+      sinPrefijo === 'GEOGRAFIA Y TERRITORIO') {
+    return 'GEOGRAFIA, TERRITORIO Y DESAFIOS SOCIOAMBIENTALES';
+  }
+  if (clean === 'FILOSOFIA POLITICA' || sinPrefijo === 'FILOSOFIA POLITICA') {
+    return 'FILOSOFIA POLITICA';
+  }
+
+  // Artes, Música, Educación Física
+  if (clean === 'ARTES MUSICALES' || clean === 'EDUCACION MUSICAL' || clean === 'MUSICA') return 'MUSICA';
+  if (clean === 'ARTES' || clean === 'ARTES PLASTICAS' || clean === 'ARTES VISUALES') return 'ARTES VISUALES';
+  if (clean === 'EDUCACION FISICA' || clean === 'EDUCACION FISICA Y SALUD') return 'EDUCACION FISICA Y SALUD';
+
   return clean;
 }
 
@@ -373,71 +519,174 @@ function inicializarCurriculo(db, callback, { forzarActualizacion = false, ignor
   });
 }
 
+function normalizarClaveColumnaExcel(k) {
+  return String(k || '')
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, '');
+}
+
+function obtenerValorColumnaExcel(row, ...candidatos) {
+  if (!row || typeof row !== 'object') return '';
+  const mapa = {};
+  for (const [k, v] of Object.entries(row)) {
+    mapa[normalizarClaveColumnaExcel(k)] = v;
+  }
+  for (const cand of candidatos) {
+    const kNorm = normalizarClaveColumnaExcel(cand);
+    if (Object.prototype.hasOwnProperty.call(mapa, kNorm)) {
+      const val = mapa[kNorm];
+      if (val !== undefined && val !== null && String(val).trim() !== '') {
+        return String(val).trim();
+      }
+    }
+  }
+  return '';
+}
+
+function expandirCodigosOAImportacion(codigoRaw) {
+  const txt = String(codigoRaw || '').trim();
+  if (!txt) return [];
+  // Caso estándar numérico o combinado: "OA1", "OA 6", "OA3,4", "OA 1, 5", "OA 01 y OA 02", "1"
+  if (/^(?:OA\s*)?\d+(?:\s*(?:,|;|\/|y|e|-)\s*(?:OA\s*)?\d+)*$/i.test(txt)) {
+    const nums = txt.match(/\d+/g) || [];
+    return Array.from(new Set(nums.map(n => `OA ${String(parseInt(n, 10)).padStart(2, '0')}`)));
+  }
+  // Códigos personalizados o de habilidades (ej: OAT 01, OAH a, OBJ 1)
+  return txt.split(/[;|]+/).map(c => c.trim()).filter(Boolean);
+}
+
+function parsearIndicadoresImportacion(indicadoresRaw) {
+  const txt = String(indicadoresRaw || '').trim();
+  if (!txt) return [];
+  let partes = [];
+  if (/[|;\r\n]/.test(txt)) {
+    partes = txt.split(/[|;\r\n]+/);
+  } else if (/(?:^|\s)[•·]\s+/.test(txt)) {
+    partes = txt.split(/(?:^|\s)[•·]\s+/);
+  } else if (/\s+[-–]\s+/.test(txt)) {
+    partes = txt.split(/\s+[-–]\s+/);
+  } else {
+    partes = [txt];
+  }
+  return partes
+    .map(p => p.replace(/^[•·\-–*]+\s*/, '').trim())
+    .filter(Boolean);
+}
+
 /**
- * Procesa un archivo Excel/CSV cargado por UTP para actualizar o crear planes curriculares
+ * Procesa un archivo Excel/CSV cargado por UTP para actualizar o crear planes curriculares.
+ * Soporta celdas combinadas/en blanco por arrastre (fill-down), niveles combinados ("3°-4° Medio", "3° y 4°"),
+ * códigos OA múltiples ("OA3,4", "OA1") y separadores flexibles de indicadores (|, ;, saltos de línea o viñetas).
  */
 function importarCurriculoExcel(db, buffer, anio, tipo = 'MINEDUC', opciones = {}) {
   return new Promise((resolve, reject) => {
     try {
       const workbook = xlsx.read(buffer, { type: 'buffer' });
-      const firstSheetName = workbook.SheetNames[0];
-      const sheet = workbook.Sheets[firstSheetName];
-      const rows = xlsx.utils.sheet_to_json(sheet);
+      const targetSheetName = workbook.SheetNames.find(n => normalizarClaveColumnaExcel(n).includes('curriculo') || normalizarClaveColumnaExcel(n).includes('oas')) || workbook.SheetNames[0];
+      const sheet = workbook.Sheets[targetSheetName];
+      const rows = xlsx.utils.sheet_to_json(sheet, { defval: '' });
 
       if (!rows || rows.length === 0) {
         return reject(new Error("La planilla no contiene filas de datos."));
       }
 
-      const anioNum = parseInt(anio) || 2026;
+      const anioNum = parseInt(anio, 10) || 2026;
+      const tipoParamNorm = String(tipo || 'MINEDUC').trim().toUpperCase() === 'PROPIO' ? 'PROPIO' : 'MINEDUC';
       let planesCreados = 0;
       let objetivosCreados = 0;
 
       const planesMap = {};
+      let lastNivel = '';
+      let lastAsignatura = '';
+      let lastUnidad = 'Unidad 1';
+      let lastNombreUnidad = 'Unidad 1';
+      let lastEje = 'General';
+      let lastTipoFila = '';
+      let lastSuplantar = '';
+
       for (const r of rows) {
-        const nivel = (r['Nivel'] || r['nivel'] || r['Curso'] || r['curso'] || '').toString().trim();
-        const asignatura = (r['Asignatura'] || r['asignatura'] || r['Materia'] || '').toString().trim().toUpperCase();
-        const codigo = (r['Codigo'] || r['codigo'] || r['Codigo_OA'] || r['codigo_oa'] || r['OA'] || r['oa'] || '').toString().trim();
-        const descripcion = (r['Descripcion'] || r['descripcion'] || r['Descripcion_OA'] || r['descripcion_oa'] || r['Objetivo'] || '').toString().trim();
-        const eje = (r['Eje'] || r['eje'] || 'General').toString().trim();
-        const unidad = (r['Unidad'] || r['unidad'] || 'Unidad 1').toString().trim();
-        const nombreUnidad = (r['Nombre_Unidad'] || r['nombre_unidad'] || r['Titulo_Unidad'] || unidad).toString().trim();
-        const categoriaRaw = (r['Categoria'] || r['categoria'] || r['Basal_Complementario'] || r['Priorizacion'] || 'Basal').toString().trim();
+        const codigoRaw = obtenerValorColumnaExcel(r, 'Codigo_OA', 'Codigo', 'OA', 'CodigoOA');
+        const descripcionRaw = obtenerValorColumnaExcel(r, 'Descripcion_OA', 'Descripcion', 'Objetivo', 'DescripcionOA');
+        const nivelCelda = obtenerValorColumnaExcel(r, 'Nivel', 'Curso', 'Grado');
+        const asigCelda = obtenerValorColumnaExcel(r, 'Asignatura', 'Materia', 'Subsector');
+        const unidadCelda = obtenerValorColumnaExcel(r, 'Unidad', 'Numero_Unidad', 'N_Unidad');
+        const nombreUnidadCelda = obtenerValorColumnaExcel(r, 'Nombre_Unidad', 'Titulo_Unidad', 'Unidad_Nombre');
+        const ejeCelda = obtenerValorColumnaExcel(r, 'Eje', 'Eje_Tematico', 'Eje_Unidad');
+        const categoriaRaw = obtenerValorColumnaExcel(r, 'Categoria', 'Basal_Complementario', 'Priorizacion', 'Tipo_OA') || 'Basal';
+        const indicadoresRaw = obtenerValorColumnaExcel(r, 'Indicadores', 'Indicadores_Evaluacion', 'Indicadores_Sugeridos');
+        const tipoFilaCelda = obtenerValorColumnaExcel(r, 'Tipo_Plan', 'TipoPlan');
+        const suplantarCelda = obtenerValorColumnaExcel(r, 'Suplantar_MINEDUC', 'Excluir_MINEDUC');
+
+        if (nivelCelda) lastNivel = nivelCelda;
+        if (asigCelda) lastAsignatura = asigCelda;
+        if (unidadCelda) {
+          const mNum = unidadCelda.match(/(\d+)/);
+          const uNorm = mNum ? `Unidad ${parseInt(mNum[1], 10)}` : unidadCelda;
+          if (uNorm !== lastUnidad && !nombreUnidadCelda) {
+            lastNombreUnidad = uNorm;
+          }
+          lastUnidad = uNorm;
+        }
+        if (nombreUnidadCelda) lastNombreUnidad = nombreUnidadCelda;
+        if (ejeCelda) lastEje = ejeCelda;
+        if (tipoFilaCelda) lastTipoFila = tipoFilaCelda.toUpperCase();
+        if (suplantarCelda) lastSuplantar = suplantarCelda.toUpperCase();
+
+        if (!codigoRaw || !descripcionRaw || !lastNivel || !lastAsignatura) continue;
+
+        const nivelesDestino = expandirNivelesImportacion(lastNivel);
+        const codigosDestino = expandirCodigosOAImportacion(codigoRaw);
+        if (nivelesDestino.length === 0 || codigosDestino.length === 0) continue;
+
+        const descripcionLimpia = descripcionRaw.replace(/^OA\s*\d+\s*[.:\-–]\s*/i, '').trim() || descripcionRaw;
         const categoria = categoriaRaw.toLowerCase().includes('comp') ? 'Complementario' : 'Basal';
-        const indicadoresRaw = (r['Indicadores'] || r['indicadores'] || '').toString().trim();
-        const suplantarRaw = (r['Suplantar_MINEDUC'] || r['suplantar_mineduc'] || r['Excluir_MINEDUC'] || r['excluir_mineduc'] || '').toString().trim().toUpperCase();
-        const suplantarColumna = (suplantarRaw === 'SI' || suplantarRaw === 'S' || suplantarRaw === '1' || suplantarRaw === 'TRUE');
+        const indicadoresArr = parsearIndicadoresImportacion(indicadoresRaw);
+        const suplantarColumna = (lastSuplantar === 'SI' || lastSuplantar === 'S' || lastSuplantar === '1' || lastSuplantar === 'TRUE');
+        const tipoEfectivo = (tipoParamNorm === 'PROPIO' || lastTipoFila === 'PROPIO') ? 'PROPIO' : 'MINEDUC';
+        const nombreUnidadFinal = (lastNombreUnidad.startsWith('Unidad') || lastNombreUnidad.startsWith('Unit'))
+          ? lastNombreUnidad
+          : `${lastUnidad}: ${lastNombreUnidad}`;
 
-        if (!nivel || !asignatura || !codigo || !descripcion) continue;
+        for (const nivNorm of nivelesDestino) {
+          const asigNorm = normalizarNombreAsignatura(lastAsignatura, nivNorm);
+          if (!nivNorm || !asigNorm) continue;
 
-        let indicadoresArr = [];
-        if (indicadoresRaw) {
-          indicadoresArr = indicadoresRaw.split(';').map(i => i.trim()).filter(Boolean);
+          const key = `${nivNorm}___${asigNorm}___${tipoEfectivo}`;
+          if (!planesMap[key]) {
+            const habs = obtenerHabilidadesOficiales(asigNorm, nivNorm);
+            const excluirMineduc = suplantarColumna || (tipoEfectivo === 'PROPIO' && opciones.excluir_oas_mineduc);
+            planesMap[key] = {
+              nivel: nivNorm,
+              asignatura: asigNorm,
+              tipo: tipoEfectivo,
+              habilidades: habs,
+              excluir_oas_mineduc: excluirMineduc ? 1 : 0,
+              objetivos: []
+            };
+          } else if (suplantarColumna) {
+            planesMap[key].excluir_oas_mineduc = 1;
+          }
+
+          for (const codNorm of codigosDestino) {
+            const yaExisteEnPlan = planesMap[key].objetivos.some(
+              o => o.codigo === codNorm && o.unidad === lastUnidad
+            );
+            if (!yaExisteEnPlan) {
+              planesMap[key].objetivos.push({
+                codigo: codNorm,
+                descripcion: descripcionLimpia,
+                eje: lastEje || 'General',
+                unidad: lastUnidad,
+                nombre_unidad: nombreUnidadFinal,
+                categoria,
+                indicadores: indicadoresArr
+              });
+            }
+          }
         }
-
-        const key = `${nivel}___${asignatura}`;
-        if (!planesMap[key]) {
-          const asigNorm = normalizarNombreAsignatura(asignatura);
-          const habs = obtenerHabilidadesOficiales(asigNorm, nivel);
-          const excluirMineduc = suplantarColumna || (tipo === 'PROPIO' && opciones.excluir_oas_mineduc);
-          planesMap[key] = {
-            nivel,
-            asignatura,
-            habilidades: habs,
-            excluir_oas_mineduc: excluirMineduc ? 1 : 0,
-            objetivos: []
-          };
-        } else if (suplantarColumna) {
-          planesMap[key].excluir_oas_mineduc = 1;
-        }
-        planesMap[key].objetivos.push({
-          codigo,
-          descripcion,
-          eje,
-          unidad,
-          nombre_unidad: nombreUnidad.startsWith('Unidad') ? nombreUnidad : `${unidad}: ${nombreUnidad}`,
-          categoria,
-          indicadores: indicadoresArr
-        });
       }
 
       const keys = Object.keys(planesMap);
@@ -446,9 +695,7 @@ function importarCurriculoExcel(db, buffer, anio, tipo = 'MINEDUC', opciones = {
       }
 
       for (const pItem of Object.values(planesMap)) {
-        const asigNorm = normalizarNombreAsignatura(pItem.asignatura);
-        const nivNorm = normalizarNivel(pItem.nivel);
-        const { habilidadesPlan, objetivosEnriquecidos } = vincularHabilidadesPlanYOAs(asigNorm, nivNorm, pItem.objetivos);
+        const { habilidadesPlan, objetivosEnriquecidos } = vincularHabilidadesPlanYOAs(pItem.asignatura, pItem.nivel, pItem.objetivos);
         pItem.habilidades = habilidadesPlan;
         pItem.objetivos = objetivosEnriquecidos;
       }
@@ -461,8 +708,9 @@ function importarCurriculoExcel(db, buffer, anio, tipo = 'MINEDUC', opciones = {
             db.run("COMMIT", (errCommit) => {
               if (errCommit) return reject(errCommit);
               resolve({
-                mensaje: `Importación curricular completada: ${planesCreados} planes y ${objetivosCreados} OAs procesados para el año ${anioNum}.`,
+                mensaje: `Importación curricular completada: ${planesCreados} planes nuevos (${keys.length} procesados) y ${objetivosCreados} OAs sincronizados para el año ${anioNum}.`,
                 planesCreados,
+                planesProcesados: keys.length,
                 objetivosCreados
               });
             });
@@ -470,11 +718,12 @@ function importarCurriculoExcel(db, buffer, anio, tipo = 'MINEDUC', opciones = {
           }
 
           const item = planesMap[keys[index]];
+          const tipoPlan = item.tipo || tipoParamNorm;
           const habsJson = JSON.stringify(item.habilidades || []);
           const unidadesJson = JSON.stringify(construirUnidadesOficialesPlan(item.objetivos));
           const excluyeVal = item.excluir_oas_mineduc ? 1 : 0;
           db.get(`SELECT id FROM curriculo_planes WHERE anio = ? AND nivel = ? AND asignatura = ? AND tipo = ?`,
-            [anioNum, item.nivel, item.asignatura, tipo], (errFind, planRow) => {
+            [anioNum, item.nivel, item.asignatura, tipoPlan], (errFind, planRow) => {
               if (errFind) {
                 db.run("ROLLBACK");
                 return reject(errFind);
@@ -488,7 +737,7 @@ function importarCurriculoExcel(db, buffer, anio, tipo = 'MINEDUC', opciones = {
               } else {
                 db.run(`INSERT INTO curriculo_planes (anio, tipo, nivel, asignatura, descripcion, habilidades_sugeridas, unidades_oficiales, excluir_oas_mineduc, activo)
                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`,
-                  [anioNum, tipo, item.nivel, item.asignatura, `Plan ${tipo} ${item.asignatura} - ${item.nivel}`, habsJson, unidadesJson, excluyeVal],
+                  [anioNum, tipoPlan, item.nivel, item.asignatura, `Plan ${tipoPlan} ${item.asignatura} - ${item.nivel}`, habsJson, unidadesJson, excluyeVal],
                   function (errIns) {
                     if (errIns) {
                       db.run("ROLLBACK");
@@ -557,5 +806,6 @@ module.exports = {
   inicializarCurriculo,
   importarCurriculoExcel,
   normalizarNivel,
+  expandirNivelesImportacion,
   normalizarNombreAsignatura
 };

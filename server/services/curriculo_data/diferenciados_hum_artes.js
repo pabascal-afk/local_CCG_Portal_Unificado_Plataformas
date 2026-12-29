@@ -1,0 +1,626 @@
+/**
+ * Catálogo Curricular Oficial MINEDUC — Formación Diferenciada HC y Artes (III° y IV° Medio)
+ * Decreto Supremo N° 193/2019 — Área Lengua, Filosofía, Historia/Cs. Sociales y Música:
+ * 7. LECTURA Y ESCRITURA ESPECIALIZADA (LL-LEES-3y4)
+ * 8. TALLER DE LITERATURA (LL-TLIT-3y4)
+ * 9. FILOSOFÍA POLÍTICA (FI-FIPO-3y4)
+ * 10. COMPRENSIÓN HISTÓRICA DEL PRESENTE (HI-CHPR-3y4)
+ * 11. ECONOMÍA Y SOCIEDAD (HI-ECSO-3y4)
+ * 12. GEOGRAFÍA, TERRITORIO Y DESAFÍOS SOCIOAMBIENTALES (HI-GTDS-3y4)
+ * 13. MÚSICA (III° y IV° Medio — Plan Común Electivo FG-MUSI-3y4 / Artes Musicales)
+ */
+
+const DIFERENCIADOS_HUM_ARTES = [];
+
+function registrarElectivo3y4(asignatura, mapaOAs, unidades) {
+  for (const nivel of ['III° MEDIO', 'IV° MEDIO']) {
+    const sufijo = 'con autonomía crítica y proyección académica o ciudadana.';
+    const usados = new Set();
+    for (const [numUnidad, nombreUnidad, asignaciones] of unidades) {
+      for (const [codigo, indsBase] of asignaciones) {
+        const def = mapaOAs[codigo];
+        if (!def) {
+          throw new Error(`[Curriculo FDHC] OA no definido: ${asignatura} ${nivel} ${codigo}`);
+        }
+        usados.add(codigo);
+        const indicadores = indsBase.map((txt, idx) => {
+          if (nivel === 'III° MEDIO') return txt;
+          if (idx === indsBase.length - 1) {
+            return txt.replace(/\.$/, '') + `, ${sufijo}`;
+          }
+          return txt;
+        });
+        DIFERENCIADOS_HUM_ARTES.push({
+          nivel,
+          asignatura,
+          unidad: numUnidad,
+          nombre_unidad: nombreUnidad,
+          eje: def.eje,
+          codigo,
+          categoria: def.categoria || 'Basal',
+          descripcion: def.descripcion,
+          indicadores
+        });
+      }
+    }
+    for (const cod of Object.keys(mapaOAs)) {
+      if (!usados.has(cod)) {
+        throw new Error(`[Curriculo FDHC] OA sin unidad asignada: ${asignatura} ${cod}`);
+      }
+    }
+  }
+}
+
+// =========================================================================
+// 7. LECTURA Y ESCRITURA ESPECIALIZADA (5 OAs oficiales — LL-LEES-3y4)
+// =========================================================================
+registrarElectivo3y4('LECTURA Y ESCRITURA ESPECIALIZADA', {
+  'OA 01': {
+    eje: 'Producción',
+    categoria: 'Basal',
+    descripcion: 'Producir textos pertenecientes a diversos géneros discursivos académicos, en los cuales se gestione información recogida de distintas fuentes y se demuestre dominio especializado de un tema.'
+  },
+  'OA 02': {
+    eje: 'Producción',
+    categoria: 'Basal',
+    descripcion: 'Participar de manera activa en procesos colaborativos de producción de textos especializados —como autor, lector, revisor— al interior de una comunidad de "pares especialistas" que leen, escriben y aprenden sobre un tema en particular.'
+  },
+  'OA 03': {
+    eje: 'Comprensión',
+    categoria: 'Basal',
+    descripcion: 'Utilizar diversas estrategias para registrar y procesar información obtenida en soportes impresos o digitales, en coherencia con el tema, los propósitos comunicativos y las convenciones discursivas de los textos que producirán.'
+  },
+  'OA 04': {
+    eje: 'Producción',
+    categoria: 'Basal',
+    descripcion: 'Utilizar diversas estrategias para construir y transformar el conocimiento por escrito, en coherencia con los temas, los propósitos comunicativos y las convenciones discursivas de los textos que producirán.'
+  },
+  'OA 05': {
+    eje: 'Investigación',
+    categoria: 'Basal',
+    descripcion: 'Buscar, evaluar y seleccionar rigurosamente fuentes disponibles en soportes impresos y digitales, considerando la validez, veracidad y responsabilidad de su autoría.'
+  }
+}, [
+  [1, 'Unidad 1: Procesando información', [
+    ['OA 03', [
+      'Registran y jerarquizan ideas nucleares de artículos académicos mediante fichas analíticas, resúmenes ejecutivos y mapas conceptuales.',
+      'Sintetizan información cuantitativa y cualitativa de múltiples soportes digitales e impresos adecuándola a su propósito de lectura.',
+      'Contrastan enfoques teóricos de distintas fuentes especializadas manteniendo fidelidad conceptual al parafrasear.'
+    ]],
+    ['OA 05', [
+      'Aplican criterios explícitos de autoridad académica, arbitraje, actualidad y respaldo institucional al buscar fuentes en bases de datos.',
+      'Discriminan artículos de divulgación rigurosa y literatura científica frente a publicaciones sin respaldo verificable en internet.',
+      'Organizan repertorios bibliográficos iniciales aplicando normas formales de citación y resguardo de la autoría intelectual.'
+    ]]
+  ]],
+  [2, 'Unidad 2: Conociendo las comunidades especializadas', [
+    ['OA 01', [
+      'Analizan y aplican la estructura retórica, registro formal y léxico técnico propios de reseñas críticas, informes y monografías disciplinares.',
+      'Redactan textos académicos breves integrando voces de autores especialistas mediante citas directas e indirectas pertinentes.',
+      'Demuestran dominio conceptual de un tópico especializado adecuando el género discursivo a una audiencia académica.'
+    ]],
+    ['OA 05', [
+      'Seleccionan corpus especializados de distintas comunidades disciplinares comparando sus convenciones de validación y referencia.',
+      'Evalúan sesgos metodológicos, alcances y confiabilidad de fuentes primarias y secundarias empleadas en su campo de estudio.',
+      'Sistematizan referencias cruzadas asegurando trazabilidad ética de cada dato e interpretación incorporada en sus escritos.'
+    ]]
+  ]],
+  [3, 'Unidad 3: Transformando el conocimiento', [
+    ['OA 02', [
+      'Intercambian borradores asumiendo roles de lector crítico y revisor par mediante pautas focalizadas en coherencia y rigor conceptual.',
+      'Formulan retroalimentaciones constructivas sobre la progresión temática, solidez de evidencias y adecuación genérica de textos de sus pares.',
+      'Incorporan selectivamente observaciones de la comunidad de pares especialistas para fortalecer sus argumentos escritos.'
+    ]],
+    ['OA 04', [
+      'Transforman datos y hallazgos de diversas fuentes en explicaciones y tesis propias superando la mera reproducción reproductiva de citas.',
+      'Reestructuran párrafos, conectores lógicos, nominalizaciones y mecanismos de correferencia para construir conocimiento especializado por escrito.',
+      'Reformulan borradores sucesivos ajustando precisión terminológica y densidad informativa según el género académico elegido.'
+    ]]
+  ]],
+  [4, 'Unidad 4: Colaborando en la construcción del conocimiento', [
+    ['OA 01', [
+      'Producen artículos de divulgación científica, ensayos académicos o ponencias completas integrando marcos conceptuales y evidencias contrastadas.',
+      'Articulan introducción, desarrollo analítico, conclusiones y aparato crítico conforme a estándares formales de publicación escolar o universitaria.',
+      'Socializan sus producciones especializadas en simposios, revistas o paneles académicos respondiendo interrogantes disciplinares.'
+    ]],
+    ['OA 02', [
+      'Coeditan publicaciones colectivas coordinando criterios editoriales, revisión cruzada de pares y consistencia estilística del volumen.',
+      'Participan en comités editoriales de aula deliberando con fundamentos técnicos sobre la claridad y rigor de los textos a difundir.',
+      'Evalúan el aporte del trabajo colaborativo entre pares especialistas en la calidad final del conocimiento comunicado.'
+    ]],
+    ['OA 04', [
+      'Integran recursos multimodales (tablas, diagramas, infografías técnicas) con prosa explicativa densa para facilitar la transferencia de saberes.',
+      'Adaptan investigaciones especializadas a formatos de divulgación rigurosa sin distorsionar la validez conceptual de los hallazgos.',
+      'Justifican las decisiones retóricas y discursivas adoptadas durante el proceso de transformación escrita del conocimiento.'
+    ]]
+  ]]
+]);
+
+// =========================================================================
+// 8. TALLER DE LITERATURA (6 OAs oficiales — LL-TLIT-3y4)
+// =========================================================================
+registrarElectivo3y4('TALLER DE LITERATURA', {
+  'OA 01': {
+    eje: 'Comprensión',
+    categoria: 'Basal',
+    descripcion: 'Producir diversos géneros escritos y audiovisuales para desarrollar y comunicar sus interpretaciones de las obras leídas.'
+  },
+  'OA 02': {
+    eje: 'Producción',
+    categoria: 'Basal',
+    descripcion: 'Producir textos pertenecientes a diversos géneros discursivos de la literatura que den cuenta de sus proyectos personales y creativos.'
+  },
+  'OA 03': {
+    eje: 'Producción',
+    categoria: 'Basal',
+    descripcion: 'Contribuir con sus comentarios, sugerencias, interpretaciones y críticas a los procesos de lectura colectiva y de escritura creativa de sus pares.'
+  },
+  'OA 04': {
+    eje: 'Producción',
+    categoria: 'Basal',
+    descripcion: 'Revisar y reescribir sus propias producciones (escritas, orales o audiovisuales) a la luz de los comentarios, críticas y sugerencias de sus pares, para enriquecer su producción creativa.'
+  },
+  'OA 05': {
+    eje: 'Comprensión',
+    categoria: 'Basal',
+    descripcion: 'Construir trayectorias de lectura que surjan de sus propios intereses, gustos literarios e inquietudes, explicitando criterios de selección de obras y compartiendo dichas trayectorias con sus pares.'
+  },
+  'OA 06': {
+    eje: 'Producción',
+    categoria: 'Complementario',
+    descripcion: 'Producir textos y otras producciones que den cuenta de sus reflexiones sobre sí mismos y sobre diversas temáticas del mundo y del ser humano.'
+  }
+}, [
+  [1, 'Unidad 1: Construyamos trayectorias de lectura', [
+    ['OA 05', [
+      'Diseñan itinerarios personales de lectura articulando obras clásicas, contemporáneas y de diversas tradiciones torno a un eje temático o estético.',
+      'Explicitan y fundamentan ante el taller sus criterios de selección literaria estableciendo vínculos intertextuales entre las obras elegidas.',
+      'Medían y recomiendan sus trayectorias lectoras a la comunidad escolar mediante bitácoras, cartografías literarias o tertulias.'
+    ]],
+    ['OA 01', [
+      'Elaboran ensayos breves, reseñas literarias o videocomentarios que comunican una hipótesis interpretativa original sobre su corpus leído.',
+      'Analizan recursos narrativos, poéticos o dramáticos (voz, tiempo, símbolos, montaje) como respaldo textual de sus interpretaciones.',
+      'Contrastan distintas lecturas críticas de una misma obra en sesiones de discusión literaria del taller.'
+    ]]
+  ]],
+  [2, 'Unidad 2: Transformemos experiencias reales', [
+    ['OA 02', [
+      'Escriben relatos, crónicas literarias, poemas o escenas dramáticas experimentando con voces enunciativas, focalizaciones y figuras retóricas.',
+      'Desarrollan un proyecto creativo personal seleccionando deliberadamente el género literario y tono expresivo más acorde a su propósito estético.',
+      'Exploran procedimientos estilísticos de autores referentes para nutrir una voz literaria propia.'
+    ]],
+    ['OA 06', [
+      'Transforman vivencias, memorias e interrogantes existenciales o sociales en ficciones y textos líricos con elaboración estética.',
+      'Reflexionan por medio de la escritura literaria acerca de tensiones contemporáneas sobre identidad, memoria, alteridad y condición humana.',
+      'Articulan diarios de escritura o autoficciones conectando la experiencia subjetiva con problemáticas universales de la literatura.'
+    ]]
+  ]],
+  [3, 'Unidad 3: Aprendamos a crear colectivamente', [
+    ['OA 03', [
+      'Participan en rondas de taller literario formulando comentarios respetuosos y específicos sobre ritmo, verosimilitud, imágenes y estructura de textos pares.',
+      'Proponen alternativas expresivas y lecturas interpretativas que potencian el proyecto estético de cada compañero sin imponer un estilo único.',
+      'Colaboran en creaciones literarias colectivas (antologías, cadáver exquisito, dramaturgia grupal) armonizando diversas sensibilidades.'
+    ]],
+    ['OA 04', [
+      'Reescriben sus borradores creativos evaluando críticamente las sugerencias recibidas en el taller para potenciar el efecto estético buscado.',
+      'Depuran el léxico, la sonoridad, la tensión dramática o la estructura narrativa de sus textos a través de versiones documentadas.',
+      'Fundamentan las decisiones de edición mantenidas o descartadas durante el proceso de reescritura creativa.'
+    ]]
+  ]],
+  [4, 'Unidad 4: Experimentemos con nuevos formatos artísticos', [
+    ['OA 01', [
+      'Producen booktrailers, pódcast literarios, videoensayos o lecturas performáticas que reinterpretan obras literarias desde lenguajes multimodales.',
+      'Integran intencionadamente recursos sonoros, visuales, escénicos y verbales para expandir el sentido estético de los textos interpretados.',
+      'Difunden sus producciones multimodales ante audiencias escolares explicando su propuesta de lectura.'
+    ]],
+    ['OA 02', [
+      'Experimentan con géneros híbridos y formatos digitales (poesía visual, narrativa hipertextual, microficción sonora o fanzine literario).',
+      'Diseñan y publican una muestra o antología creativa final cuidando la curaduría estética y material o digital de sus obras.',
+      'Evalúan el diálogo entre literatura y otros lenguajes artísticos en la consolidación de su proyecto creativo anual.'
+    ]]
+  ]]
+]);
+
+// =========================================================================
+// 9. FILOSOFÍA POLÍTICA (5 OAs oficiales — FI-FIPO-3y4)
+// =========================================================================
+registrarElectivo3y4('FILOSOFIA POLITICA', {
+  'OA 01': {
+    eje: 'Filosofía Política',
+    categoria: 'Basal',
+    descripcion: 'Formular preguntas e hipótesis acerca de un problema político a partir de la lectura de textos filosóficos fundamentales, considerando diversas perspectivas y métodos propios de la disciplina.'
+  },
+  'OA 02': {
+    eje: 'Filosofía Política',
+    categoria: 'Basal',
+    descripcion: 'Evaluar críticamente, desde el horizonte del bien común, las relaciones de poder y su expresión tanto en la institucionalidad política como entre los individuos de una sociedad en contextos de la vida cotidiana.'
+  },
+  'OA 03': {
+    eje: 'Filosofía Política',
+    categoria: 'Basal',
+    descripcion: 'Examinar críticamente textos de la tradición filosófica que expresen diversas perspectivas sobre la justicia, la libertad, la responsabilidad, la igualdad y la felicidad, considerando cómo estos conceptos se relacionan con diversas visiones del ser humano, la ética y la política.'
+  },
+  'OA 04': {
+    eje: 'Filosofía Política',
+    categoria: 'Basal',
+    descripcion: 'Participar activamente en diálogos filosóficos acerca de las formas de organización del poder en la sociedad, sus fundamentos y finalidades, tomando en cuenta diversas posiciones acerca del Estado, los actores sociales y las instituciones.'
+  },
+  'OA 05': {
+    eje: 'Filosofía Política',
+    categoria: 'Complementario',
+    descripcion: 'Investigar problemas sociales relacionados con sus contextos y la desigualdad de género, considerando diversas perspectivas filosóficas, cuidando la rigurosidad argumentativa, proponiendo soluciones para su mejora y utilizando diferentes formas de expresión.'
+  }
+}, [
+  [1, 'Unidad 1: La filosofía es necesaria para la teoría y práctica política', [
+    ['OA 01', [
+      'Formulan preguntas e hipótesis filosóficas sobre el origen de la polis, la legitimidad política y lo público a partir de fuentes clásicas y modernas.',
+      'Reconstruyen tesis, supuestos antropológicos y métodos argumentativos en textos fundacionales de filosofía política.',
+      'Relacionan controversias políticas actuales con problemas filosóficos permanentes acerca de la convivencia y el gobierno.'
+    ]]
+  ]],
+  [2, 'Unidad 2: Concepciones del ser humano y la sociedad en que queremos vivir', [
+    ['OA 03', [
+      'Comparan concepciones clásicas, contractualistas, utilitaristas y contemporáneas sobre justicia distributiva, libertad positiva/negativa e igualdad.',
+      'Analizan cómo distintas visiones filosóficas de la naturaleza humana fundamentan modelos ético-políticos divergentes de sociedad.',
+      'Evalúan tensiones conceptuales entre libertad individual, responsabilidad colectiva, igualdad y búsqueda del buen vivir.'
+    ]]
+  ]],
+  [3, 'Unidad 3: Individuo, Sociedad y Estado: relaciones de poder', [
+    ['OA 02', [
+      'Analizan críticamente mecanismos de poder, autoridad, hegemonía y biopolítica tanto en instituciones estatales como en prácticas cotidianas.',
+      'Evalúan formas de ejercicio del poder público y social contrastándolas con el criterio ético-político del bien común y los derechos humanos.',
+      'Identifican asimetrías de poder en contextos cercanos proponiendo criterios filosóficos para relaciones más justas y democráticas.'
+    ]],
+    ['OA 04', [
+      'Dialogan rigurosamente acerca de los fundamentos, límites y fines del Estado, la desobediencia civil y la participación ciudadana.',
+      'Contrastan argumentativamente tradiciones liberales, republicanas, comunitaristas y críticas evaluando objeciones y contraejemplos.',
+      'Construyen deliberaciones filosóficas pluralistas respetando reglas de validez lógica y apertura al disenso.'
+    ]]
+  ]],
+  [4, 'Unidad 4: Aproximaciones a problemas políticos contemporáneos', [
+    ['OA 05', [
+      'Investigan problemáticas contemporáneas de exclusión, equidad de género, interculturalidad o justicia socioambiental desde marcos filosóficos diversos.',
+      'Elaboran ensayos, columnas o foros filosóficos cuidando la consistencia argumentativa y la precisión conceptual.',
+      'Proponen orientaciones ético-políticas fundamentadas para transformar prácticas de desigualdad en su comunidad.'
+    ]]
+  ]]
+]);
+
+// =========================================================================
+// 10. COMPRENSIÓN HISTÓRICA DEL PRESENTE (5 OAs oficiales — HI-CHPR-3y4)
+// =========================================================================
+registrarElectivo3y4('COMPRENSION HISTORICA DEL PRESENTE', {
+  'OA 01': {
+    eje: 'Historia Reciente y Sujetos Históricos',
+    categoria: 'Basal',
+    descripcion: 'Analizar diversas perspectivas historiográficas sobre cambios recientes en la sociedad chilena y su impacto a nivel local, considerando procesos de democratización como el fortalecimiento de la sociedad civil y el respeto a los derechos humanos, la búsqueda de la disminución de la desigualdad, y la inclusión creciente de nuevos grupos y movimientos sociales.'
+  },
+  'OA 02': {
+    eje: 'Historia Reciente y Sujetos Históricos',
+    categoria: 'Basal',
+    descripcion: 'Analizar diversas perspectivas historiográficas sobre procesos de la historia reciente, considerando la importancia del conocimiento histórico en la sociedad y el protagonismo de individuos y grupos en cuanto sujetos históricos.'
+  },
+  'OA 03': {
+    eje: 'Problematización Histórica del Presente',
+    categoria: 'Basal',
+    descripcion: 'Elaborar preguntas y explicaciones históricas a partir de problemas o tópicos del presente en el contexto local y nacional, considerando categorías y metodologías propias de la disciplina.'
+  },
+  'OA 04': {
+    eje: 'Memoria, Comunidad y Participación',
+    categoria: 'Complementario',
+    descripcion: 'Proponer iniciativas que contribuyan al mejoramiento de la sociedad en la que viven, considerando antecedentes y fundamentos históricos en el marco de una sociedad democrática e inclusiva.'
+  },
+  'OA 05': {
+    eje: 'Memoria, Comunidad y Participación',
+    categoria: 'Basal',
+    descripcion: 'Participar en el desarrollo de iniciativas de historia local, recogiendo relatos y fuentes propias de la comunidad cercana para relevar espacios de memoria.'
+  }
+}, [
+  [1, 'Unidad 1: Presente y conocimiento histórico: la historia reciente y sus principales procesos', [
+    ['OA 02', [
+      'Explican las particularidades epistemológicas de la historia reciente, la relación entre historia y memoria social y el uso de testimonios vivos.',
+      'Contrastan interpretaciones historiográficas diversas sobre procesos globales y latinoamericanos de las últimas décadas.',
+      'Analizan el rol activo de colectivos ciudadanos, juventudes y actores cotidianos como sujetos históricos de transformación.'
+    ]]
+  ]],
+  [2, 'Unidad 2: Sujetos históricos en la democratización de Chile durante su historia reciente', [
+    ['OA 01', [
+      'Analizan debates historiográficos sobre la democratización en Chile reciente, la promoción de los derechos humanos y el fortalecimiento de la sociedad civil.',
+      'Evalúan continuidades y transformaciones en desigualdad socioeconómica, ampliación de derechos e irrupción de nuevos movimientos sociales.',
+      'Relacionan procesos políticos e institucionales nacionales con sus expresiones concretas en la historia reciente de su región y localidad.'
+    ]]
+  ]],
+  [3, 'Unidad 3: Problematizando los cambios y continuidades en la historia de la vida cotidiana', [
+    ['OA 03', [
+      'Formulan preguntas históricas investigables a partir de problemáticas actuales de la vida cotidiana, el trabajo, la cultura urbana o la tecnología.',
+      'Aplican categorías temporales de corta, mediana y larga duración, multicausalidad y cambio/continuidad al explicar fenómenos del presente.',
+      'Construyen explicaciones históricas respaldadas en fuentes prensa, estadísticas, audiovisuales y documentales debidamente criticadas.'
+    ]]
+  ]],
+  [4, 'Unidad 4: Construyendo historia reciente para contribuir a nuestra comunidad', [
+    ['OA 05', [
+      'Levantan relatos de historia oral, archivos fotográficos y fuentes patrimoniales de su barrio o comuna aplicando protocolos éticos de entrevista.',
+      'Relevan y documentan espacios de memoria e identidad local visibilizando actores y experiencias comunitarias poco registradas.',
+      'Difunden investigaciones de historia local en muestras, archivos digitales o rutas patrimoniales abiertas a la comunidad escolar.'
+    ]],
+    ['OA 04', [
+      'Fundamentan históricamente diagnósticos sobre desafíos democráticos, patrimoniales o socioambientales actuales de su entorno local.',
+      'Diseñan iniciativas ciudadanas e inclusivas orientadas al bien común sustentadas en aprendizajes de la experiencia histórica reciente.',
+      'Comunican públicamente propuestas de mejora comunitaria articulando evidencia histórica y compromiso democrático.'
+    ]]
+  ]]
+]);
+
+// =========================================================================
+// 11. ECONOMÍA Y SOCIEDAD (8 OAs oficiales — HI-ECSO-3y4)
+// =========================================================================
+registrarElectivo3y4('ECONOMIA Y SOCIEDAD', {
+  'OA 01': {
+    eje: 'Agentes y Decisiones Económicas',
+    categoria: 'Basal',
+    descripcion: 'Explicar la economía como una ciencia social que estudia las decisiones que toman las personas en su vida cotidiana, así como la familia, el sector privado y el Estado para enfrentar la escasez, considerando su método científico (supuestos y experiencias económicas), principios fundamentales y el análisis positivo y normativo.'
+  },
+  'OA 02': {
+    eje: 'Agentes y Decisiones Económicas',
+    categoria: 'Basal',
+    descripcion: 'Analizar críticamente la manera en que los economistas estudian la toma de decisiones de los agentes, considerando incentivos, escasez, costos y beneficios marginales y sociales y los aportes de la economía del comportamiento.'
+  },
+  'OA 03': {
+    eje: 'Funcionamiento e Imperfecciones del Mercado',
+    categoria: 'Basal',
+    descripcion: 'Investigar la interacción entre consumidores y productores en el mercado, considerando factores como la oferta, la demanda, la elasticidad, la inflación, la fijación de precios y el rol del Estado.'
+  },
+  'OA 04': {
+    eje: 'Sistemas Económicos',
+    categoria: 'Complementario',
+    descripcion: 'Investigar los distintos sistemas económicos, de mercado, mixto y centralizado, considerando las teorías que los sustentan, las maneras como resuelven el problema económico y las relaciones que establecen entre los distintos agentes económicos y algunas experiencias de su implementación.'
+  },
+  'OA 05': {
+    eje: 'Funcionamiento e Imperfecciones del Mercado',
+    categoria: 'Basal',
+    descripcion: 'Analizar críticamente las imperfecciones inherentes del mercado (como externalidades y asimetrías de información) y las fallas de competencia (colusión, monopolios), evaluando los efectos sociales y económicos de estas situaciones y las respuestas regulatorias del Estado.'
+  },
+  'OA 06': {
+    eje: 'Globalización y Desarrollo Sustentable',
+    categoria: 'Complementario',
+    descripcion: 'Analizar el comercio internacional considerando ventajas comparativas, términos de intercambio, alianzas y tratados a los que suscriben los países, el impacto en las economías locales y nacionales y los desafíos que enfrentan al insertarse en el mercado global.'
+  },
+  'OA 07': {
+    eje: 'Macroeconomía y Políticas Públicas',
+    categoria: 'Basal',
+    descripcion: 'Explicar políticas económicas relacionadas al crecimiento y desarrollo en Chile en el contexto de la necesidad pública a la que responden, aplicando conceptos de la macroeconomía.'
+  },
+  'OA 08': {
+    eje: 'Globalización y Desarrollo Sustentable',
+    categoria: 'Basal',
+    descripcion: 'Investigar desafíos actuales que enfrentan distintas economías desarrolladas y en vías de desarrollo para alcanzar el bienestar del individuo y la sociedad, en relación con el crecimiento económico, la interdependencia, la promoción de una economía sustentable y la equidad.'
+  }
+}, [
+  [1, 'Unidad 1: Economía, de la teoría a la práctica: los agentes económicos y sus decisiones', [
+    ['OA 01', [
+      'Explican el problema de la escasez relativa, el costo de oportunidad y el flujo circular entre familias, empresas, sector externo y Estado.',
+      'Distinguen afirmaciones de economía positiva frente a juicios de economía normativa en debates de política económica nacional.',
+      'Ejemplifican cómo supuestos y modelos económicos permiten analizar decisiones cotidianas de consumo, ahorro y asignación pública.'
+    ]],
+    ['OA 02', [
+      'Evalúan decisiones económicas cotidianas aplicando conceptos de incentivos, análisis costo-beneficio marginal y costos sociales.',
+      'Contrastan el modelo del agente racional clásico con sesgos cognitivos y heurísticas estudiados por la economía del comportamiento.',
+      'Analizan casos reales de endeudamiento, consumo o políticas de incentivos evaluando sus consecuencias individuales y colectivas.'
+    ]]
+  ]],
+  [2, 'Unidad 2: El mercado: imperfecciones y externalidades', [
+    ['OA 03', [
+      'Representan e interpretan desplazamientos de oferta y demanda, formación de precios de equilibrio y elasticidad-precio en mercados reales.',
+      'Analizan efectos de controles de precios, impuestos, subsidios e inflación sobre el poder adquisitivo y el bienestar de los hogares.',
+      'Investigan con datos empíricos el comportamiento de mercados relevantes para su región y para la canasta básica nacional.'
+    ]],
+    ['OA 04', [
+      'Comparan cómo los sistemas de libre mercado, centralizados y de economía mixta resuelven qué, cómo y para quién producir.',
+      'Relacionan escuelas del pensamiento económico (clásica, marxista, keynesiana, neoliberal) con experiencias históricas de implementación.',
+      'Evalúan fortalezas y tensiones de distintos modelos económicos respecto de eficiencia productiva, provisión social y derechos.'
+    ]],
+    ['OA 05', [
+      'Analizan casos documentados de monopolio, oligopolio, colusión, asimetrías de información y externalidades negativas ambientales en Chile.',
+      'Evalúan el impacto social y distributivo de las fallas de mercado sobre consumidores, pymes y ecosistemas locales.',
+      'Examinan el rol fiscalizador y regulatorio de instituciones públicas (FNE, TDLC, SERNAC, Superintendencias y tributación verde).'
+    ]]
+  ]],
+  [3, 'Unidad 3: Políticas macroeconómicas', [
+    ['OA 07', [
+      'Interpretan indicadores macroeconómicos oficiales de Chile (PIB, IMACEC, IPC, desempleo, coeficiente de Gini e índice de desarrollo humano).',
+      'Explican mecanismos y objetivos de la política fiscal del Estado y de la política monetaria autónoma del Banco Central de Chile.',
+      'Evalúan políticas públicas orientadas al crecimiento, empleo, redistribución y superación de la pobreza según las necesidades sociales que abordan.'
+    ]]
+  ]],
+  [4, 'Unidad 4: Globalización, comercio y desarrollo económico', [
+    ['OA 06', [
+      'Explican ventajas comparativas, balanza comercial, tipo de cambio, términos de intercambio y tratados comerciales suscritos por Chile.',
+      'Analizan efectos de la apertura comercial y cadenas globales de valor sobre sectores exportadores, regiones productivas y empleo local.',
+      'Evalúan riesgos de dependencia primaria y desafíos de diversificación productiva e innovación en la economía chilena.'
+    ]],
+    ['OA 08', [
+      'Investigan comparativamente desafíos de equidad social, transición energética, economía circular y cambio tecnológico en distintas economías.',
+      'Contrastan enfoques de crecimiento económico tradicional con indicadores multidimensionales de bienestar y desarrollo sustentable.',
+      'Proponen lineamientos económicos éticos y sostenibles para conciliación entre productividad, equidad territorial y límites ecológicos.'
+    ]]
+  ]]
+]);
+
+// =========================================================================
+// 12. GEOGRAFÍA, TERRITORIO Y DESAFÍOS SOCIOAMBIENTALES (6 OAs — HI-GTDS-3y4)
+// =========================================================================
+registrarElectivo3y4('GEOGRAFIA, TERRITORIO Y DESAFIOS SOCIOAMBIENTALES', {
+  'OA 01': {
+    eje: 'Espacio Geográfico y Sociedad',
+    categoria: 'Basal',
+    descripcion: 'Explicar el espacio geográfico como una construcción social producto de las interacciones entre los grupos humanos y el medio, que influyen en las múltiples dimensiones de la vida en sociedad.'
+  },
+  'OA 02': {
+    eje: 'Dinámicas Físico-Naturales del Territorio',
+    categoria: 'Basal',
+    descripcion: 'Reconocer las dinámicas físico-naturales que configuran el territorio nacional, considerando la interdependencia y fragilidad de los ambientes, y su importancia para la vida en sociedad.'
+  },
+  'OA 03': {
+    eje: 'Planificación y Conflictos Territoriales',
+    categoria: 'Basal',
+    descripcion: 'Analizar las decisiones políticas, económicas y sociales que se toman en torno a los espacios geográficos locales y nacionales, considerando los distintos actores que participan de ellas y el impacto que tienen en el entorno natural.'
+  },
+  'OA 04': {
+    eje: 'Planificación y Justicia Socioespacial',
+    categoria: 'Basal',
+    descripcion: 'Evaluar la organización territorial y ambiental del país y los instrumentos de planificación que la regulan, considerando criterios tales como accesibilidad, conectividad, conservación, preservación, reducción de riesgos, sustentabilidad ambiental y justicia socioespacial.'
+  },
+  'OA 05': {
+    eje: 'Riesgos Socionaturales',
+    categoria: 'Basal',
+    descripcion: 'Reconocer el carácter social del riesgo de desastres que caracteriza a la geografía de Chile, considerando los diferentes usos del espacio y sus condiciones territoriales y ambientales.'
+  },
+  'OA 06': {
+    eje: 'Herramientas e Investigación Geográfica',
+    categoria: 'Complementario',
+    descripcion: 'Recoger, sistematizar y comunicar información sobre procesos y dinámicas espaciales mediante el uso de estrategias y metodologías propias de la geografía (cartografía, georreferenciación, imágenes, estadísticas, trabajo de campo, entrevistas y mapeos participativos).'
+  }
+}, [
+  [1, 'Unidad 1: El espacio geográfico, objeto de estudio de la geografía y construcción del ser humano a través del tiempo', [
+    ['OA 01', [
+      'Explican cómo procesos históricos, culturales, productivos y políticos configuran y resignifican el espacio geográfico urbano y rural.',
+      'Analizan relaciones recíprocas entre asentamientos humanos y características del medio en su comuna y región.',
+      'Ejemplifican cómo la organización del espacio cotidiano incide en la calidad de vida, movilidad, identidad y cohesión social.'
+    ]],
+    ['OA 06', [
+      'Levantan y representan información espacial del entorno cercano mediante observación de terreno, croquis y herramientas de georreferenciación digital.',
+      'Interpretan imágenes satelitales históricas y actuales para identificar transformaciones espaciales a escala barrial y regional.',
+      'Comunican diagnósticos espaciales integrando cartografía temática, fotografías y registros cualitativos.'
+    ]]
+  ]],
+  [2, 'Unidad 2: El paisaje cambia en el tiempo por causas naturales y por la acción de la sociedad', [
+    ['OA 02', [
+      'Explican interacciones entre relieve, tectónica, clima, hidrografía y vegetación en la configuración de las cuencas y ambientes naturales de Chile.',
+      'Analizan condiciones de fragilidad e interdependencia ecológica en ecosistemas áridos, costeros, andinos, mediterráneos o australes del país.',
+      'Evalúan cómo alteraciones antrópicas o climáticas sobre un componente biofísico repercuten sistémicamente en el paisaje y la disponibilidad hídrica.'
+    ]]
+  ]],
+  [3, 'Unidad 3: El territorio se organiza y planifica para responder a las relaciones entre ser humano y medio', [
+    ['OA 03', [
+      'Identifican intereses, asimetrías y posturas de actores estatales, empresariales y comunitarios en conflictos socioambientales y territoriales de Chile.',
+      'Analizan impactos ambientales, económicos y sociales derivados de decisiones de localización industrial, extractiva, energética o inmobiliaria.',
+      'Argumentan propuestas de gobernanza territorial participativa orientadas al desarrollo sustentable.'
+    ]],
+    ['OA 04', [
+      'Examinan alcances y limitaciones de instrumentos de ordenamiento territorial (Planes Reguladores Comunales, SEIA, áreas silvestres protegidas y manejo de cuencas).',
+      'Evalúan desigualdades territoriales en accesibilidad a servicios, áreas verdes, vivienda y conectividad bajo criterios de justicia socioespacial.',
+      'Proponen mejoras de planificación urbana o rural para su localidad conciliando conservación ambiental, habitabilidad e inclusión.'
+    ]]
+  ]],
+  [4, 'Unidad 4: Desafíos y riesgos socionaturales: una oportunidad para la participación ciudadana', [
+    ['OA 05', [
+      'Distinguen amenaza natural (sísmica, volcánica, tsunamigénica, hidrometeorológica o forestal) de vulnerabilidad social y exposición territorial en Chile.',
+      'Analizan cómo la ocupación informal o no planificada de bordes costeros, quebradas y laderas amplifica socialmente el riesgo de desastres.',
+      'Evalúan planes locales de gestión y reducción de riesgo de desastres (SENAPRED/municipios) identificando capacidades comunitarias de resiliencia.'
+    ]],
+    ['OA 06', [
+      'Elaboran mapeos participativos y cartografías digitales de amenazas, zonas seguras y vulnerabilidades socioespaciales en su entorno escolar o barrial.',
+      'Integran estadísticas censales, capas SIG, entrevistas vecinales y trabajo de campo para fundamentar propuestas preventivas.',
+      'Comunican planes ciudadanos de prevención y educación socioambiental ante la comunidad educativa.'
+    ]]
+  ]]
+]);
+
+// =========================================================================
+// 13. MÚSICA III° Y IV° MEDIO (Plan Común Electivo FG-MUSI-3y4 / Artes Musicales)
+// =========================================================================
+registrarElectivo3y4('MUSICA', {
+  'OA 01': {
+    eje: 'Interpretar y Crear',
+    categoria: 'Basal',
+    descripcion: 'Experimentar con diversos estilos musicales contemporáneos, utilizando diferentes recursos de producción musical (voz, objetos sonoros, instrumentos musicales y tecnologías).'
+  },
+  'OA 02': {
+    eje: 'Interpretar y Crear',
+    categoria: 'Basal',
+    descripcion: 'Crear música para expresar emociones e ideas, tomando riesgos creativos al seleccionar recursos de producción y al aplicar elementos del lenguaje musical (ritmo, armonía, duración, tono, entre otros).'
+  },
+  'OA 03': {
+    eje: 'Interpretar y Crear',
+    categoria: 'Basal',
+    descripcion: 'Interpretar repertorio personal y de músicos de diferentes estilos, en forma individual o en conjunto, considerando elementos característicos del estilo y un trabajo técnico coherente con los propósitos expresivos.'
+  },
+  'OA 04': {
+    eje: 'Escuchar y Apreciar',
+    categoria: 'Basal',
+    descripcion: 'Analizar propósitos expresivos de obras musicales de diferentes estilos a partir de criterios estéticos (lenguaje musical, aspectos técnicos, emociones, sensaciones e ideas que genera, entre otros), utilizando conceptos disciplinarios.'
+  },
+  'OA 05': {
+    eje: 'Reflexionar y Relacionar',
+    categoria: 'Complementario',
+    descripcion: 'Argumentar juicios estéticos de obras musicales de diferentes estilos, considerando criterios estéticos, propósitos expresivos y aspectos contextuales.'
+  },
+  'OA 06': {
+    eje: 'Reflexionar y Relacionar',
+    categoria: 'Complementario',
+    descripcion: 'Evaluar críticamente procesos y resultados de obras musicales, personales y de sus pares, considerando criterios estéticos, aspectos técnicos y propósitos expresivos, y dando cuenta de una postura personal fundada y respetuosa.'
+  },
+  'OA 07': {
+    eje: 'Interpretar y Crear',
+    categoria: 'Complementario',
+    descripcion: 'Diseñar y gestionar colaborativamente proyectos de difusión de obras e interpretaciones musicales propias, empleando diversidad de medios o TIC.'
+  }
+}, [
+  [1, 'Unidad 1: Descubriendo la música en la vida', [
+    ['OA 04', [
+      'Analizan auditivamente obras de diversos géneros populares, folclóricos y contemporáneos relacionando textura, timbre, forma y propósito expresivo.',
+      'Explican con terminología musical precisa cómo los recursos sonoros generan emociones, identidades y sentidos en contextos cotidianos.',
+      'Comparan tratamientos rítmicos, melódicos y armónicos entre referentes musicales de distintas épocas y territorios.'
+    ]],
+    ['OA 05', [
+      'Fundamentan juicios estéticos sobre manifestaciones musicales contemporáneas vinculando elementos sonoros con su contexto histórico y sociocultural.',
+      'Debaten respetuosamente acerca de funciones sociales, mediáticas e identitarias de la música en la juventud actual.',
+      'Elaboran críticas musicales escritas u orales respaldadas en criterios estéticos y análisis auditivo.'
+    ]]
+  ]],
+  [2, 'Unidad 2: Música y tecnologías', [
+    ['OA 01', [
+      'Experimentan con software de edición de audio, secuenciadores, micrófonos, voz, instrumentos y objetos sonoros en diversos estilos actuales.',
+      'Exploran posibilidades tímbricas y expresivas combinando fuentes acústicas, electroacústicas y herramientas digitales.',
+      'Registran y editan maquetas sonoras aplicando parámetros básicos de mezcla, paneo, ecualización y dinámica.'
+    ]],
+    ['OA 04', [
+      'Identifican recursos tecnológicos de producción musical (síntesis, sampling, loops, efectos espaciales) y su impacto estético en obras actuales.',
+      'Analizan cómo la evolución tecnológica ha transformado los modos de componer, interpretar y escuchar música en los siglos XX y XXI.',
+      'Relacionan decisiones técnicas de producción sonora con la intencionalidad comunicativa de obras audiovisuales y musicales.'
+    ]]
+  ]],
+  [3, 'Unidad 3: Haciendo música', [
+    ['OA 02', [
+      'Componen o arreglan piezas vocales, instrumentales o digitales originales articulando ritmo, armonía, forma y textura según una idea expresiva.',
+      'Asumen decisiones creativas innovadoras combinando referentes estilísticos diversos con recursos de producción propios.',
+      'Documentan sus bocetos, partituras convencionales o no convencionales y pistas digitales a lo largo del proceso compositivo.'
+    ]],
+    ['OA 03', [
+      'Interpretan individualmente y en ensamble repertorio de variados estilos demostrando precisión rítmica, afinación, fraseo y cohesión grupal.',
+      'Adecuan recursos técnicos vocales e instrumentales a los rasgos estilísticos y expresivos de las obras abordadas.',
+      'Gestionan ensayos colaborativos resolviendo autónomamente desafíos de balance sonoro, entradas y expresividad.'
+    ]],
+    ['OA 06', [
+      'Evalúan constructivamente ensayos y creaciones propias y de sus pares aplicando criterios técnicos, estilísticos y expresivos acordados.',
+      'Incorporan mejoras interpretativas y compositivas a partir de la escucha crítica de grabaciones de sus propios desempeños.',
+      'Fundamentan con respeto y vocabulario disciplinar sus autoevaluaciones y coevaluaciones musicales.'
+    ]]
+  ]],
+  [4, 'Unidad 4: Compartiendo nuestra música', [
+    ['OA 03', [
+      'Presentan en vivo o en formato audiovisual un repertorio consolidado de interpretaciones y creaciones propias con dominio escénico y expresivo.',
+      'Integran fluidez técnica, comunicación musical entre intérpretes y conexión con la audiencia durante la muestra artística.',
+      'Resguardan condiciones acústicas, técnicas y de montaje necesarias para una ejecución musical de calidad.'
+    ]],
+    ['OA 07', [
+      'Diseñan y producen colaborativamente conciertos escolares, sesiones grabadas o plataformas digitales para difundir sus obras musicales.',
+      'Organizan roles de producción, sonido, difusión gráfica/digital y mediación con el público destinatario.',
+      'Evalúan el impacto comunitario y comunicativo del proyecto de difusión musical ejecutado.'
+    ]]
+  ]]
+]);
+
+module.exports = {
+  DIFERENCIADOS_HUM_ARTES
+};

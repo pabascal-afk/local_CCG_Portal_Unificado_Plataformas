@@ -60,6 +60,22 @@ const HABILIDADES_DISCIPLINARES_POR_CICLO = {
       crearHab(5, 'Investigación', 'Investigación autónoma y uso ético de fuentes', 'Desarrollar investigaciones autónomas seleccionando fuentes según validez y confiabilidad, procesando críticamente la información y aplicando normas rigurosas de citación y autoría.', ['Investigación'], ['investigar', 'fuentes', 'confiabilidad', 'validez', 'ético', 'citas', 'referencias'])
     ]
   },
+  'LECTURA Y ESCRITURA ESPECIALIZADA': {
+    '3M_4M': [
+      crearHab(1, 'Comprensión', 'Registro y procesamiento estratégico de información especializada', 'Aplicar estrategias de lectura analítica para registrar, sintetizar y procesar información obtenida en soportes impresos y digitales en coherencia con las convenciones discursivas académicas.', ['Comprensión'], ['estrategias', 'registrar', 'procesar información', 'soportes', 'convenciones']),
+      crearHab(2, 'Producción', 'Producción escrita y transformación del conocimiento académico', 'Producir textos de diversos géneros discursivos académicos gestionando información de múltiples fuentes y transformando el conocimiento por escrito con dominio especializado.', ['Producción'], ['producir textos', 'géneros discursivos', 'académicos', 'transformar el conocimiento', 'dominio especializado', 'construir']),
+      crearHab(3, 'Producción', 'Revisión y edición colaborativa en comunidad de pares', 'Participar activamente como autor, lector crítico y revisor en procesos colaborativos de producción de textos especializados dentro de una comunidad de pares.', ['Producción'], ['procesos colaborativos', 'autor, lector, revisor', 'pares especialistas', 'comunidad']),
+      crearHab(4, 'Investigación', 'Búsqueda rigurosa, evaluación crítica y autoría ética de fuentes', 'Buscar, evaluar y seleccionar rigurosamente fuentes especializadas impresas y digitales verificando validez, veracidad, arbitraje y responsabilidad de autoría.', ['Investigación'], ['buscar, evaluar y seleccionar', 'fuentes', 'validez', 'veracidad', 'autoría'])
+    ]
+  },
+  'TALLER DE LITERATURA': {
+    '3M_4M': [
+      crearHab(1, 'Comprensión', 'Construcción de trayectorias personales de lectura', 'Construir y compartir trayectorias de lectura surgidas de intereses e inquietudes literarias explicitando criterios estéticos y temáticos de selección de obras.', ['Comprensión'], ['trayectorias de lectura', 'criterios de selección', 'intereses', 'gustos literarios']),
+      crearHab(2, 'Comprensión', 'Interpretación literaria en géneros escritos y audiovisuales', 'Formular y comunicar interpretaciones de las obras literarias leídas mediante diversos géneros escritos, multimodales y audiovisuales.', ['Comprensión'], ['interpretaciones', 'obras leídas', 'audiovisuales', 'diversos géneros escritos']),
+      crearHab(3, 'Producción', 'Creación literaria personal y reflexión estética', 'Producir textos de diversos géneros literarios que expresen proyectos creativos personales y reflexiones sobre sí mismos, el mundo y la condición humana.', ['Producción'], ['proyectos personales y creativos', 'géneros discursivos de la literatura', 'reflexiones sobre sí mismos', 'ser humano']),
+      crearHab(4, 'Producción', 'Crítica colaborativa de taller y reescritura creativa', 'Contribuir con comentarios, sugerencias y críticas a la lectura colectiva y revisar y reescribir producciones propias a partir del diálogo con pares.', ['Producción'], ['comentarios, sugerencias', 'lectura colectiva', 'revisar y reescribir', 'propias producciones', 'escritura creativa'])
+    ]
+  },
   'INGLES': {
     '1_4B': [
       crearHab(1, 'Comprensión Auditiva', 'Comprensión global y específica de textos orales simples', 'Comprender rimas, canciones, cuentos ilustrados, diálogos breves e instrucciones de aula en inglés identificando tema general, personajes, palabras clave y secuencias.', ['Comprensión Auditiva'], ['comprender textos leídos', 'orales', 'cancion', 'rima', 'instrucciones', 'tema', 'personajes', 'secuencia']),
@@ -117,6 +133,12 @@ const HABILIDADES_DISCIPLINARES_POR_CICLO = {
       crearHab(2, 'Interpretar y Crear', 'Ejecución vocal e instrumental de repertorio diverso', 'Interpretar a una y más voces repertorio folclórico, popular y de concierto empleando técnica vocal e instrumental, lectura musical y responsabilidad colectiva.', ['Interpretar y Crear'], ['cantar y tocar', 'interpretar repertorio', 'voces', 'precisión técnica', 'expresividad', 'ensamble']),
       crearHab(3, 'Interpretar y Crear', 'Composición, arreglos y producción musical', 'Improvisar, elaborar arreglos y crear obras musicales aplicando elementos del lenguaje musical, recursos tecnológicos y criterios estilísticos.', ['Interpretar y Crear'], ['improvisar', 'crear', 'arreglos', 'composición', 'procedimientos', 'medios de registro', 'tecnológic']),
       crearHab(4, 'Reflexionar y Relacionar', 'Evaluación crítica, patrimonio e interdisciplinariedad', 'Analizar críticamente el papel de la música en distintos períodos y culturas, su vínculo con otras artes y medios, y evaluar constructivamente el quehacer musical propio y de otros.', ['Reflexionar y Relacionar', 'Reflexionar y Contextualizar'], ['reconocer el rol', 'evaluar críticamente', 'relacionar', 'patrimonio', 'manifestaciones', 'sociedad', 'desempeño'])
+    ],
+    '3M_4M': [
+      crearHab(1, 'Escuchar y Apreciar', 'Análisis estético y auditivo de estilos y recursos sonoros', 'Analizar propósitos expresivos, procedimientos compositivos y recursos tecnológicos de obras musicales de diferentes estilos aplicando criterios estéticos y conceptos disciplinarios.', ['Escuchar y Apreciar'], ['propósitos expresivos', 'criterios estéticos', 'lenguaje musical', 'diferentes estilos', 'conceptos disciplinarios']),
+      crearHab(2, 'Interpretar y Crear', 'Experimentación sonora, composición y producción musical', 'Experimentar con recursos acústicos, electroacústicos y digitales y crear música para expresar ideas y emociones asumiendo riesgos creativos en el lenguaje musical.', ['Interpretar y Crear'], ['experimentar', 'crear música', 'riesgos creativos', 'recursos de producción', 'ritmo', 'armonía', 'sonoros']),
+      crearHab(3, 'Interpretar y Crear', 'Interpretación estilística y gestión de difusión musical', 'Interpretar repertorio personal y de diversos estilos en forma individual o en conjunto, y diseñar proyectos colaborativos de difusión musical empleando medios diversos y TIC.', ['Interpretar y Crear'], ['interpretar repertorio', 'en conjunto', 'trabajo técnico', 'difusión', 'proyectos', 'tic', 'medios']),
+      crearHab(4, 'Reflexionar y Relacionar', 'Argumentación estética y evaluación crítica musical', 'Argumentar juicios estéticos contextualizados sobre obras de diversos estilos y evaluar críticamente procesos y resultados musicales propios y de sus pares.', ['Reflexionar y Relacionar'], ['argumentar juicios estéticos', 'aspectos contextuales', 'evaluar críticamente', 'procesos y resultados', 'pares'])
     ]
   },
   'EDUCACION FISICA Y SALUD': {

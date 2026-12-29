@@ -40,6 +40,7 @@ function parseNivelInfo(nivel) {
 function obtenerCicloDisciplinar(asig, esMedia, num) {
   if (asig === 'LENGUAJE Y COMUNICACION') return (num >= 1 && num <= 2) ? '1_2B' : '3_6B';
   if (asig === 'LENGUA Y LITERATURA') return (esMedia && num >= 3) ? '3M_4M' : '7B_2M';
+  if (asig === 'LECTURA Y ESCRITURA ESPECIALIZADA' || asig === 'TALLER DE LITERATURA') return '3M_4M';
   if (asig === 'INGLES') {
     if (esMedia) return '1M_4M';
     return (num >= 1 && num <= 4) ? '1_4B' : '5_8B';
@@ -48,12 +49,37 @@ function obtenerCicloDisciplinar(asig, esMedia, num) {
     if (!esMedia && num >= 1 && num <= 6) return '1_6B';
     return '7B_4M';
   }
-  if (['ARTES VISUALES', 'MUSICA', 'TECNOLOGIA', 'ORIENTACION'].includes(asig)) {
+  if (asig === 'MUSICA') {
+    if (esMedia && num >= 3) return '3M_4M';
+    if (!esMedia && num >= 1 && num <= 6) return '1_6B';
+    return '7B_2M';
+  }
+  if (['ARTES VISUALES', 'TECNOLOGIA', 'ORIENTACION'].includes(asig)) {
     if (!esMedia && num >= 1 && num <= 6) return '1_6B';
     return '7B_2M';
   }
   return 'DEFAULT';
 }
+
+const ASIGNATURAS_CIENCIAS_FDHC = [
+  'CIENCIAS PARA LA CIUDADANIA',
+  'FISICA DIFERENCIADO',
+  'QUIMICA DIFERENCIADO',
+  'BIOLOGIA CELULAR Y MOLECULAR',
+  'BIOLOGIA DE LOS ECOSISTEMAS'
+];
+
+const ASIGNATURAS_HISTORIA_FDHC = [
+  'EDUCACION CIUDADANA',
+  'COMPRENSION HISTORICA DEL PRESENTE',
+  'ECONOMIA Y SOCIEDAD',
+  'GEOGRAFIA, TERRITORIO Y DESAFIOS SOCIOAMBIENTALES'
+];
+
+const ASIGNATURAS_FILOSOFIA_3_4M = [
+  'FILOSOFIA',
+  'FILOSOFIA POLITICA'
+];
 
 /**
  * Obtiene el listado base de habilidades oficiales MINEDUC (con metadatos internos si existen)
@@ -65,22 +91,28 @@ function obtenerHabilidadesBaseInternas(asignaturaNorm, nivelNorm) {
   if (asig === 'MATEMATICA') {
     return HABILIDADES_MATEMATICA_POR_NIVEL[claveNivel] || HABILIDADES_MATEMATICA_POR_NIVEL['1° Básico'];
   }
+  if (asig === 'PROBABILIDADES Y ESTADISTICA DESCRIPTIVA E INFERENCIAL') {
+    return HABILIDADES_MATEMATICA_POR_NIVEL['III° Medio'];
+  }
+  if (asig === 'LIMITES, DERIVADAS E INTEGRALES') {
+    return (HABILIDADES_MATEMATICA_POR_NIVEL['III° Medio'] || []).filter(h => !['OAH c', 'OAH k', 'OAH l'].includes(h.codigo));
+  }
   if (asig === 'CIENCIAS NATURALES') {
     return HABILIDADES_CIENCIAS_NATURALES_POR_NIVEL[claveNivel] || HABILIDADES_CIENCIAS_NATURALES_POR_NIVEL['7° Básico'];
   }
   if (asig === 'BIOLOGIA' || asig === 'FISICA' || asig === 'QUIMICA') {
-    return OAH_CN_7B_2M;
+    return (esMedia && num >= 3) ? OAH_CPC_3_4M : OAH_CN_7B_2M;
   }
-  if (asig === 'CIENCIAS PARA LA CIUDADANIA') {
+  if (ASIGNATURAS_CIENCIAS_FDHC.includes(asig)) {
     return OAH_CPC_3_4M;
   }
   if (asig === 'HISTORIA, GEOGRAFIA Y CIENCIAS SOCIALES') {
     return HABILIDADES_HISTORIA_POR_NIVEL[claveNivel] || HABILIDADES_HISTORIA_POR_NIVEL['7° Básico'];
   }
-  if (asig === 'EDUCACION CIUDADANA') {
+  if (ASIGNATURAS_HISTORIA_FDHC.includes(asig)) {
     return OAH_EDUCACION_CIUDADANA_3_4M;
   }
-  if (asig === 'FILOSOFIA') {
+  if (ASIGNATURAS_FILOSOFIA_3_4M.includes(asig)) {
     return OAH_FILOSOFIA_3_4M;
   }
 
@@ -164,8 +196,9 @@ function asignarDisciplinaresPorEjeYFoco(oa, baseHabs) {
 function asignarMatematicaAOA(oa, baseHabs) {
   const eje = normTxt(oa.eje || oa.eje_unidad || '');
   const desc = normTxt(oa.descripcion || '');
-  const esDatos = eje.includes('datos') || eje.includes('probabilidad') || eje.includes('estadistica');
-  const esAlgebra = eje.includes('algebra') || eje.includes('patron');
+  const esDatos = eje.includes('datos') || eje.includes('probabilidad') || eje.includes('estadistica') || eje.includes('inferencia') || eje.includes('muestreo') || eje.includes('distribucion') || eje.includes('dispers');
+  const esCalculo = eje.includes('funcion') || eje.includes('limite') || eje.includes('derivad') || eje.includes('integral') || eje.includes('calculo');
+  const esAlgebra = eje.includes('algebra') || eje.includes('patron') || esCalculo;
   const esGeom = eje.includes('geometr');
   const esMedicion = eje.includes('medicion');
   const esNumeros = eje.includes('numero');
@@ -177,11 +210,11 @@ function asignarMatematicaAOA(oa, baseHabs) {
 
     // Coherencia estricta por eje matemático
     if (hd.includes('estadistica') || hd.includes('modelo probabilistico') || hd.includes('tablas y graficos') || hd.includes('diagramas, tablas y graficos')) {
-      if (esDatos || desc.includes('grafico') || desc.includes('tabla') || desc.includes('probabilidad') || desc.includes('datos')) score += 6;
+      if (esDatos || desc.includes('grafico') || desc.includes('tabla') || desc.includes('probabilidad') || desc.includes('datos') || desc.includes('distribucion') || desc.includes('muestra') || desc.includes('hipotesis')) score += 6;
       else score -= 4;
     }
     if (hd.includes('niveles de representacion de funciones') || hd.includes('lineal o cuadraticamente') || hd.includes('lenguaje funcional')) {
-      if (esAlgebra || desc.includes('funcion') || desc.includes('ecuacion') || desc.includes('sistema')) score += 6;
+      if (esAlgebra || desc.includes('funcion') || desc.includes('ecuacion') || desc.includes('sistema') || desc.includes('limite') || desc.includes('derivada') || desc.includes('integral')) score += 6;
       else score -= 3;
     }
     if (hd.includes('ecuaciones e inecuaciones') || hd.includes('lenguaje algebraico')) {
@@ -189,33 +222,33 @@ function asignarMatematicaAOA(oa, baseHabs) {
       else if (esDatos) score -= 2;
     }
     if (hd.includes('regularidades') || hd.includes('patrones')) {
-      if (esAlgebra || desc.includes('patron') || desc.includes('secuencia') || desc.includes('regularidad') || desc.includes('valor posicional') || desc.includes('multiplo')) score += 5;
+      if (esAlgebra || desc.includes('patron') || desc.includes('secuencia') || desc.includes('regularidad') || desc.includes('valor posicional') || desc.includes('multiplo') || desc.includes('sucesion') || desc.includes('convergencia')) score += 5;
     }
 
     // Coincidencias por acción cognitiva del OA
     if (he.includes('resolver problemas')) {
-      if (desc.includes('problema') || desc.includes('resolver') || desc.includes('calcular') || desc.includes('estimar') || desc.includes('decision') || desc.includes('aplicar')) score += 4;
+      if (desc.includes('problema') || desc.includes('resolver') || desc.includes('calcular') || desc.includes('estimar') || desc.includes('decision') || desc.includes('aplicar') || desc.includes('concavidad') || desc.includes('extremos')) score += 4;
       else if (esNumeros || esMedicion) score += 2;
-      if (hd.includes('parametros') && (desc.includes('funcion') || desc.includes('modelo') || desc.includes('interes') || desc.includes('variacion'))) score += 3;
+      if (hd.includes('parametros') && (desc.includes('funcion') || desc.includes('modelo') || desc.includes('interes') || desc.includes('variacion') || desc.includes('rapidez') || desc.includes('distribucion') || desc.includes('intervalo'))) score += 3;
       if (hd.includes('datos esenciales') && desc.includes('problema')) score += 2;
     }
     if (he.includes('argumentar')) {
-      if (desc.includes('demostrar') || desc.includes('explicar') || desc.includes('describir') || desc.includes('comprobar') || desc.includes('comparar') || desc.includes('fundamentar') || desc.includes('decision')) score += 4;
-      if ((hd.includes('teorema') || hd.includes('propiedades') || hd.includes('demostraciones')) && (esGeom || desc.includes('propiedad') || desc.includes('teorema') || desc.includes('mostrar que'))) score += 4;
+      if (desc.includes('demostrar') || desc.includes('explicar') || desc.includes('describir') || desc.includes('comprobar') || desc.includes('comparar') || desc.includes('fundamentar') || desc.includes('decision') || desc.includes('argumentar') || desc.includes('hipotesis')) score += 4;
+      if ((hd.includes('teorema') || hd.includes('propiedades') || hd.includes('demostraciones') || hd.includes('conjetura')) && (esGeom || esCalculo || desc.includes('propiedad') || desc.includes('teorema') || desc.includes('mostrar que') || desc.includes('existencia') || desc.includes('continuidad'))) score += 4;
       if (hd.includes('conjetura') && (esGeom || esAlgebra || desc.includes('patron') || desc.includes('relaciones'))) score += 2;
     }
     if (he.includes('modelar')) {
-      if (desc.includes('model') || desc.includes('situaciones') || desc.includes('cotidian') || desc.includes('fenomeno') || desc.includes('ecuacion') || desc.includes('funcion') || desc.includes('interes')) score += 4;
+      if (desc.includes('model') || desc.includes('situaciones') || desc.includes('cotidian') || desc.includes('fenomeno') || desc.includes('ecuacion') || desc.includes('funcion') || desc.includes('interes') || desc.includes('rapidez') || desc.includes('integral') || desc.includes('distribucion')) score += 4;
       if ((hd.includes('sumas, restas') || hd.includes('cuatro operaciones')) && esNumeros) score += 4;
       if (hd.includes('recta numerica y en el plano') && (esGeom || esNumeros || desc.includes('recta') || desc.includes('plano') || desc.includes('coordenada'))) score += 3;
     }
     if (he.includes('representar')) {
-      if (desc.includes('represent') || desc.includes('concret') || desc.includes('pictoric') || desc.includes('simbolic') || desc.includes('grafico') || desc.includes('tabla') || desc.includes('recta') || desc.includes('diagrama') || desc.includes('construir')) score += 4;
+      if (desc.includes('represent') || desc.includes('concret') || desc.includes('pictoric') || desc.includes('simbolic') || desc.includes('grafico') || desc.includes('tabla') || desc.includes('recta') || desc.includes('diagrama') || desc.includes('construir') || desc.includes('curva') || desc.includes('composicion') || desc.includes('inversa')) score += 4;
       if (esGeom && (hd.includes('esquemas') || hd.includes('representaciones'))) score += 3;
-      if (hd.includes('digital') && (desc.includes('digital') || desc.includes('software') || desc.includes('tecnolog'))) score += 4;
+      if (hd.includes('digital') && (desc.includes('digital') || desc.includes('software') || desc.includes('tecnolog') || esCalculo)) score += 4;
     }
     if (he.includes('digitales')) {
-      if (desc.includes('digital') || desc.includes('software') || desc.includes('tecnolog') || esDatos || desc.includes('financie') || desc.includes('credito')) score += 3;
+      if (desc.includes('digital') || desc.includes('software') || desc.includes('tecnolog') || esDatos || esCalculo || desc.includes('financie') || desc.includes('credito')) score += 3;
       else score -= 3;
     }
 
@@ -382,12 +415,12 @@ function asignarHistoriaAOA(oa, baseHabs) {
 
 function asignarEdCiudadanaOFilosofiaAOA(oa, baseHabs, asig) {
   const desc = normTxt(`${oa.eje || ''} ${oa.descripcion || ''}`);
-  if (asig === 'FILOSOFIA') {
+  if (ASIGNATURAS_FILOSOFIA_3_4M.includes(asig)) {
     const sel = [];
-    if (desc.includes('pregunt') || desc.includes('filosofia') || desc.includes('sentido') || desc.includes('existencia') || desc.includes('realidad') || desc.includes('verdad') || desc.includes('conocimiento')) sel.push(baseHabs[0]);
-    if (desc.includes('analizar') || desc.includes('fundamentar') || desc.includes('texto') || desc.includes('metodo') || desc.includes('supuesto') || desc.includes('concepto') || desc.includes('teoria') || desc.includes('ciencia')) sel.push(baseHabs[1]);
-    if (desc.includes('dialog') || desc.includes('debat') || desc.includes('argument') || desc.includes('diversidad') || desc.includes('controversi') || desc.includes('politica') || desc.includes('etica') || desc.includes('moral')) sel.push(baseHabs[2]);
-    if (desc.includes('evaluar') || desc.includes('formular') || desc.includes('personal') || desc.includes('perspectiva') || desc.includes('impacto') || desc.includes('contemporane') || desc.includes('posicion')) sel.push(baseHabs[3]);
+    if (desc.includes('pregunt') || desc.includes('filosof') || desc.includes('sentido') || desc.includes('existencia') || desc.includes('realidad') || desc.includes('verdad') || desc.includes('conocimiento') || desc.includes('poder') || desc.includes('naturaleza') || desc.includes('origen')) sel.push(baseHabs[0]);
+    if (desc.includes('analizar') || desc.includes('fundamentar') || desc.includes('texto') || desc.includes('metodo') || desc.includes('supuesto') || desc.includes('concepto') || desc.includes('teoria') || desc.includes('ciencia') || desc.includes('tradicion') || desc.includes('legitimidad') || desc.includes('soberania') || desc.includes('estado')) sel.push(baseHabs[1]);
+    if (desc.includes('dialog') || desc.includes('debat') || desc.includes('argument') || desc.includes('diversidad') || desc.includes('controversi') || desc.includes('politica') || desc.includes('etica') || desc.includes('moral') || desc.includes('justicia') || desc.includes('libertad') || desc.includes('igualdad') || desc.includes('ciudadan')) sel.push(baseHabs[2]);
+    if (desc.includes('evaluar') || desc.includes('formular') || desc.includes('personal') || desc.includes('perspectiva') || desc.includes('impacto') || desc.includes('contemporane') || desc.includes('posicion') || desc.includes('proponer') || desc.includes('institucion') || desc.includes('desigualdad')) sel.push(baseHabs[3]);
     if (sel.length < 2) {
       for (const h of baseHabs) {
         if (sel.length >= 2) break;
@@ -397,17 +430,17 @@ function asignarEdCiudadanaOFilosofiaAOA(oa, baseHabs, asig) {
     return sel.slice(0, 3);
   }
 
-  // EDUCACION CIUDADANA (OAH a..g)
+  // EDUCACION CIUDADANA Y ELECTIVOS HISTORIA/CS. SOCIALES 3°-4°M (OAH a..g)
   const puntuadas = baseHabs.map((h, idx) => {
     const hd = normTxt(h.descripcion);
     let score = 1;
-    if (h.codigo === 'OAH a' && (desc.includes('investigar') || desc.includes('indagar') || desc.includes('proyecto') || desc.includes('territorio') || desc.includes('datos'))) score += 5;
-    if (h.codigo === 'OAH b' && (desc.includes('relacion') || desc.includes('territorio') || desc.includes('econom') || desc.includes('global') || desc.includes('ambiental') || desc.includes('multidimensional') || desc.includes('estado'))) score += 5;
-    if (h.codigo === 'OAH c' && (desc.includes('argument') || desc.includes('fundament') || desc.includes('proponer') || desc.includes('fuentes') || desc.includes('evaluar'))) score += 4;
-    if (h.codigo === 'OAH d' && (desc.includes('medios') || desc.includes('perspectiva') || desc.includes('pluralismo') || desc.includes('informacion') || desc.includes('discurso') || desc.includes('analisis'))) score += 5;
-    if (h.codigo === 'OAH e' && (desc.includes('participa') || desc.includes('dialog') || desc.includes('democrac') || desc.includes('acuerdo') || desc.includes('convivencia'))) score += 4;
-    if (h.codigo === 'OAH f' && (desc.includes('derechos') || desc.includes('justicia') || desc.includes('etica') || desc.includes('corrupcion') || desc.includes('igualdad') || desc.includes('inclusion') || desc.includes('bien comun'))) score += 6;
-    if (h.codigo === 'OAH g' && (desc.includes('proponer') || desc.includes('comunicar') || desc.includes('explicar') || desc.includes('disenar') || desc.includes('campana') || desc.includes('participacion'))) score += 4;
+    if (h.codigo === 'OAH a' && (desc.includes('investigar') || desc.includes('indagar') || desc.includes('proyecto') || desc.includes('territorio') || desc.includes('datos') || desc.includes('levantamiento') || desc.includes('cartograf') || desc.includes('indicadores') || desc.includes('reciente'))) score += 5;
+    if (h.codigo === 'OAH b' && (desc.includes('relacion') || desc.includes('territorio') || desc.includes('econom') || desc.includes('global') || desc.includes('ambiental') || desc.includes('multidimensional') || desc.includes('estado') || desc.includes('mercado') || desc.includes('macroeconom') || desc.includes('cambio') || desc.includes('continuidad') || desc.includes('espacial') || desc.includes('escala') || desc.includes('paisaje'))) score += 5;
+    if (h.codigo === 'OAH c' && (desc.includes('argument') || desc.includes('fundament') || desc.includes('proponer') || desc.includes('fuentes') || desc.includes('evaluar') || desc.includes('explicar') || desc.includes('politicas') || desc.includes('decision'))) score += 4;
+    if (h.codigo === 'OAH d' && (desc.includes('medios') || desc.includes('perspectiva') || desc.includes('pluralismo') || desc.includes('informacion') || desc.includes('discurso') || desc.includes('analisis') || desc.includes('historiograf') || desc.includes('interpretacion') || desc.includes('memoria') || desc.includes('visiones') || desc.includes('modelo'))) score += 5;
+    if (h.codigo === 'OAH e' && (desc.includes('participa') || desc.includes('dialog') || desc.includes('democrac') || desc.includes('acuerdo') || desc.includes('convivencia') || desc.includes('sujeto') || desc.includes('actor') || desc.includes('debat') || desc.includes('controversia'))) score += 4;
+    if (h.codigo === 'OAH f' && (desc.includes('derechos') || desc.includes('justicia') || desc.includes('etica') || desc.includes('corrupcion') || desc.includes('igualdad') || desc.includes('inclusion') || desc.includes('bien comun') || desc.includes('socioambiental') || desc.includes('sustentab') || desc.includes('desigualdad') || desc.includes('riesgo') || desc.includes('impacto'))) score += 6;
+    if (h.codigo === 'OAH g' && (desc.includes('proponer') || desc.includes('comunicar') || desc.includes('explicar') || desc.includes('disenar') || desc.includes('campana') || desc.includes('participacion') || desc.includes('planificacion') || desc.includes('mitigacion') || desc.includes('solucion'))) score += 4;
     if (hd && score === 1) score += 0;
     return { h, score, idx };
   });
@@ -418,12 +451,16 @@ function asignarEdCiudadanaOFilosofiaAOA(oa, baseHabs, asig) {
 
 function asignarHabilidadesBaseAOA(oa, baseHabs, asigNorm) {
   const asig = String(asigNorm || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
-  if (asig === 'MATEMATICA') return asignarMatematicaAOA(oa, baseHabs);
-  if (['CIENCIAS NATURALES', 'BIOLOGIA', 'FISICA', 'QUIMICA', 'CIENCIAS PARA LA CIUDADANIA'].includes(asig)) {
+  if (['MATEMATICA', 'LIMITES, DERIVADAS E INTEGRALES', 'PROBABILIDADES Y ESTADISTICA DESCRIPTIVA E INFERENCIAL'].includes(asig)) {
+    return asignarMatematicaAOA(oa, baseHabs);
+  }
+  if (['CIENCIAS NATURALES', 'BIOLOGIA', 'FISICA', 'QUIMICA', ...ASIGNATURAS_CIENCIAS_FDHC].includes(asig)) {
     return asignarCienciasAOA(oa, baseHabs);
   }
   if (asig === 'HISTORIA, GEOGRAFIA Y CIENCIAS SOCIALES') return asignarHistoriaAOA(oa, baseHabs);
-  if (asig === 'EDUCACION CIUDADANA' || asig === 'FILOSOFIA') return asignarEdCiudadanaOFilosofiaAOA(oa, baseHabs, asig);
+  if (ASIGNATURAS_HISTORIA_FDHC.includes(asig) || ASIGNATURAS_FILOSOFIA_3_4M.includes(asig)) {
+    return asignarEdCiudadanaOFilosofiaAOA(oa, baseHabs, asig);
+  }
   return asignarDisciplinaresPorEjeYFoco(oa, baseHabs);
 }
 

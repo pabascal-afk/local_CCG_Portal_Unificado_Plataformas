@@ -318,6 +318,11 @@ function inferirNivelDesdeCurso(curso) {
         .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
         .replace(/\s+/g, ' ').trim();
 
+    // 0. Grupos de Electivos Diferenciados (III° y IV° Medio)
+    if (/^GRUPO\s*\d+/.test(c) || c.includes('DIFERENCIADO') || c.includes('ELECTIVO') || /\b(3|III)\s*(°|º)?\s*(?:-|\/|Y)\s*(4|IV)\b/.test(c)) {
+        return 'III° Medio';
+    }
+
     // 1. Detección de Educación Media
     if (c.includes('IV MEDIO') || c.includes('CUARTO MEDIO') || /4(°|º|TO|RO)?\s*(MEDIO|MED)\b/.test(c)) return 'IV° Medio';
     if (c.includes('III MEDIO') || c.includes('TERCERO MEDIO') || /3(°|º|RO|ERO)?\s*(MEDIO|MED)\b/.test(c)) return 'III° Medio';
@@ -349,32 +354,42 @@ function inferirNivelDesdeCurso(curso) {
 }
 
 /**
- * Normaliza nombres de asignaturas según taxonomía y nivel MINEDUC
+ * Normaliza nombres de asignaturas según taxonomía y nivel MINEDUC (incluye Formación General y Diferenciada HC)
  */
 function normalizarAsignaturaMineduc(asig, nivel = '') {
     if (!asig) return '';
     const clean = normalizar(asig);
-    if (clean === 'LENGUAJE' || clean === 'LENGUAJE Y COMUNICACION') {
-        if (nivel.includes('Medio') || nivel.includes('7°') || nivel.includes('8°') || nivel.includes('7') || nivel.includes('8')) {
-            return 'LENGUA Y LITERATURA';
-        }
-        return 'LENGUAJE Y COMUNICACION';
-    }
-    if (clean === 'LENGUA Y LITERATURA') return 'LENGUA Y LITERATURA';
-    if (clean === 'MATEMATICAS' || clean === 'MATEMATICA') return 'MATEMATICA';
+    const nivClean = normalizar(nivel);
+    const es3y4M = nivClean.includes('III') || nivClean.includes('IV') || /^GRUPO\s*\d+/.test(nivClean) || /\b3.*4\b/.test(nivClean);
+
     if (clean === 'HISTORIA Y GEOGRAFIA' || clean === 'HISTORIA' || clean === 'HISTORIA, GEOGRAFIA Y CIENCIAS SOCIALES') {
-        if (nivel.includes('III') || nivel.includes('IV')) {
-            return 'EDUCACION CIUDADANA';
-        }
+        if (es3y4M) return 'EDUCACION CIUDADANA';
         return 'HISTORIA, GEOGRAFIA Y CIENCIAS SOCIALES';
     }
-    if (clean === 'EDUCACION FISICA' || clean === 'EDUCACION FISICA Y SALUD') return 'EDUCACION FISICA Y SALUD';
-    if (clean === 'CIENCIAS' || clean === 'CIENCIAS NATURALES') return 'CIENCIAS NATURALES';
-    return clean;
+    if (clean === 'CIENCIAS' || clean === 'CIENCIAS NATURALES') {
+        if (es3y4M) return 'CIENCIAS PARA LA CIUDADANIA';
+        return 'CIENCIAS NATURALES';
+    }
+    return curriculoSeed.normalizarNombreAsignatura(clean, nivel);
 }
 
+const ASIGNATURAS_ELECTIVAS_ESTRICTAS = new Set([
+    'LIMITES, DERIVADAS E INTEGRALES',
+    'PROBABILIDADES Y ESTADISTICA DESCRIPTIVA E INFERENCIAL',
+    'FISICA DIFERENCIADO',
+    'QUIMICA DIFERENCIADO',
+    'BIOLOGIA CELULAR Y MOLECULAR',
+    'BIOLOGIA DE LOS ECOSISTEMAS',
+    'LECTURA Y ESCRITURA ESPECIALIZADA',
+    'TALLER DE LITERATURA',
+    'FILOSOFIA POLITICA',
+    'COMPRENSION HISTORICA DEL PRESENTE',
+    'ECONOMIA Y SOCIEDAD',
+    'GEOGRAFIA, TERRITORIO Y DESAFIOS SOCIOAMBIENTALES'
+]);
+
 /**
- * Compara dos cadenas de nivel curricular con tolerancia a formatos (tildes, °/º, números romanos/arábigos)
+ * Compara dos cadenas de nivel curricular con tolerancia a formatos (tildes, °/º, números romanos/arábigos y grupos FDHC)
  */
 function matchNivelCurricular(nivelPlan, nivelBuscado) {
     if (!nivelPlan || !nivelBuscado) return false;
@@ -382,15 +397,31 @@ function matchNivelCurricular(nivelPlan, nivelBuscado) {
     const nB = normalizarClave(nivelBuscado);
     if (nP === nB) return true;
     if (nP === 'TODOS LOS NIVELES' || nB === 'TODOS LOS NIVELES') return true;
-    if (nP.includes(nB) || nB.includes(nP)) return true;
+
+    const esMultinivel3y4 = (s) => /^GRUPO\s*\d+/.test(s) || /\b(3|III)\s*(?:-|\/|Y|A|AL)\s*(4|IV)\b/.test(s);
+    if (esMultinivel3y4(nP) && (nB.includes('III') || nB.includes('IV') || nB.includes('3 MEDIO') || nB.includes('4 MEDIO') || esMultinivel3y4(nB))) {
+        return true;
+    }
+    if (esMultinivel3y4(nB) && (nP.includes('III') || nP.includes('IV') || nP.includes('3 MEDIO') || nP.includes('4 MEDIO'))) {
+        return true;
+    }
+
+    if (nP.includes(nB) || nB.includes(nP)) {
+        // Evitar falso positivo 'I MEDIO' contenido en 'II MEDIO' o 'III MEDIO'
+        const romanos = ['IV MEDIO', 'III MEDIO', 'II MEDIO', 'I MEDIO'];
+        const rP = romanos.find(r => nP.includes(r));
+        const rB = romanos.find(r => nB.includes(r));
+        if (rP && rB) return rP === rB;
+        return true;
+    }
 
     const extraerNum = (str) => {
         const m = str.match(/(\d+)/);
         if (m) return parseInt(m[1], 10);
-        if (str.includes('PRIMERO') || str.includes('I MEDIO') || str.includes('1 MEDIO')) return 1;
-        if (str.includes('SEGUNDO') || str.includes('II MEDIO') || str.includes('2 MEDIO')) return 2;
-        if (str.includes('TERCERO') || str.includes('III MEDIO') || str.includes('3 MEDIO')) return 3;
-        if (str.includes('CUARTO') || str.includes('IV MEDIO') || str.includes('4 MEDIO')) return 4;
+        if (str.includes('CUARTO') || str.includes('IV MEDIO')) return 4;
+        if (str.includes('TERCERO') || str.includes('III MEDIO')) return 3;
+        if (str.includes('SEGUNDO') || str.includes('II MEDIO')) return 2;
+        if (str.includes('PRIMERO') || str.includes('I MEDIO')) return 1;
         if (str.includes('QUINTO')) return 5;
         if (str.includes('SEXTO')) return 6;
         if (str.includes('SEPTIMO')) return 7;
@@ -406,28 +437,39 @@ function matchNivelCurricular(nivelPlan, nivelBuscado) {
 }
 
 /**
- * Compara dos cadenas de asignaturas con equivalencias oficiales MINEDUC
+ * Compara dos cadenas de asignaturas con equivalencias oficiales MINEDUC sin falsos cruces entre FG y Electivos FDHC
  */
 function matchAsignaturaCurricular(asigPlan, asigBuscada, nivel = '') {
     if (!asigPlan || !asigBuscada) return false;
-    const aP = normalizarClave(asigPlan);
-    const aB = normalizarClave(asigBuscada);
+    const normP = normalizarAsignaturaMineduc(asigPlan, nivel);
+    const normB = normalizarAsignaturaMineduc(asigBuscada, nivel);
+    const aP = normalizarClave(normP);
+    const aB = normalizarClave(normB);
     if (aP === aB) return true;
 
+    // Si cualquiera de las dos es un electivo diferenciado específico o Música vs Artes Visuales, exigir coincidencia canónica exacta
+    if (ASIGNATURAS_ELECTIVAS_ESTRICTAS.has(normP) || ASIGNATURAS_ELECTIVAS_ESTRICTAS.has(normB)) {
+        return false;
+    }
+    if ((normP === 'MUSICA' && normB === 'ARTES VISUALES') || (normP === 'ARTES VISUALES' && normB === 'MUSICA')) {
+        return false;
+    }
+
     const equivalencias = [
-        ['LENGUAJE', 'LENGUAJE Y COMUNICACION', 'LENGUA Y LITERATURA'],
+        ['LENGUAJE', 'LENGUAJE Y COMUNICACION', 'LENGUA Y LITERATURA', 'LENGUA CASTELLANA Y COMUNICACION'],
         ['MATEMATICA', 'MATEMATICAS'],
         ['HISTORIA', 'HISTORIA Y GEOGRAFIA', 'HISTORIA, GEOGRAFIA Y CIENCIAS SOCIALES', 'EDUCACION CIUDADANA'],
         ['CIENCIAS', 'CIENCIAS NATURALES', 'CIENCIAS PARA LA CIUDADANIA', 'BIOLOGIA', 'FISICA', 'QUIMICA'],
         ['INGLES', 'IDIOMA EXTRANJERO: INGLES', 'IDIOMA EXTRANJERO INGLES'],
         ['EDUCACION FISICA', 'EDUCACION FISICA Y SALUD'],
         ['ARTES', 'ARTES VISUALES', 'ARTES PLASTICAS'],
+        ['MUSICA', 'ARTES MUSICALES', 'EDUCACION MUSICAL'],
         ['TECNOLOGIA', 'EDUCACION TECNOLOGICA']
     ];
 
     for (const eq of equivalencias) {
-        const pEnEq = eq.some(e => aP === e || aP.includes(e));
-        const bEnEq = eq.some(e => aB === e || aB.includes(e));
+        const pEnEq = eq.some(e => aP === normalizarClave(e));
+        const bEnEq = eq.some(e => aB === normalizarClave(e));
         if (pEnEq && bEnEq) return true;
     }
 
@@ -3431,6 +3473,90 @@ async function generarPlantillaUnidadesExcel(planId) {
     return xlsx.write(wb, { type: 'buffer', bookType: 'xlsx' });
 }
 
+function normalizarClaveEncabezadoPlan(k) {
+    return String(k || '')
+        .trim()
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, '');
+}
+
+function obtenerCampoExcelPlan(row, ...candidatos) {
+    if (!row || typeof row !== 'object') return undefined;
+    const mapa = {};
+    for (const [k, v] of Object.entries(row)) {
+        mapa[normalizarClaveEncabezadoPlan(k)] = v;
+    }
+    for (const cand of candidatos) {
+        const kNorm = normalizarClaveEncabezadoPlan(cand);
+        if (Object.prototype.hasOwnProperty.call(mapa, kNorm)) {
+            const val = mapa[kNorm];
+            if (val !== undefined && val !== null && String(val).trim() !== '') {
+                return val;
+            }
+        }
+    }
+    return undefined;
+}
+
+function normalizarFechaExcelPlan(val) {
+    if (val === undefined || val === null || val === '') return '';
+    if (val instanceof Date && !Number.isNaN(val.getTime())) {
+        return val.toISOString().slice(0, 10);
+    }
+    if (typeof val === 'number' && val > 30000 && val < 70000) {
+        const utcMs = Math.round((val - 25569) * 86400 * 1000);
+        const d = new Date(utcMs);
+        if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+    }
+    const str = String(val).trim();
+    if (/^\d{5}$/.test(str)) {
+        const serial = parseInt(str, 10);
+        if (serial > 30000 && serial < 70000) {
+            const d = new Date(Math.round((serial - 25569) * 86400 * 1000));
+            if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+        }
+    }
+    if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+    const mDMY = str.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+    if (mDMY) {
+        return `${mDMY[3]}-${mDMY[2].padStart(2, '0')}-${mDMY[1].padStart(2, '0')}`;
+    }
+    return str;
+}
+
+function separarCodigosOAyOAHPlan(rawStr) {
+    const txt = String(rawStr || '').trim();
+    if (!txt) return { oasContenido: [], oasHabilidades: [] };
+    const tokens = txt.split(/[,;|]+/).map(t => t.trim()).filter(Boolean);
+    const oasContenido = [];
+    const oasHabilidades = [];
+    for (const tok of tokens) {
+        const mNum = tok.match(/^(?:OA\s*)?(\d+)$/i);
+        if (mNum) {
+            const cod = `OA ${String(parseInt(mNum[1], 10)).padStart(2, '0')}`;
+            if (!oasContenido.includes(cod)) oasContenido.push(cod);
+            continue;
+        }
+        const mHab = tok.match(/^OAH?\s*([a-z])$/i);
+        if (mHab) {
+            const codH = `OAH ${mHab[1].toLowerCase()}`;
+            if (!oasHabilidades.includes(codH)) oasHabilidades.push(codH);
+            continue;
+        }
+        if (!oasContenido.includes(tok)) oasContenido.push(tok);
+    }
+    return { oasContenido, oasHabilidades };
+}
+
+function extraerNumeroUnidadFlexible(val, fallback = 1) {
+    if (val === undefined || val === null || String(val).trim() === '') return fallback;
+    if (typeof val === 'number' && !Number.isNaN(val)) return Math.trunc(val);
+    const m = String(val).match(/(\d+)/);
+    return m ? parseInt(m[1], 10) : fallback;
+}
+
 async function importarUnidadesSemanasExcel(planId, buffer, usuario = {}) {
     const plan = await queryGet(`SELECT * FROM planificaciones WHERE id = ?`, [planId]);
     if (!plan) throw new Error("Planificación no encontrada.");
@@ -3439,77 +3565,193 @@ async function importarUnidadesSemanasExcel(planId, buffer, usuario = {}) {
     const sheetNames = workbook.SheetNames;
     if (!sheetNames || sheetNames.length === 0) throw new Error("Archivo Excel inválido o vacío.");
 
-    // Hoja 1: Unidades
-    const wsU = workbook.Sheets["Unidades"] || workbook.Sheets[sheetNames[0]];
-    const unidadesRows = xlsx.utils.sheet_to_json(wsU);
+    // Hoja 1: Unidades (búsqueda tolerante a mayúsculas/tildes)
+    const sheetNameU = sheetNames.find(n => normalizarClaveEncabezadoPlan(n).includes('unidad')) || sheetNames[0];
+    const wsU = workbook.Sheets[sheetNameU];
+    const unidadesRows = xlsx.utils.sheet_to_json(wsU, { defval: '' });
     if (!unidadesRows || unidadesRows.length === 0) throw new Error("No se encontraron registros en la hoja de Unidades.");
 
     // Hoja 2: Semanas
     let semanasRows = [];
-    if (workbook.Sheets["Semanas"]) {
-        semanasRows = xlsx.utils.sheet_to_json(workbook.Sheets["Semanas"]);
+    const sheetNameS = sheetNames.find(n => normalizarClaveEncabezadoPlan(n).includes('semana'));
+    if (sheetNameS && workbook.Sheets[sheetNameS]) {
+        semanasRows = xlsx.utils.sheet_to_json(workbook.Sheets[sheetNameS], { defval: '' });
     } else if (sheetNames.length > 1) {
-        semanasRows = xlsx.utils.sheet_to_json(workbook.Sheets[sheetNames[1]]);
+        semanasRows = xlsx.utils.sheet_to_json(workbook.Sheets[sheetNames[1]], { defval: '' });
     }
 
     const mapaSemanasPorUnidad = {};
+    const metaSemanasPorUnidad = {};
     for (const sr of semanasRows) {
-        const uNum = parseNumeroUnidad(sr['numero_unidad'] ?? sr['Unidad'], 1);
-        if (!mapaSemanasPorUnidad[uNum]) mapaSemanasPorUnidad[uNum] = [];
-        
-        const tagsRaw = (sr['tags_metodologias'] || sr['tags'] || sr['DUA'] || '').toString().trim();
-        const tagsArr = tagsRaw ? tagsRaw.split(',').map(t => t.trim()).filter(Boolean) : [];
+        const rawUNum = obtenerCampoExcelPlan(sr, 'numero_unidad', 'Numero Unidad', 'Unidad', 'N_Unidad');
+        const temaVal = String(obtenerCampoExcelPlan(sr, 'tema', 'Tema', 'Contenido', 'Objetivo de clase') ?? '').trim();
+        const oasSemRaw = String(obtenerCampoExcelPlan(sr, 'oas_a_desarrollar', 'OAs a desarrollar', 'oas_semana', 'OAs', 'Objetivos') ?? '').trim();
+        if (rawUNum === undefined && !temaVal && !oasSemRaw) continue;
 
-        const oasSemRaw = (sr['oas_a_desarrollar'] || sr['OAs a desarrollar'] || sr['oas_semana'] || sr['OAs'] || '').toString().trim();
-        const oasSemArr = oasSemRaw ? oasSemRaw.split(',').map(o => o.trim()).filter(Boolean) : [];
-        const actLegacy = (sr['actividades'] || sr['Actividades'] || oasSemRaw || '').toString().trim();
+        const uNum = extraerNumeroUnidadFlexible(rawUNum, 1);
+        if (!mapaSemanasPorUnidad[uNum]) {
+            mapaSemanasPorUnidad[uNum] = [];
+            metaSemanasPorUnidad[uNum] = { oas: new Set(), oahs: new Set(), tags: new Set() };
+        }
+
+        const tagsRaw = String(obtenerCampoExcelPlan(sr, 'tags_metodologias', 'tags_dua', 'tags', 'DUA', 'Metodologias') ?? '').trim();
+        const tagsArr = tagsRaw ? tagsRaw.split(/[,;|]+/).map(t => t.trim()).filter(Boolean) : [];
+        tagsArr.forEach(t => metaSemanasPorUnidad[uNum].tags.add(t));
+
+        const { oasContenido, oasHabilidades } = separarCodigosOAyOAHPlan(oasSemRaw);
+        oasContenido.forEach(c => metaSemanasPorUnidad[uNum].oas.add(c));
+        oasHabilidades.forEach(h => metaSemanasPorUnidad[uNum].oahs.add(h));
+
+        const oasSemanaFinal = oasContenido.length > 0 ? oasContenido : oasHabilidades;
+        const actCol = obtenerCampoExcelPlan(sr, 'actividades', 'Actividades', 'Actividades formativas');
+        const actLegacy = String(actCol !== undefined ? actCol : oasSemRaw).trim();
+        const semRaw = obtenerCampoExcelPlan(sr, 'semana', 'Semana', 'N_Semana');
+        const fIniSem = normalizarFechaExcelPlan(obtenerCampoExcelPlan(sr, 'fecha_inicio', 'Fecha Inicio'));
+        const fFinSem = normalizarFechaExcelPlan(obtenerCampoExcelPlan(sr, 'fecha_fin', 'Fecha Fin'));
 
         mapaSemanasPorUnidad[uNum].push({
-            semana: parseInt(sr['semana'] || sr['Semana']) || (mapaSemanasPorUnidad[uNum].length + 1),
-            fecha_inicio: (sr['fecha_inicio'] || sr['Fecha Inicio'] || '').toString().trim(),
-            fecha_fin: (sr['fecha_fin'] || sr['Fecha Fin'] || '').toString().trim(),
-            tema: (sr['tema'] || sr['Tema'] || sr['Contenido'] || '').toString().trim(),
-            oas_semana: oasSemArr,
+            semana: parseInt(semRaw, 10) || (mapaSemanasPorUnidad[uNum].length + 1),
+            fecha_inicio: fIniSem,
+            fecha_fin: fFinSem,
+            tema: temaVal,
+            oas_semana: oasSemanaFinal,
             actividades_formativas: actLegacy,
-            recursos: (sr['recursos'] || sr['Recursos'] || '').toString().trim(),
+            recursos: String(obtenerCampoExcelPlan(sr, 'recursos', 'Recursos', 'Materiales') ?? '').trim(),
             tags: tagsArr,
             dividir_clases: false,
             clases: []
         });
     }
 
+    // Consolidar filas de Unidades (evitando duplicados si vienen varias filas por unidad)
+    const unidadesConsolidadas = new Map();
+    const ordenUnidades = [];
+    for (const ur of unidadesRows) {
+        const rawNumU = obtenerCampoExcelPlan(ur, 'numero_unidad', 'Numero Unidad', 'Unidad', 'N_Unidad');
+        const rawNombreU = obtenerCampoExcelPlan(ur, 'nombre_unidad', 'Nombre de la Unidad', 'Nombre Unidad', 'Nombre', 'Titulo');
+        if (rawNumU === undefined && rawNombreU === undefined) continue;
+
+        const numU = extraerNumeroUnidadFlexible(rawNumU, ordenUnidades.length + 1);
+        const nombreU = String(rawNombreU ?? `Unidad ${numU}`).trim() || `Unidad ${numU}`;
+        const semRaw = obtenerCampoExcelPlan(ur, 'semestre', 'Semestre');
+        const semestre = parseInt(semRaw, 10) || (numU > 2 ? 2 : 1);
+        const fInicio = normalizarFechaExcelPlan(obtenerCampoExcelPlan(ur, 'fecha_inicio', 'Fecha Inicio'));
+        const fFin = normalizarFechaExcelPlan(obtenerCampoExcelPlan(ur, 'fecha_fin', 'Fecha Fin'));
+        const horasRaw = obtenerCampoExcelPlan(ur, 'horas_estimadas', 'Horas estimadas', 'Horas');
+        const horas = parseInt(horasRaw, 10) || 38;
+
+        const oasRaw = String(obtenerCampoExcelPlan(ur, 'oas_codigos', 'OAs_Codigos', 'OAs', 'Codigos OA', 'Codigo_OA') ?? '').trim();
+        const { oasContenido, oasHabilidades } = separarCodigosOAyOAHPlan(oasRaw);
+
+        const habsCol = String(obtenerCampoExcelPlan(ur, 'habilidades', 'Habilidades') ?? '').trim();
+        const habs = habsCol || oasHabilidades.join(', ');
+        const indicadoresCol = String(obtenerCampoExcelPlan(ur, 'indicadores_evaluacion', 'Indicadores de evaluacion', 'Indicadores') ?? '').trim();
+        const actitudesCol = String(obtenerCampoExcelPlan(ur, 'actitudes', 'Actitudes') ?? '').trim();
+        const instrumentosCol = String(obtenerCampoExcelPlan(ur, 'instrumentos_evaluacion', 'Instrumentos de evaluacion', 'Instrumentos') ?? '').trim();
+
+        const tagsRaw = String(obtenerCampoExcelPlan(ur, 'tags_dua', 'tags', 'DUA', 'Metodologias') ?? '').trim();
+        const tagsArr = tagsRaw ? tagsRaw.split(/[,;|]+/).map(t => t.trim()).filter(Boolean) : [];
+        const tipoCol = obtenerCampoExcelPlan(ur, 'tipo_unidad', 'Tipo Unidad');
+        const tipoUnidad = String(tipoCol ?? (numU === 0 ? 'diagnostico' : 'estandar')).trim() || 'estandar';
+
+        if (!unidadesConsolidadas.has(numU)) {
+            ordenUnidades.push(numU);
+            unidadesConsolidadas.set(numU, {
+                numU,
+                nombreU,
+                semestre,
+                fInicio,
+                fFin,
+                horas,
+                oasSet: new Set(oasContenido),
+                habsList: habs ? [habs] : [],
+                indicadoresList: indicadoresCol ? [indicadoresCol] : [],
+                actitudesList: actitudesCol ? [actitudesCol] : [],
+                instrumentosList: instrumentosCol ? [instrumentosCol] : [],
+                tagsSet: new Set(tagsArr),
+                tipoUnidad
+            });
+        } else {
+            const prev = unidadesConsolidadas.get(numU);
+            oasContenido.forEach(c => prev.oasSet.add(c));
+            if (habs && !prev.habsList.includes(habs)) prev.habsList.push(habs);
+            if (indicadoresCol && !prev.indicadoresList.includes(indicadoresCol)) prev.indicadoresList.push(indicadoresCol);
+            if (actitudesCol && !prev.actitudesList.includes(actitudesCol)) prev.actitudesList.push(actitudesCol);
+            if (instrumentosCol && !prev.instrumentosList.includes(instrumentosCol)) prev.instrumentosList.push(instrumentosCol);
+            tagsArr.forEach(t => prev.tagsSet.add(t));
+            if (!prev.fInicio && fInicio) prev.fInicio = fInicio;
+            if (!prev.fFin && fFin) prev.fFin = fFin;
+        }
+    }
+
+    // Incorporar automáticamente unidades presentes en la hoja Semanas que no hayan sido declaradas en la hoja Unidades (ej: Unidad 5 de profundización)
+    const numsSemanas = Object.keys(mapaSemanasPorUnidad).map(n => parseInt(n, 10)).sort((a, b) => a - b);
+    for (const uNum of numsSemanas) {
+        if (unidadesConsolidadas.has(uNum)) continue;
+        const sems = mapaSemanasPorUnidad[uNum] || [];
+        if (sems.length === 0) continue;
+        const fechasIni = sems.map(s => s.fecha_inicio).filter(Boolean).sort();
+        const fechasFin = sems.map(s => s.fecha_fin).filter(Boolean).sort();
+        const meta = metaSemanasPorUnidad[uNum] || { oas: new Set(), oahs: new Set(), tags: new Set() };
+        const tituloAuto = uNum === 0
+            ? 'Unidad 0: Diagnóstico y activación de conocimientos previos'
+            : `Unidad ${uNum}: Profundización y síntesis`;
+        ordenUnidades.push(uNum);
+        unidadesConsolidadas.set(uNum, {
+            numU: uNum,
+            nombreU: tituloAuto,
+            semestre: uNum <= 2 ? 1 : 2,
+            fInicio: fechasIni[0] || '',
+            fFin: fechasFin[fechasFin.length - 1] || '',
+            horas: Math.max(6, sems.length * 6),
+            oasSet: meta.oas,
+            habsList: meta.oahs.size > 0 ? [Array.from(meta.oahs).join(', ')] : [],
+            indicadoresList: [],
+            actitudesList: [],
+            instrumentosList: [],
+            tagsSet: meta.tags,
+            tipoUnidad: uNum === 0 ? 'diagnostico' : 'estandar'
+        });
+    }
+
+    ordenUnidades.sort((a, b) => a - b);
+
     // Limpiar unidades anteriores de esta planificación
     await queryRun(`DELETE FROM planificaciones_unidades WHERE planificacion_id = ?`, [planId]);
 
     let unidadesCreadas = 0;
-    for (const ur of unidadesRows) {
-        const numU = parseNumeroUnidad(ur['numero_unidad'] ?? ur['Unidad'], unidadesCreadas + 1);
-        const nombreU = (ur['nombre_unidad'] || ur['Nombre'] || `Unidad ${numU}`).toString().trim();
-        const semestre = parseInt(ur['semestre'] || ur['Semestre']) || (numU > 2 ? 2 : 1);
-        const fInicio = (ur['fecha_inicio'] || ur['Fecha Inicio'] || '').toString().trim();
-        const fFin = (ur['fecha_fin'] || ur['Fecha Fin'] || '').toString().trim();
-        const horas = parseInt(ur['horas_estimadas'] || ur['Horas']) || 38;
-
-        const oasRaw = (ur['oas_codigos'] || ur['OAs'] || '').toString().trim();
-        const oasArr = oasRaw ? oasRaw.split(',').map(o => o.trim()).filter(Boolean) : [];
-
-        const habs = (ur['habilidades'] || ur['Habilidades'] || '').toString().trim();
-        const tagsRaw = (ur['tags_dua'] || ur['tags'] || ur['DUA'] || '').toString().trim();
-        const tagsArr = tagsRaw ? tagsRaw.split(',').map(t => t.trim()).filter(Boolean) : [];
-
+    for (const numU of ordenUnidades) {
+        const u = unidadesConsolidadas.get(numU);
         const semanasDeEstaUnidad = mapaSemanasPorUnidad[numU] || [];
-        const tipoUnidad = (ur['tipo_unidad'] || ur['Tipo Unidad'] || (numU === 0 ? 'diagnostico' : 'estandar')).toString().trim() || 'estandar';
+        const meta = metaSemanasPorUnidad[numU];
+        if (u.tagsSet.size === 0 && meta && meta.tags.size > 0) {
+            meta.tags.forEach(t => u.tagsSet.add(t));
+        }
 
         await queryRun(`
             INSERT INTO planificaciones_unidades (
                 planificacion_id, numero_unidad, nombre_unidad, semestre,
                 fecha_inicio, fecha_fin, horas_estimadas, oas_seleccionados,
-                habilidades, desglose_semanal, orden, tipo_unidad
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                habilidades, actitudes, indicadores_evaluacion, instrumentos_evaluacion,
+                desglose_semanal, orden, tags, tipo_unidad
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `, [
-            planId, numU, nombreU, semestre,
-            fInicio, fFin, horas, JSON.stringify(oasArr),
-            habs, JSON.stringify(semanasDeEstaUnidad), unidadesCreadas + 1, tipoUnidad
+            planId,
+            u.numU,
+            u.nombreU,
+            u.semestre,
+            u.fInicio,
+            u.fFin,
+            u.horas,
+            JSON.stringify(Array.from(u.oasSet)),
+            u.habsList.join('\n'),
+            u.actitudesList.join('\n'),
+            u.indicadoresList.join('\n'),
+            u.instrumentosList.join(', '),
+            JSON.stringify(semanasDeEstaUnidad),
+            unidadesCreadas + 1,
+            JSON.stringify(Array.from(u.tagsSet)),
+            u.tipoUnidad
         ]);
         unidadesCreadas++;
     }
