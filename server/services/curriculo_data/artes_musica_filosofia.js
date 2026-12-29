@@ -399,11 +399,11 @@ registrarPlan('2° BASICO', 'ARTES VISUALES', {
         descripcion: 'Explicar sus preferencias frente al trabajo de arte personal y de sus pares, usando elementos del lenguaje visual.'
     }
 }, [
-    [1, 'Unidad 1: El entorno natural y la fantasía', [
+    [1, 'Unidad 1: El paisaje y las personas del entorno', [
         ['OA 01', [
-            'Crean pinturas y dibujos inspirados en paisajes chilenos (norte, centro, sur) y en la figura humana en movimiento.',
-            'Representan elementos naturales de Chile combinando observación real con seres o escenarios fantásticos.',
-            'Observan proporciones básicas y posturas de la figura humana para incorporarlas en escenas del entorno natural.'
+            'Crean pinturas y dibujos inspirados en paisajes chilenos (norte, centro, sur) y en las personas de su entorno cercano.',
+            'Representan elementos naturales y personas del entorno combinando observación directa con imaginación visual.',
+            'Observan posturas y actividades de personas del entorno para incorporarlas en composiciones de paisajes chilenos.'
         ]],
         ['OA 02', [
             'Aplican líneas verticales, horizontales, diagonales, espirales y quebradas en composiciones del entorno natural.',
@@ -411,44 +411,17 @@ registrarPlan('2° BASICO', 'ARTES VISUALES', {
             'Combinan líneas rectas horizontales y verticales para estructurar elementos del paisaje chileno.'
         ]],
         ['OA 03', [
-            'Experimentan con témpera, acuarela, papeles y herramientas de corte en representaciones de paisajes reales e imaginarios.',
+            'Experimentan con témpera, acuarela, papeles y herramientas de corte en representaciones de paisajes y personas del entorno.',
             'Exploran técnicas de aguada o veladura simple con pinceles de distintos tamaños en trabajos sobre la naturaleza.',
-            'Integran dibujo digital básico o collage con papeles pintados para expresar ideas de fantasía.'
+            'Integran dibujo digital básico o collage con papeles pintados para representar escenas de su localidad.'
         ]],
         ['OA 04', [
             'Explican oralmente o mediante dibujos las sensaciones que les producen paisajes de pintores chilenos.',
-            'Describen detalles de obras fantásticas y paisajes chilenos señalando qué elementos llaman más su atención.',
+            'Describen detalles de retratos y paisajes chilenos señalando qué elementos llaman más su atención.',
             'Comunican sus impresiones sobre la postura y movimiento de figuras humanas en obras observadas.'
         ]]
     ]],
-    [2, 'Unidad 2: Las emociones y la vida cotidiana', [
-        ['OA 01', [
-            'Representan personajes típicos, oficios y escenas cotidianas de Chile en trabajos bidimensionales y tridimensionales.',
-            'Observan obras costumbristas chilenas y latinoamericanas para crear escenas de mercados, plazas o barrios.',
-            'Retratan personas de su comunidad destacando gestos y vestimentas propias de sus actividades.'
-        ]],
-        ['OA 02', [
-            'Obtienen colores secundarios a partir de la mezcla de primarios y los aplican con intención expresiva.',
-            'Experimentan distintas proporciones al mezclar rojo, amarillo y azul para lograr verdes, naranjas y violetas.',
-            'Asocian colores primarios y secundarios a estados de ánimo en representaciones de situaciones cotidianas.'
-        ]],
-        ['OA 03', [
-            'Modelan figuras humanas expresivas utilizando greda, pastas de modelar y herramientas como estecas o miretes.',
-            'Emplean técnicas de unión segura y texturado superficial en esculturas pequeñas sobre oficios o emociones.',
-            'Expresan ideas sobre la vida diaria mediante pinturas, collages textiles y dibujos digitales.'
-        ]],
-        ['OA 04', [
-            'Comunican lo que sienten y piensan frente a retratos y escenas costumbristas del arte chileno y latinoamericano.',
-            'Explican qué emociones transmiten los personajes observados relacionándolas con gestos y colores de la obra.',
-            'Comparten por medios orales o escritos breves interpretaciones sobre la vida cotidiana representada en el arte.'
-        ]],
-        ['OA 05', [
-            'Explican qué trabajos propios o de sus pares logran mayor expresividad según el uso de colores primarios y secundarios.',
-            'Señalan aspectos logrados en la representación de emociones y gestos de las figuras trabajadas en clases.',
-            'Justifican sus preferencias frente a composiciones propias y ajenas valorando el esfuerzo creativo.'
-        ]]
-    ]],
-    [3, 'Unidad 3: Diversos procedimientos, materiales y formas de expresión', [
+    [2, 'Unidad 2: Patrimonio cultural de Chile', [
         ['OA 01', [
             'Crean obras visuales basadas en fiestas tradicionales, artesanías y patrimonio cultural de las regiones de Chile.',
             'Observan máscaras, textiles y cerámicas patrimoniales chilenas para proponer diseños visuales propios.',
@@ -475,7 +448,34 @@ registrarPlan('2° BASICO', 'ARTES VISUALES', {
             'Reconocen ideas originales en la combinación de materiales realizada por sus compañeros.'
         ]]
     ]],
-    [4, 'Unidad 4: Temáticas diversas; texturas visuales y táctiles', [
+    [3, 'Unidad 3: Figura humana y paisajes de Chile', [
+        ['OA 01', [
+            'Representan la figura humana, oficios y paisajes regionales de Chile en trabajos bidimensionales y tridimensionales.',
+            'Observan obras costumbristas y paisajistas chilenas y latinoamericanas para crear escenas de distintas zonas del país.',
+            'Retratan figuras humanas en paisajes urbanos y rurales de Chile destacando gestos, posturas y vestimentas.'
+        ]],
+        ['OA 02', [
+            'Obtienen colores secundarios a partir de la mezcla de primarios y los aplican con intención expresiva en paisajes.',
+            'Experimentan distintas proporciones al mezclar rojo, amarillo y azul para lograr verdes, naranjas y violetas.',
+            'Asocian colores primarios y secundarios a climas y atmósferas en representaciones de paisajes y figuras humanas.'
+        ]],
+        ['OA 03', [
+            'Modelan figuras humanas expresivas utilizando greda, pastas de modelar y herramientas como estecas o miretes.',
+            'Emplean técnicas de unión segura y texturado superficial en esculturas pequeñas sobre personas y oficios de Chile.',
+            'Expresan ideas sobre los paisajes de Chile mediante pinturas, collages textiles y dibujos digitales.'
+        ]],
+        ['OA 04', [
+            'Comunican lo que sienten y piensan frente a figuras humanas y paisajes del arte chileno y latinoamericano.',
+            'Explican qué sensaciones transmiten los personajes y paisajes observados relacionándolas con gestos y colores de la obra.',
+            'Comparten por medios orales o escritos breves interpretaciones sobre obras de artistas chilenos.'
+        ]],
+        ['OA 05', [
+            'Explican qué trabajos propios o de sus pares logran mayor expresividad según el uso de colores primarios y secundarios.',
+            'Señalan aspectos logrados en la representación de la figura humana y el paisaje en los trabajos de clases.',
+            'Justifican sus preferencias frente a composiciones propias y ajenas valorando el esfuerzo creativo.'
+        ]]
+    ]],
+    [4, 'Unidad 4: Diversas actividades, paisajes e ideas', [
         ['OA 01', [
             'Elaboran proyectos visuales combinando la observación de fauna chilena y obras de arte universal.',
             'Crean composiciones temáticas integrando observaciones del entorno natural, cultural y artístico trabajadas durante el año.',

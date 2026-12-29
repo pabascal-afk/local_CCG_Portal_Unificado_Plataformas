@@ -8,7 +8,7 @@
 const path = require('path');
 const xlsx = require('xlsx');
 
-const CURRICULO_SEED_VERSION = '2026.11-MINEDUC-OAH-E-INDICADORES-COMPLETOS';
+const CURRICULO_SEED_VERSION = '2026.12-MINEDUC-AUDITORIA-EXHAUSTIVA';
 
 const {
   obtenerHabilidadesOficiales: obtenerHabilidadesMapper,

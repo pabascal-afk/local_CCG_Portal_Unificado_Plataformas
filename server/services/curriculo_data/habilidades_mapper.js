@@ -493,14 +493,15 @@ function vincularHabilidadesPlanYOAs(asignaturaNorm, nivelNorm, objetivos = []) 
       for (const w of palabras) {
         if (descOA.includes(w.slice(0, 6))) afinidad += 2;
       }
-      // Preferir OAs con menos habilidades cargadas para mantener equilibrio
+      // Preferir OAs con menos habilidades cargadas para mantener equilibrio (1 a 6 máx por OA)
       const actuales = (habsPorCodigoOA.get(oa.codigo) || []).length;
-      afinidad -= actuales * 0.5;
+      afinidad -= actuales * 3.5;
       return { oa, afinidad, idx };
     });
 
     candidatos.sort((a, b) => (b.afinidad - a.afinidad) || (a.idx - b.idx));
-    const elegidos = candidatos.filter(c => c.afinidad > -5).slice(0, Math.min(2, candidatos.length));
+    const cantVincular = oasUnicos.length <= 8 ? 1 : 2;
+    const elegidos = candidatos.filter(c => c.afinidad > -20).slice(0, Math.min(cantVincular, candidatos.length));
     for (const el of (elegidos.length ? elegidos : [candidatos[0]])) {
       const lista = habsPorCodigoOA.get(el.oa.codigo) || [];
       if (!lista.includes(h.codigo)) {
