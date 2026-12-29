@@ -1430,6 +1430,22 @@
             <div id="editorBotonesAlertaEliminacion" class="d-flex gap-2"></div>
           </div>
 
+          <!-- Alerta de Programa Curricular o Unidades Desalineadas -->
+          <div id="editorAlertaCurriculoDesalineado" class="alert alert-warning py-2 px-3 d-none align-items-center justify-content-between mb-3 border border-warning shadow-sm">
+            <div class="d-flex align-items-center gap-2 small">
+              <i class="bi bi-journal-medical fs-5 text-warning-emphasis"></i>
+              <div id="editorTextoAlertaCurriculoDesalineado" class="text-dark"></div>
+            </div>
+            <div class="d-flex flex-wrap gap-2 ms-2">
+              <button type="button" class="btn btn-sm btn-warning text-dark fw-semibold" onclick="cargarUnidadesOficialesPlanActual()">
+                <i class="bi bi-magic me-1"></i>Actualizar Unidades y OAs Oficiales
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-dark" onclick="abrirModalVincularCurriculoPlan()">
+                <i class="bi bi-sliders me-1"></i>Cambiar Programa
+              </button>
+            </div>
+          </div>
+
           <!-- Banner Destacado de Hitos y Orientaciones Pedagógicas UTP -->
           <div id="bannerHitosVigentesPlan" class="mb-3 d-none"></div>
 
@@ -1479,6 +1495,12 @@
                   <div class="col-md-3">
                     <label class="form-label small fw-semibold">Docente Responsable</label>
                     <input type="text" id="inputPlanDocente" class="form-control form-control-sm">
+                  </div>
+                  <div class="col-12">
+                    <label class="form-label small fw-semibold">Programa Curricular Vinculado (OAs, Unidades, Habilidades e Indicadores Oficiales)</label>
+                    <div id="panelProgramaCurricularPlanAnual" class="p-3 bg-light rounded border d-flex justify-content-between align-items-center flex-wrap gap-2">
+                      <div class="small text-muted">Cargando programa curricular...</div>
+                    </div>
                   </div>
                   <div class="col-12">
                     <label class="form-label small fw-semibold">Docentes Colaboradores (Equipo / Co-docencia)</label>
@@ -1795,13 +1817,23 @@
         <div class="modal-body">
           <div class="mb-3">
             <label class="form-label small fw-semibold">Curso</label>
-            <select id="selectNuevoCurso" class="form-select form-select-sm"></select>
+            <select id="selectNuevoCurso" class="form-select form-select-sm" onchange="actualizarSugerenciaCurriculoNuevaPlan()"></select>
           </div>
           <div class="mb-3">
             <label class="form-label small fw-semibold">Asignatura</label>
-            <select id="selectNuevaAsignatura" class="form-select form-select-sm"></select>
+            <select id="selectNuevaAsignatura" class="form-select form-select-sm" onchange="actualizarSugerenciaCurriculoNuevaPlan()"></select>
           </div>
           <div class="mb-3">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <label class="form-label small fw-semibold mb-0">Programa Curricular Oficial (Unidades y OAs)</label>
+              <span class="badge bg-primary-subtle text-primary border" style="font-size: 0.68rem;" id="badgeModoCurriculoNuevaPlan">Auto-detectado</span>
+            </div>
+            <select id="selectNuevoPlanCurricular" class="form-select form-select-sm" onchange="onCambioSelectNuevoPlanCurricular()">
+              <option value="auto">Auto-detectar según Curso y Asignatura</option>
+            </select>
+            <div id="ayudaNuevoPlanCurricular" class="form-text small mt-1"></div>
+          </div>
+          <div class="mb-2">
             <label class="form-label small fw-semibold">Título Inicial</label>
             <input type="text" id="inputNuevoTitulo" class="form-control form-control-sm" placeholder="Planificación Anual Matemática 3° Básico A (2026)">
           </div>
@@ -1810,6 +1842,74 @@
           <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancelar</button>
           <button type="button" class="btn btn-sm btn-primary" onclick="crearPlanificacionSubmit()">
             Crear Planificación
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================================================== -->
+  <!-- MODAL: VINCULAR / CAMBIAR PROGRAMA CURRICULAR DEL PLAN         -->
+  <!-- ============================================================== -->
+  <div class="modal fade" id="modalVincularCurriculoPlan" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content shadow">
+        <div class="modal-header bg-dark text-white py-2 px-3">
+          <div>
+            <h6 class="modal-title fw-bold mb-0"><i class="bi bi-journal-bookmark-fill text-info me-2"></i>Vincular o Cambiar Programa Curricular</h6>
+            <div class="small text-white-50" id="subtituloModalVincularCurriculo">Curso • Asignatura</div>
+          </div>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-2 mb-2">
+            <div class="col-md-5">
+              <label class="form-label small fw-semibold mb-1">Filtrar por Nivel</label>
+              <select id="filtroNivelVincularCurriculo" class="form-select form-select-sm" onchange="renderizarOpcionesVincularCurriculo()">
+                <option value="todos">Todos los niveles</option>
+                <option value="1° Básico">1° Básico</option>
+                <option value="2° Básico">2° Básico</option>
+                <option value="3° Básico">3° Básico</option>
+                <option value="4° Básico">4° Básico</option>
+                <option value="5° Básico">5° Básico</option>
+                <option value="6° Básico">6° Básico</option>
+                <option value="7° Básico">7° Básico</option>
+                <option value="8° Básico">8° Básico</option>
+                <option value="I° Medio">I° Medio</option>
+                <option value="II° Medio">II° Medio</option>
+                <option value="III° Medio">III° Medio</option>
+                <option value="IV° Medio">IV° Medio</option>
+              </select>
+            </div>
+            <div class="col-md-7">
+              <label class="form-label small fw-semibold mb-1">Buscar Asignatura o Electivo</label>
+              <input type="text" id="inputBuscarAsigVincularCurriculo" class="form-control form-control-sm" placeholder="Ej: Matemática, Límites, Biología Celular, Música..." oninput="renderizarOpcionesVincularCurriculo()">
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label small fw-semibold mb-1">Seleccionar Programa del Catálogo</label>
+            <select id="selectProgramaVincularCurriculo" class="form-select form-select-sm" size="8" onchange="actualizarPreviewVincularCurriculo()"></select>
+          </div>
+
+          <div id="previewUnidadesVincularCurriculo" class="p-3 bg-light rounded border small mb-3">
+            Seleccione un programa para previsualizar sus unidades y Objetivos de Aprendizaje.
+          </div>
+
+          <div class="form-check p-3 rounded border bg-primary-subtle border-primary-subtle">
+            <input class="form-check-input ms-0 me-2" type="checkbox" id="chkRecargarUnidadesAlVincular">
+            <label class="form-check-label small fw-semibold text-dark" for="chkRecargarUnidadesAlVincular">
+              Actualizar ahora los títulos de las 4 Unidades, OAs, Habilidades e Indicadores con este programa
+            </label>
+            <div class="text-secondary small mt-1" style="font-size: 0.76rem;">
+              Conserva intactas todas las semanas, sesiones de clases y adecuaciones DUA que ya hayas redactado.
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="button" class="btn btn-sm btn-primary fw-semibold" id="btnGuardarVinculoCurriculo" onclick="guardarVinculoCurricularPlanSubmit()">
+            <i class="bi bi-check2-circle me-1"></i>Guardar Vínculo Curricular
           </button>
         </div>
       </div>
@@ -3459,6 +3559,10 @@
     let modalEditorObj = null;
     let modalOAsObj = null;
     let modalNuevaPlanObj = null;
+    let modalVincularCurriculoObj = null;
+    let catalogoPlanesCurricularesCache = [];
+    let catalogoPlanesCacheAnio = null;
+    let sugerenciaAutoProgramaActual = null;
     let modalCheckpointObj = null;
     let modalClonarVincularObj = null;
     let modalSelectorTagsObj = null;
@@ -3614,6 +3718,15 @@
       modalEditorObj = new bootstrap.Modal(document.getElementById('modalEditorPlan'));
       modalOAsObj = new bootstrap.Modal(document.getElementById('modalSelectorOAs'));
       modalNuevaPlanObj = new bootstrap.Modal(document.getElementById('modalNuevaPlan'));
+      const elModalVincCurr = document.getElementById('modalVincularCurriculoPlan');
+      if (elModalVincCurr) {
+        modalVincularCurriculoObj = new bootstrap.Modal(elModalVincCurr);
+        elModalVincCurr.addEventListener('hidden.bs.modal', () => {
+          if (document.getElementById('modalEditorPlan')?.classList.contains('show')) {
+            document.body.classList.add('modal-open');
+          }
+        });
+      }
       modalCheckpointObj = new bootstrap.Modal(document.getElementById('modalCheckpoint'));
       modalClonarVincularObj = new bootstrap.Modal(document.getElementById('modalClonarVincular'));
       modalSelectorTagsObj = new bootstrap.Modal(document.getElementById('modalSelectorTags'));
@@ -4861,18 +4974,9 @@
         planActivo = await res.json();
         Swal.close();
 
-        // Render datos de cabecera
+        // Render datos de cabecera y estado del programa curricular vinculado
         document.getElementById('editorTituloPlan').innerText = planActivo.titulo;
-        const badgePlanPropioHeader = (planActivo.plan_curricular && planActivo.plan_curricular.tipo === 'PROPIO')
-          ? `<span class="badge ${planActivo.plan_curricular.excluir_oas_mineduc ? 'bg-warning text-dark' : 'bg-info text-dark'} ms-2" title="${planActivo.plan_curricular.excluir_oas_mineduc ? 'Plan Propio Institucional Exclusivo (Suplanta MINEDUC)' : 'Plan Propio Institucional Complementario'}">
-              <i class="bi bi-shield-check me-1"></i>${escapeHtml(planActivo.plan_curricular.descripcion || planActivo.plan_curricular.nombre || 'Plan Propio')}${planActivo.plan_curricular.excluir_oas_mineduc ? ' (Suplanta MINEDUC)' : ''}
-            </span>`
-          : '';
-        document.getElementById('editorSubtituloPlan').innerHTML = `
-          <span>${planActivo.curso} • ${planActivo.asignatura} • Año Escolar ${planActivo.anio}</span>
-          ${(planActivo.cursos_vinculados && planActivo.cursos_vinculados.length > 0) ? `<span class="badge badge-vinculado ms-2"><i class="bi bi-people me-1"></i>+${planActivo.cursos_vinculados.length} vinculado(s)</span>` : ''}
-          ${badgePlanPropioHeader}
-        `;
+        renderizarEstadoCurricularPlanActivo();
         
         const bEstado = document.getElementById('editorBadgeEstado');
         if (planActivo.estado === 'Visada') {
@@ -7290,16 +7394,387 @@
       });
     }
 
+    async function obtenerCatalogoPlanesCurricularesUI(forzar = false) {
+      const anio = (planActivo && planActivo.anio) ? planActivo.anio : (anioActivo || 2026);
+      if (!forzar && catalogoPlanesCacheAnio === anio && Array.isArray(catalogoPlanesCurricularesCache) && catalogoPlanesCurricularesCache.length > 0) {
+        return catalogoPlanesCurricularesCache;
+      }
+      try {
+        const res = await fetch(`/api/planificacion/curriculo/planes?anio=${encodeURIComponent(anio)}`);
+        if (!res.ok) return [];
+        const rows = await res.json();
+        catalogoPlanesCurricularesCache = (rows || []).map(r => {
+          let unidades = [];
+          try {
+            unidades = typeof r.unidades_oficiales === 'string'
+              ? JSON.parse(r.unidades_oficiales || '[]')
+              : (r.unidades_oficiales || []);
+          } catch (e) {
+            unidades = [];
+          }
+          return { ...r, unidades_oficiales_arr: Array.isArray(unidades) ? unidades : [] };
+        });
+        catalogoPlanesCacheAnio = anio;
+        return catalogoPlanesCurricularesCache;
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function renderizarEstadoCurricularPlanActivo() {
+      if (!planActivo) return;
+      const pc = planActivo.plan_curricular || null;
+      const oasCount = Array.isArray(planActivo.oas_disponibles) ? planActivo.oas_disponibles.length : 0;
+      const desalineado = Boolean(planActivo.vinculo_curricular_desalineado);
+      const unidadesDesalineadas = Boolean(planActivo.unidades_desalineadas_con_curriculo);
+
+      let badgeCurriculoHeader = '';
+      if (pc) {
+        if (pc.tipo === 'PROPIO') {
+          const nomPropio = pc.descripcion || pc.asignatura || 'Plan Propio';
+          badgeCurriculoHeader = `
+            <span class="badge ${pc.excluir_oas_mineduc ? 'bg-warning text-dark' : 'bg-info text-dark'} ms-1 cursor-pointer" onclick="abrirModalVincularCurriculoPlan()" title="Clic para cambiar o re-vincular el programa curricular">
+              <i class="bi bi-shield-check me-1"></i>${escapeHtml(nomPropio)} • ${escapeHtml(pc.nivel)} (${oasCount} OAs) <i class="bi bi-pencil-square ms-1"></i>
+            </span>`;
+        } else {
+          badgeCurriculoHeader = `
+            <span class="badge ${desalineado ? 'bg-warning text-dark' : 'bg-info-subtle text-info-emphasis border border-info-subtle'} ms-1 cursor-pointer" onclick="abrirModalVincularCurriculoPlan()" title="Programa curricular MINEDUC activo — Clic para cambiar programa">
+              <i class="bi ${desalineado ? 'bi-exclamation-triangle-fill' : 'bi-journal-bookmark-fill'} me-1"></i>Currículo: ${escapeHtml(pc.asignatura)} • ${escapeHtml(pc.nivel)} (${oasCount} OAs) <i class="bi bi-pencil-square ms-1"></i>
+            </span>`;
+        }
+      } else {
+        badgeCurriculoHeader = `
+          <span class="badge bg-secondary-subtle text-secondary-emphasis border ms-1 cursor-pointer" onclick="abrirModalVincularCurriculoPlan()" title="Sin programa curricular vinculado — Clic para vincular un programa oficial o Plan Propio">
+            <i class="bi bi-link-45deg me-1"></i>Sin programa curricular (Taller/Libre) • Vincular
+          </span>`;
+      }
+
+      const subEl = document.getElementById('editorSubtituloPlan');
+      if (subEl) {
+        subEl.innerHTML = `
+          <span>${escapeHtml(planActivo.curso)} • ${escapeHtml(planActivo.asignatura)} • Año Escolar ${escapeHtml(planActivo.anio)}</span>
+          ${(planActivo.cursos_vinculados && planActivo.cursos_vinculados.length > 0) ? `<span class="badge badge-vinculado ms-1"><i class="bi bi-people me-1"></i>+${planActivo.cursos_vinculados.length} vinculado(s)</span>` : ''}
+          ${badgeCurriculoHeader}
+        `;
+      }
+
+      // Alerta superior si las unidades o el vínculo están desalineados
+      const alertaDes = document.getElementById('editorAlertaCurriculoDesalineado');
+      const txtAlertaDes = document.getElementById('editorTextoAlertaCurriculoDesalineado');
+      if (alertaDes && txtAlertaDes) {
+        if (unidadesDesalineadas && pc) {
+          alertaDes.classList.remove('d-none');
+          alertaDes.classList.add('d-flex');
+          txtAlertaDes.innerHTML = `<strong>Unidades con OAs de otro nivel/programa detectadas:</strong> El programa vinculado es <strong>${escapeHtml(pc.asignatura)} • ${escapeHtml(pc.nivel)}</strong>, pero tus unidades conservan objetivos cargados desde otro programa. Actualízalas en 1 clic (conservando tus semanas).`;
+        } else if (desalineado && pc) {
+          alertaDes.classList.remove('d-none');
+          alertaDes.classList.add('d-flex');
+          txtAlertaDes.innerHTML = `<strong>Revisa el programa vinculado:</strong> Esta planificación de <strong>${escapeHtml(planActivo.curso)}</strong> está vinculada al programa <strong>${escapeHtml(pc.asignatura)} • ${escapeHtml(pc.nivel)}</strong>.`;
+        } else {
+          alertaDes.classList.add('d-none');
+          alertaDes.classList.remove('d-flex');
+        }
+      }
+
+      // Panel en Pestaña 1 (Plan Anual)
+      const panelAnual = document.getElementById('panelProgramaCurricularPlanAnual');
+      if (panelAnual) {
+        if (pc) {
+          const unidadesOf = Array.isArray(planActivo.unidades_oficiales) && planActivo.unidades_oficiales.length > 0
+            ? planActivo.unidades_oficiales
+            : (Array.isArray(pc.unidades_oficiales) ? pc.unidades_oficiales : []);
+          const pillsUnidades = unidadesOf.map(u => `<span class="badge bg-white text-dark border fw-normal">${escapeHtml(u.nombre || ('Unidad ' + u.numero))}</span>`).join(' ');
+          panelAnual.innerHTML = `
+            <div>
+              <div class="d-flex align-items-center flex-wrap gap-2">
+                <span class="badge ${pc.tipo === 'PROPIO' ? 'bg-warning text-dark' : 'bg-primary'}">${pc.tipo === 'PROPIO' ? 'PLAN PROPIO' : 'MINEDUC'}</span>
+                <strong class="text-dark">${escapeHtml(pc.asignatura)} • ${escapeHtml(pc.nivel)}</strong>
+                <span class="text-secondary small">(${oasCount} OAs disponibles${planActivo.plan_curricular_manual ? ' • Fijado manualmente' : ''})</span>
+              </div>
+              ${pillsUnidades ? `<div class="d-flex flex-wrap gap-1 mt-2">${pillsUnidades}</div>` : ''}
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+              <button type="button" class="btn btn-sm btn-outline-primary" onclick="abrirModalVincularCurriculoPlan()">
+                <i class="bi bi-sliders me-1"></i>Cambiar Programa
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-dark" onclick="cargarUnidadesOficialesPlanActual()">
+                <i class="bi bi-magic text-primary me-1"></i>Precargar 4 Unidades y OAs
+              </button>
+            </div>
+          `;
+        } else {
+          panelAnual.innerHTML = `
+            <div>
+              <strong class="text-secondary"><i class="bi bi-journal-x me-1"></i>Sin programa curricular oficial vinculado</strong>
+              <div class="small text-muted">Ideal para talleres libres o PAES, o puedes vincular manualmente cualquier programa MINEDUC / Plan Propio (ej. para Grupos Diferenciados).</div>
+            </div>
+            <button type="button" class="btn btn-sm btn-primary" onclick="abrirModalVincularCurriculoPlan()">
+              <i class="bi bi-link-45deg me-1"></i>Vincular Programa Curricular
+            </button>
+          `;
+        }
+      }
+    }
+
+    async function abrirModalVincularCurriculoPlan() {
+      if (!planActivo || !planActivo.id) return;
+      await obtenerCatalogoPlanesCurricularesUI(false);
+
+      document.getElementById('subtituloModalVincularCurriculo').innerText =
+        `${planActivo.curso} • ${planActivo.asignatura} (Año ${planActivo.anio})`;
+      document.getElementById('inputBuscarAsigVincularCurriculo').value = '';
+
+      // Consultar sugerencia automática para este curso/asignatura
+      sugerenciaAutoProgramaActual = null;
+      try {
+        const resSug = await fetch(`/api/planificacion/curriculo/sugerir?curso=${encodeURIComponent(planActivo.curso)}&asignatura=${encodeURIComponent(planActivo.asignatura)}&anio=${encodeURIComponent(planActivo.anio)}`);
+        if (resSug.ok) {
+          const dataSug = await resSug.json();
+          sugerenciaAutoProgramaActual = dataSug.programa || null;
+        }
+      } catch (e) {}
+
+      const selNivel = document.getElementById('filtroNivelVincularCurriculo');
+      const nivInf = planActivo.nivel_inferido || (planActivo.plan_curricular && planActivo.plan_curricular.nivel) || 'todos';
+      const existeOpcionNivel = Array.from(selNivel.options).some(opt => opt.value === nivInf);
+      const esGrupo = /^GRUPO\s*\d+/i.test(planActivo.curso || '');
+      selNivel.value = (!esGrupo && existeOpcionNivel) ? nivInf : 'todos';
+
+      document.getElementById('chkRecargarUnidadesAlVincular').checked = Boolean(
+        planActivo.unidades_desalineadas_con_curriculo || planActivo.vinculo_curricular_desalineado || !planActivo.plan_curricular
+      );
+
+      renderizarOpcionesVincularCurriculo(true);
+      if (modalVincularCurriculoObj) modalVincularCurriculoObj.show();
+    }
+
+    function renderizarOpcionesVincularCurriculo(seleccionarActual = false) {
+      const sel = document.getElementById('selectProgramaVincularCurriculo');
+      if (!sel) return;
+      const nivelFiltro = document.getElementById('filtroNivelVincularCurriculo').value;
+      const q = (document.getElementById('inputBuscarAsigVincularCurriculo').value || '').trim().toLowerCase()
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+      const actualId = planActivo && planActivo.plan_curricular ? Number(planActivo.plan_curricular.id) : null;
+      const valorPrevio = sel.value;
+
+      const labelAuto = sugerenciaAutoProgramaActual
+        ? `✨ Auto-detectar según curso/asignatura → ${sugerenciaAutoProgramaActual.asignatura} • ${sugerenciaAutoProgramaActual.nivel}`
+        : '✨ Auto-detectar según curso/asignatura (sin coincidencia directa)';
+
+      let html = `
+        <option value="auto">${escapeHtml(labelAuto)}</option>
+        <option value="none">⚪ Sin programa curricular oficial (Taller / PAES / Planificación libre)</option>
+      `;
+
+      const filtrados = (catalogoPlanesCurricularesCache || []).filter(p => {
+        if (actualId && Number(p.id) === actualId && seleccionarActual) return true;
+        if (nivelFiltro !== 'todos' && p.nivel !== nivelFiltro && p.nivel !== 'Todos los niveles') return false;
+        if (q) {
+          const texto = `${p.asignatura} ${p.nivel} ${p.descripcion || ''}`.toLowerCase()
+            .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+          if (!texto.includes(q)) return false;
+        }
+        return true;
+      });
+
+      html += filtrados.map(p => {
+        const tagTipo = p.tipo === 'PROPIO' ? '[PLAN PROPIO]' : '[MINEDUC]';
+        const marcaActual = (actualId && Number(p.id) === actualId) ? ' ★ Actual' : '';
+        return `<option value="${p.id}">${escapeHtml(`${tagTipo} ${p.nivel} • ${p.asignatura} (${p.cantidad_oas || 0} OAs)${marcaActual}`)}</option>`;
+      }).join('');
+
+      sel.innerHTML = html;
+
+      if (seleccionarActual) {
+        if (planActivo && planActivo.plan_curricular_manual === 1 && !actualId) {
+          sel.value = 'none';
+        } else if (actualId && Array.from(sel.options).some(o => o.value === String(actualId))) {
+          sel.value = String(actualId);
+        } else {
+          sel.value = 'auto';
+        }
+      } else if (valorPrevio && Array.from(sel.options).some(o => o.value === valorPrevio)) {
+        sel.value = valorPrevio;
+      } else if (filtrados.length > 0) {
+        sel.value = String(filtrados[0].id);
+      } else {
+        sel.value = 'auto';
+      }
+
+      actualizarPreviewVincularCurriculo();
+    }
+
+    function actualizarPreviewVincularCurriculo() {
+      const sel = document.getElementById('selectProgramaVincularCurriculo');
+      const box = document.getElementById('previewUnidadesVincularCurriculo');
+      const chk = document.getElementById('chkRecargarUnidadesAlVincular');
+      if (!sel || !box) return;
+
+      const val = sel.value;
+      if (val === 'none') {
+        if (chk) { chk.checked = false; chk.disabled = true; }
+        box.innerHTML = `<div class="text-secondary"><i class="bi bi-journal me-1"></i><strong>Modo libre / Taller:</strong> La planificación no forzará unidades ni OAs de MINEDUC. Podrás redactar unidades y objetivos propios libremente.</div>`;
+        return;
+      }
+      if (chk) chk.disabled = false;
+
+      let prog = null;
+      if (val === 'auto') {
+        prog = sugerenciaAutoProgramaActual
+          ? (catalogoPlanesCurricularesCache.find(p => Number(p.id) === Number(sugerenciaAutoProgramaActual.id)) || sugerenciaAutoProgramaActual)
+          : null;
+      } else {
+        prog = catalogoPlanesCurricularesCache.find(p => String(p.id) === String(val)) || null;
+      }
+
+      if (!prog) {
+        box.innerHTML = `<div class="text-warning-emphasis"><i class="bi bi-info-circle me-1"></i>No hay un programa automático para <strong>${escapeHtml(planActivo?.curso || '')} • ${escapeHtml(planActivo?.asignatura || '')}</strong>. Elige manualmente un programa de la lista superior o selecciona "Sin programa curricular oficial".</div>`;
+        return;
+      }
+
+      let unidadesArr = prog.unidades_oficiales_arr;
+      if (!Array.isArray(unidadesArr)) {
+        try {
+          unidadesArr = typeof prog.unidades_oficiales === 'string'
+            ? JSON.parse(prog.unidades_oficiales || '[]')
+            : (prog.unidades_oficiales || []);
+        } catch (e) {
+          unidadesArr = [];
+        }
+      }
+
+      const listaU = unidadesArr.length > 0
+        ? `<ul class="mb-0 mt-1 ps-3">${unidadesArr.map(u => `<li><strong>Unidad ${escapeHtml(u.numero)}:</strong> ${escapeHtml(u.nombre)}</li>`).join('')}</ul>`
+        : `<div class="text-muted mt-1">Contiene ${prog.cantidad_oas || 0} Objetivos de Aprendizaje en el catálogo.</div>`;
+
+      box.innerHTML = `
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-1">
+          <div>
+            <span class="badge ${prog.tipo === 'PROPIO' ? 'bg-warning text-dark' : 'bg-primary'} me-1">${prog.tipo === 'PROPIO' ? 'PLAN PROPIO' : 'MINEDUC'}</span>
+            <strong>${escapeHtml(prog.asignatura)} • ${escapeHtml(prog.nivel)}</strong>
+          </div>
+          <span class="badge bg-white text-dark border">${prog.cantidad_oas || 0} OAs oficiales</span>
+        </div>
+        ${listaU}
+      `;
+    }
+
+    async function guardarVinculoCurricularPlanSubmit() {
+      if (!planActivo || !planActivo.id) return;
+      const sel = document.getElementById('selectProgramaVincularCurriculo');
+      const chk = document.getElementById('chkRecargarUnidadesAlVincular');
+      const btn = document.getElementById('btnGuardarVinculoCurriculo');
+      const val = sel ? sel.value : 'auto';
+      const recargar = Boolean(chk && !chk.disabled && chk.checked);
+
+      btn.disabled = true;
+      try {
+        const res = await fetch(`/api/planificacion/${planActivo.id}/vincular-curriculo`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            plan_curricular_id: val,
+            recargar_unidades: recargar,
+            actualizar_habilidades_indicadores: true
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'No se pudo actualizar el programa curricular.');
+
+        planActivo = data.plan;
+        if (modalVincularCurriculoObj) modalVincularCurriculoObj.hide();
+        renderizarEstadoCurricularPlanActivo();
+        renderizarUnidadesAcordeon();
+        if (typeof renderizarBannerHitosPlan === 'function') renderizarBannerHitosPlan();
+
+        Swal.fire({
+          icon: 'success',
+          title: 'Programa Curricular Actualizado',
+          text: data.mensaje || 'Vínculo actualizado con éxito.',
+          timer: 2300,
+          showConfirmButton: false
+        });
+      } catch (err) {
+        Swal.fire('Error', err.message, 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
     async function cargarUnidadesOficialesPlanActual() {
       if (!planActivo || !planActivo.id) return;
+      const pc = planActivo.plan_curricular || null;
+
+      if (!pc) {
+        const resSinPc = await Swal.fire({
+          title: 'Sin Programa Curricular Vinculado',
+          html: `<div class="small text-start">Esta planificación (<strong>${escapeHtml(planActivo.curso)} • ${escapeHtml(planActivo.asignatura)}</strong>) no tiene un Programa Curricular oficial asignado todavía.<br><br>¿Deseas elegir un programa MINEDUC / Plan Propio del catálogo o estructurar 4 unidades genéricas?</div>`,
+          icon: 'info',
+          showCancelButton: true,
+          showDenyButton: true,
+          confirmButtonText: '<i class="bi bi-journal-bookmark-fill me-1"></i>Elegir Programa Curricular',
+          denyButtonText: 'Crear 4 Unidades Genéricas',
+          cancelButtonText: 'Cancelar'
+        });
+        if (resSinPc.isConfirmed) {
+          abrirModalVincularCurriculoPlan();
+        } else if (resSinPc.isDenied) {
+          estructurar4UnidadesEstandarLocales();
+        }
+        return;
+      }
+
+      const unidadesOf = (Array.isArray(planActivo.unidades_oficiales) && planActivo.unidades_oficiales.length > 0)
+        ? planActivo.unidades_oficiales
+        : (Array.isArray(pc.unidades_oficiales) ? pc.unidades_oficiales : []);
+      const totalOas = Array.isArray(planActivo.oas_disponibles) ? planActivo.oas_disponibles.length : 0;
+      const htmlListaUnidades = unidadesOf.length > 0
+        ? `<ul class="mb-2 mt-2 ps-3">${unidadesOf.map(u => {
+            const cOas = (planActivo.oas_disponibles || []).filter(o => o.unidad_sugerida === `Unidad ${u.numero}`).length;
+            return `<li><strong>${escapeHtml(u.nombre || ('Unidad ' + u.numero))}</strong> <span class="text-muted">(${cOas} OAs)</span></li>`;
+          }).join('')}</ul>`
+        : '';
+
       const conf = await Swal.fire({
-        title: '¿Cargar las 4 Unidades y OAs Oficiales MINEDUC?',
-        html: `<div class="small text-start">Se crearán o actualizarán las <strong>4 Unidades Oficiales</strong> del Programa de Estudio para <strong>${escapeHtml(planActivo.curso)} • ${escapeHtml(planActivo.asignatura)}</strong> con sus títulos oficiales y todos sus Objetivos de Aprendizaje asignados (conservando cualquier semana que ya hayas planificado).</div>`,
+        title: '¿Cargar Unidades y OAs Oficiales?',
+        html: `
+          <div class="small text-start">
+            <div class="p-2 rounded bg-light border mb-2">
+              <div class="text-muted" style="font-size:0.75rem;">Programa curricular que se aplicará:</div>
+              <div class="fw-bold text-dark">
+                <span class="badge ${pc.tipo === 'PROPIO' ? 'bg-warning text-dark' : 'bg-primary'} me-1">${pc.tipo === 'PROPIO' ? 'PLAN PROPIO' : 'MINEDUC'}</span>
+                ${escapeHtml(pc.asignatura)} • ${escapeHtml(pc.nivel)} (${totalOas} OAs)
+              </div>
+              ${htmlListaUnidades}
+            </div>
+            <div class="form-check mt-2">
+              <input class="form-check-input" type="checkbox" id="swalChkActualizarHabsInds" checked>
+              <label class="form-check-label fw-semibold" for="swalChkActualizarHabsInds">
+                Actualizar también Habilidades e Indicadores de evaluación sugeridos
+              </label>
+            </div>
+            <div class="text-muted mt-1" style="font-size:0.75rem;">Se conservan intactas las semanas y clases que ya hayas planificado.</div>
+          </div>
+        `,
         icon: 'question',
         showCancelButton: true,
-        confirmButtonText: '<i class="bi bi-magic me-1"></i>Sí, cargar Unidades y OAs Oficiales',
-        cancelButtonText: 'Cancelar'
+        showDenyButton: true,
+        confirmButtonText: '<i class="bi bi-magic me-1"></i>Sí, cargar Unidades y OAs',
+        denyButtonText: '<i class="bi bi-sliders me-1"></i>Cambiar Programa...',
+        denyButtonColor: '#475569',
+        cancelButtonText: 'Cancelar',
+        preConfirm: () => ({
+          actualizarHabsInds: document.getElementById('swalChkActualizarHabsInds')
+            ? document.getElementById('swalChkActualizarHabsInds').checked
+            : true
+        })
       });
+
+      if (conf.isDenied) {
+        abrirModalVincularCurriculoPlan();
+        return;
+      }
       if (!conf.isConfirmed) return;
 
       try {
@@ -7307,11 +7782,14 @@
         const res = await fetch(`/api/planificacion/${planActivo.id}/cargar-unidades-oficiales`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({})
+          body: JSON.stringify({
+            actualizar_habilidades_indicadores: conf.value ? conf.value.actualizarHabsInds : true
+          })
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'No se pudieron cargar las unidades oficiales');
         planActivo = data.plan || data;
+        renderizarEstadoCurricularPlanActivo();
         renderizarUnidadesAcordeon();
         if (typeof renderizarBannerHitosPlan === 'function') renderizarBannerHitosPlan();
         Swal.fire({ 
@@ -7402,21 +7880,62 @@
       });
     }
 
-    function precargarOAsOficialesUnidad(uIdx) {
+    async function precargarOAsOficialesUnidad(uIdx) {
       if (!planActivo || !planActivo.unidades || !planActivo.unidades[uIdx]) return;
       const u = planActivo.unidades[uIdx];
       const numU = obtenerNumeroUnidadSeguro(u, uIdx + 1);
       if (numU === 0) {
         return Swal.fire('Unidad 0 (Diagnóstico)', 'La Unidad 0 no tiene OAs MINEDUC predeterminados en el catálogo. Usa "Seleccionar OAs MINEDUC" para vincular los OAs previos o basales a reforzar.', 'info');
       }
-      const uOficial = (planActivo.unidades_oficiales || []).find(uo => Number(uo.numero) === Number(numU));
+      const fuenteUnidadesOf = (Array.isArray(planActivo.unidades_oficiales) && planActivo.unidades_oficiales.length > 0)
+        ? planActivo.unidades_oficiales
+        : ((planActivo.plan_curricular && Array.isArray(planActivo.plan_curricular.unidades_oficiales)) ? planActivo.plan_curricular.unidades_oficiales : []);
+      const uOficial = fuenteUnidadesOf.find(uo => Number(uo.numero) === Number(numU));
       const oasUnidad = (planActivo.oas_disponibles || []).filter(o => o.unidad_sugerida === `Unidad ${numU}`);
 
       if (oasUnidad.length === 0) {
-        return Swal.fire('Sin OAs específicos', `No hay OAs asignados específicamente a la Unidad ${numU} en el catálogo actual. Puedes seleccionarlos manualmente.`, 'info');
+        return Swal.fire({
+          title: 'Sin OAs para esta unidad',
+          text: `No hay OAs asignados a la Unidad ${numU} en el programa actual. Puedes revisar o cambiar el programa curricular vinculado.`,
+          icon: 'info',
+          showCancelButton: true,
+          confirmButtonText: 'Cambiar Programa Curricular',
+          cancelButtonText: 'Cerrar'
+        }).then(r => { if (r.isConfirmed) abrirModalVincularCurriculoPlan(); });
       }
 
-      if (uOficial && uOficial.nombre && (u.nombre_unidad === `Unidad ${numU}` || u.nombre_unidad.includes('Introducción y Fundamentos') || !u.nombre_unidad)) {
+      const esTituloGenerico = !u.nombre_unidad || u.nombre_unidad === `Unidad ${numU}` || u.nombre_unidad.includes('Introducción y Fundamentos');
+      const tieneContenidoPrevioDistinto = (uOficial && uOficial.nombre && !esTituloGenerico && u.nombre_unidad !== uOficial.nombre) ||
+        Boolean((u.habilidades && u.habilidades.trim()) || (u.indicadores_evaluacion && u.indicadores_evaluacion.trim()));
+
+      let reemplazarTodoUnidad = true;
+      if (tieneContenidoPrevioDistinto) {
+        const pc = planActivo.plan_curricular;
+        const etiProg = pc ? `${pc.asignatura} • ${pc.nivel}` : 'Programa activo';
+        const resp = await Swal.fire({
+          title: `Precargar Unidad ${numU} (${etiProg})`,
+          html: `
+            <div class="small text-start">
+              ${uOficial && uOficial.nombre ? `<div class="mb-2">Título oficial: <strong>${escapeHtml(uOficial.nombre)}</strong> (${oasUnidad.length} OAs)</div>` : ''}
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="swalChkReemplazarMetaUnidad" checked>
+                <label class="form-check-label fw-semibold" for="swalChkReemplazarMetaUnidad">
+                  Actualizar también el título oficial, habilidades e indicadores de esta unidad
+                </label>
+              </div>
+            </div>
+          `,
+          icon: 'question',
+          showCancelButton: true,
+          confirmButtonText: 'Aplicar',
+          cancelButtonText: 'Cancelar',
+          preConfirm: () => document.getElementById('swalChkReemplazarMetaUnidad')?.checked !== false
+        });
+        if (!resp.isConfirmed) return;
+        reemplazarTodoUnidad = Boolean(resp.value);
+      }
+
+      if (uOficial && uOficial.nombre && (esTituloGenerico || reemplazarTodoUnidad)) {
         u.nombre_unidad = uOficial.nombre;
       }
 
@@ -7429,14 +7948,13 @@
         eje: o.eje_unidad
       }));
 
-      // También precargar habilidades e indicadores asociados a los OAs de la unidad si están vacíos
-      if (!u.habilidades || !u.habilidades.trim()) {
+      if (reemplazarTodoUnidad || !u.habilidades || !u.habilidades.trim()) {
         const habsUnidad = obtenerHabilidadesDeOAsSeleccionados(uIdx);
         if (habsUnidad.length > 0) {
           u.habilidades = habsUnidad.map(h => `• ${h.nombre}: ${h.descripcion}`).join('\n\n');
         }
       }
-      if (!u.indicadores_evaluacion || !u.indicadores_evaluacion.trim()) {
+      if (reemplazarTodoUnidad || !u.indicadores_evaluacion || !u.indicadores_evaluacion.trim()) {
         const inds = [];
         oasUnidad.forEach(o => {
           if (Array.isArray(o.indicadores_sugeridos)) {
@@ -7452,7 +7970,7 @@
         toast: true,
         position: 'top-end',
         icon: 'success',
-        title: `Se cargaron ${oasUnidad.length} OAs oficiales en Unidad ${numU}`,
+        title: `Unidad ${numU} actualizada con ${oasUnidad.length} OAs oficiales`,
         showConfirmButton: false,
         timer: 2000
       });
@@ -10530,28 +11048,99 @@
     // -------------------------------------------------------------
     // MODALES AUXILIARES
     // -------------------------------------------------------------
-    function abrirModalNuevaPlanificacion() {
-      document.getElementById('inputNuevoTitulo').value = '';
-      modalNuevaPlanObj.show();
+    async function poblarSelectCurriculoNuevaPlan(programaSugerido = null) {
+      const planes = await obtenerCatalogoPlanesCurricularesUI(false);
+      const sel = document.getElementById('selectNuevoPlanCurricular');
+      if (!sel) return;
+      const textoAuto = programaSugerido
+        ? `✨ Auto-detectado: ${programaSugerido.asignatura} • ${programaSugerido.nivel}`
+        : '✨ Auto-detectar (sin programa coincidente — se creará libre)';
+      let html = `
+        <option value="auto">${escapeHtml(textoAuto)}</option>
+        <option value="none">⚪ Sin programa curricular oficial (Taller / PAES / Plan libre)</option>
+      `;
+      html += planes.map(p => {
+        const pref = p.tipo === 'PROPIO' ? '[PLAN PROPIO]' : '[MINEDUC]';
+        return `<option value="${p.id}">${escapeHtml(`${pref} ${p.nivel} • ${p.asignatura} (${p.cantidad_oas || 0} OAs)`)}</option>`;
+      }).join('');
+      sel.innerHTML = html;
+      sel.value = 'auto';
+      onCambioSelectNuevoPlanCurricular(programaSugerido);
     }
 
-    function iniciarPlanDesdeCurso(curso, asignatura) {
+    function onCambioSelectNuevoPlanCurricular(progSugeridoParam = undefined) {
+      const sel = document.getElementById('selectNuevoPlanCurricular');
+      const badge = document.getElementById('badgeModoCurriculoNuevaPlan');
+      const ayuda = document.getElementById('ayudaNuevoPlanCurricular');
+      if (!sel || !ayuda) return;
+      const val = sel.value;
+      if (val === 'auto') {
+        if (badge) { badge.className = 'badge bg-primary-subtle text-primary border'; badge.innerText = 'Auto-detectado'; }
+        const prog = progSugeridoParam !== undefined ? progSugeridoParam : sugerenciaAutoProgramaActual;
+        if (prog) {
+          ayuda.innerHTML = `<span class="text-success"><i class="bi bi-check-circle-fill me-1"></i>Se precargarán las 4 unidades y OAs oficiales de <strong>${escapeHtml(prog.asignatura)} • ${escapeHtml(prog.nivel)}</strong>.</span>`;
+        } else {
+          ayuda.innerHTML = `<span class="text-warning-emphasis"><i class="bi bi-info-circle me-1"></i>No se encontró programa oficial automático para esta combinación; puedes elegir uno manualmente en la lista.</span>`;
+        }
+      } else if (val === 'none') {
+        if (badge) { badge.className = 'badge bg-secondary-subtle text-secondary border'; badge.innerText = 'Taller / Libre'; }
+        ayuda.innerHTML = `<span class="text-muted">Se iniciará con una unidad libre sin vincular OAs MINEDUC.</span>`;
+      } else {
+        if (badge) { badge.className = 'badge bg-info-subtle text-info-emphasis border'; badge.innerText = 'Selección manual'; }
+        const p = (catalogoPlanesCurricularesCache || []).find(x => String(x.id) === String(val));
+        ayuda.innerHTML = p
+          ? `<span class="text-primary"><i class="bi bi-pin-angle-fill me-1"></i>Se vinculará y precargará <strong>${escapeHtml(p.asignatura)} • ${escapeHtml(p.nivel)}</strong> (${p.cantidad_oas || 0} OAs).</span>`
+          : '';
+      }
+    }
+
+    async function actualizarSugerenciaCurriculoNuevaPlan() {
+      const curso = document.getElementById('selectNuevoCurso')?.value || '';
+      const asignatura = document.getElementById('selectNuevaAsignatura')?.value || '';
+      sugerenciaAutoProgramaActual = null;
+      if (curso && asignatura) {
+        try {
+          const res = await fetch(`/api/planificacion/curriculo/sugerir?curso=${encodeURIComponent(curso)}&asignatura=${encodeURIComponent(asignatura)}&anio=${encodeURIComponent(anioActivo)}`);
+          if (res.ok) {
+            const d = await res.json();
+            sugerenciaAutoProgramaActual = d.programa || null;
+          }
+        } catch (e) {}
+      }
+      await poblarSelectCurriculoNuevaPlan(sugerenciaAutoProgramaActual);
+    }
+
+    async function abrirModalNuevaPlanificacion() {
+      document.getElementById('inputNuevoTitulo').value = '';
+      modalNuevaPlanObj.show();
+      await actualizarSugerenciaCurriculoNuevaPlan();
+    }
+
+    async function iniciarPlanDesdeCurso(curso, asignatura) {
       document.getElementById('selectNuevoCurso').value = curso;
       document.getElementById('selectNuevaAsignatura').value = asignatura;
       document.getElementById('inputNuevoTitulo').value = `Planificación Anual ${asignatura} - ${curso} (${anioActivo})`;
       modalNuevaPlanObj.show();
+      await actualizarSugerenciaCurriculoNuevaPlan();
     }
 
     async function crearPlanificacionSubmit() {
       const curso = document.getElementById('selectNuevoCurso').value;
       const asignatura = document.getElementById('selectNuevaAsignatura').value;
       const titulo = document.getElementById('inputNuevoTitulo').value.trim();
+      const planCurricularSel = document.getElementById('selectNuevoPlanCurricular')?.value || 'auto';
 
       try {
         const res = await fetch('/api/planificacion', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ anio: anioActivo, curso, asignatura, titulo })
+          body: JSON.stringify({
+            anio: anioActivo,
+            curso,
+            asignatura,
+            titulo,
+            plan_curricular_id: planCurricularSel
+          })
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Error creando planificación.');
@@ -14876,6 +15465,7 @@
         'modalCheckpoint',
         'modalClonarVincular',
         'modalNuevaPlan',
+        'modalVincularCurriculoPlan',
         'modalPlanificarSemana',
         'modalGeneradorPromptIA',
         'modalWizardPromptSesion'
@@ -15841,10 +16431,16 @@ Elabora una **Propuesta de Adecuación Curricular y Estrategias DUA** para **${a
                 Actualizar docente responsable en planificaciones ya existentes (sin borrar sus unidades ni semanas)
               </label>
             </div>
-            <div class="form-check">
+            <div class="form-check mb-2">
               <input class="form-check-input" type="checkbox" id="chkAsigPrecargarUnidades" checked>
               <label class="form-check-label small fw-semibold" for="chkAsigPrecargarUnidades">
                 Precargar unidades y OAs oficiales MINEDUC / Planes Propios en las nuevas
+              </label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="chkAsigRepararVinculos" checked>
+              <label class="form-check-label small fw-semibold" for="chkAsigRepararVinculos">
+                Corregir automáticamente vínculos curriculares desalineados en planificaciones ya existentes
               </label>
             </div>
           </div>
@@ -15855,13 +16451,14 @@ Elabora una **Propuesta de Adecuación Curricular y Estrategias DUA** para **${a
                 <tr>
                   <th>Curso</th>
                   <th>Asignatura</th>
+                  <th>Programa Curricular</th>
                   <th>Docente</th>
                   <th class="text-center">Origen</th>
                   <th class="text-center">Estado</th>
                 </tr>
               </thead>
               <tbody id="tbodyAsigPrev">
-                <tr><td colspan="5" class="text-center text-muted py-3">Cargando vista previa...</td></tr>
+                <tr><td colspan="6" class="text-center text-muted py-3">Cargando vista previa...</td></tr>
               </tbody>
             </table>
           </div>
@@ -16024,7 +16621,8 @@ Elabora una **Propuesta de Adecuación Curricular y Estrategias DUA** para **${a
           : `Asignar Planificaciones desde Horario de Clases (${anioActivo})`;
       document.getElementById('chkAsigActualizarDocente').checked = false;
       document.getElementById('chkAsigPrecargarUnidades').checked = true;
-      document.getElementById('tbodyAsigPrev').innerHTML = '<tr><td colspan="5" class="text-center text-muted py-3">Analizando registros...</td></tr>';
+      if (document.getElementById('chkAsigRepararVinculos')) document.getElementById('chkAsigRepararVinculos').checked = true;
+      document.getElementById('tbodyAsigPrev').innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">Analizando registros...</td></tr>';
       document.getElementById('btnEjecutarAsignarMasivo').disabled = true;
       modalAsignarMasivoEl.show();
 
@@ -16035,27 +16633,42 @@ Elabora una **Propuesta de Adecuación Curricular y Estrategias DUA** para **${a
         document.getElementById('asigPrevTotal').innerText = data.total_detectados || 0;
         document.getElementById('asigPrevNuevas').innerText = data.nuevas || 0;
         document.getElementById('asigPrevExist').innerText = data.ya_existentes || 0;
-        document.getElementById('lblAsigPrevNota').innerText = data.total_detectados > 50
-          ? `Mostrando primeros 50 de ${data.total_detectados} registros.`
+        const notaDes = data.vinculos_desalineados > 0
+          ? ` (${data.vinculos_desalineados} existente(s) con programa curricular de otro nivel que se corregirán automáticamente).`
           : '';
+        document.getElementById('lblAsigPrevNota').innerText = (data.total_detectados > 50
+          ? `Mostrando primeros 50 de ${data.total_detectados} registros.`
+          : '') + notaDes;
 
         const tbody = document.getElementById('tbodyAsigPrev');
         if (!data.muestra || data.muestra.length === 0) {
-          tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-3">No se encontraron cursos/asignaturas en este origen para el año seleccionado.</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">No se encontraron cursos/asignaturas en este origen para el año seleccionado.</td></tr>';
           return;
         }
-        tbody.innerHTML = data.muestra.map(it => `
+        tbody.innerHTML = data.muestra.map(it => {
+          const pd = it.programa_detectado;
+          let badgeProg = '<span class="badge bg-secondary-subtle text-secondary border fw-normal">Sin programa oficial</span>';
+          if (pd) {
+            const cls = pd.tipo === 'PROPIO' ? 'bg-warning-subtle text-warning-emphasis border-warning-subtle' : 'bg-primary-subtle text-primary-emphasis border-primary-subtle';
+            badgeProg = `<span class="badge ${cls} border fw-normal">${escapeHtml(pd.nivel)} • ${escapeHtml(pd.asignatura)}</span>`;
+          }
+          if (it.vinculo_desalineado && it.programa_actual) {
+            badgeProg += `<div class="text-warning-emphasis" style="font-size:0.7rem;"><i class="bi bi-arrow-repeat me-1"></i>Corrige ${escapeHtml(it.programa_actual.nivel || 'vínculo')}</div>`;
+          }
+          return `
           <tr>
             <td class="fw-semibold">${escapeHtml(it.curso)}</td>
             <td>${escapeHtml(it.asignatura)}</td>
+            <td>${badgeProg}</td>
             <td>${escapeHtml(it.docente_responsable)}${(it.docentes_colaboradores && it.docentes_colaboradores.length) ? ` <span class="text-muted">(+${it.docentes_colaboradores.length})</span>` : ''}</td>
             <td class="text-center"><span class="badge bg-light text-dark border">${escapeHtml(it.origen_detalle || '')}</span></td>
             <td class="text-center">${it.ya_existe ? '<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Ya existe</span>' : '<span class="badge bg-success-subtle text-success border border-success-subtle">Nueva</span>'}</td>
           </tr>
-        `).join('');
+        `;
+        }).join('');
         document.getElementById('btnEjecutarAsignarMasivo').disabled = false;
       } catch (err) {
-        document.getElementById('tbodyAsigPrev').innerHTML = `<tr><td colspan="5" class="text-center text-danger py-3">${escapeHtml(err.message)}</td></tr>`;
+        document.getElementById('tbodyAsigPrev').innerHTML = `<tr><td colspan="6" class="text-center text-danger py-3">${escapeHtml(err.message)}</td></tr>`;
       }
     }
 
@@ -16071,16 +16684,18 @@ Elabora una **Propuesta de Adecuación Curricular y Estrategias DUA** para **${a
             anio: anioActivo,
             origen: origenAsignarMasivoActual,
             modo_existentes: document.getElementById('chkAsigActualizarDocente').checked ? 'actualizar_docente' : 'omitir',
-            precargar_unidades_curriculo: document.getElementById('chkAsigPrecargarUnidades').checked
+            precargar_unidades_curriculo: document.getElementById('chkAsigPrecargarUnidades').checked,
+            reparar_vinculos_curriculares: document.getElementById('chkAsigRepararVinculos') ? document.getElementById('chkAsigRepararVinculos').checked : true
           })
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Error en asignación masiva');
         modalAsignarMasivoEl.hide();
+        const extraRep = data.reparadas ? `, <strong>${data.reparadas}</strong> vínculos curriculares reparados` : '';
         Swal.fire({
           icon: 'success',
           title: 'Asignación Completada',
-          html: `<strong>${data.creadas}</strong> planificaciones creadas, <strong>${data.actualizadas}</strong> actualizadas, <strong>${data.omitidas}</strong> omitidas.`
+          html: `<strong>${data.creadas}</strong> planificaciones creadas, <strong>${data.actualizadas}</strong> actualizadas${extraRep}, <strong>${data.omitidas}</strong> omitidas.`
         });
         cargarMisCursos();
         cargarMatrizColegio();

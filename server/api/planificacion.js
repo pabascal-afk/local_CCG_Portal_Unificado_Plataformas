@@ -183,6 +183,24 @@ router.get('/curriculo/planes', (req, res) => {
     });
 });
 
+// 4b. Sugerir automáticamente el Programa Curricular coincidente para un Curso + Asignatura
+router.get('/curriculo/sugerir', async (req, res) => {
+    try {
+        const { curso = '', asignatura = '', anio = 2026 } = req.query;
+        const programa = (curso && asignatura)
+            ? await planificacion.buscarPlanCurricularCoincidente(curso, asignatura, anio)
+            : null;
+        res.json({
+            curso,
+            asignatura,
+            nivel_inferido: planificacion.inferirNivelDesdeCurso(curso),
+            programa: programa || null
+        });
+    } catch (e) {
+        res.status(500).json({ error: e.message });
+    }
+});
+
 // 5. Búsqueda de Objetivos de Aprendizaje (OAs)
 router.get('/curriculo/objetivos', (req, res) => {
     const { plan_id, nivel, asignatura, anio = 2026, q = '', unidad, tipo_plan, solo_mineduc } = req.query;
@@ -203,9 +221,13 @@ router.get('/curriculo/objetivos', (req, res) => {
         params.push(tipo_plan);
     }
     if (nivel) {
-        const nivNorm = curriculoSeed.normalizarNivel(nivel);
-        sql += ` AND (cp.nivel = ? OR cp.nivel = ? OR cp.nivel LIKE ? OR cp.nivel LIKE ?)`;
-        params.push(nivel, nivNorm, `%${nivel}%`, `%${nivNorm}%`);
+        const nivelesExp = curriculoSeed.expandirNivelesImportacion
+            ? curriculoSeed.expandirNivelesImportacion(nivel)
+            : [curriculoSeed.normalizarNivel(nivel)];
+        const candidatosNivel = Array.from(new Set([String(nivel).trim(), ...nivelesExp].filter(Boolean)));
+        const ph = candidatosNivel.map(() => '?').join(', ');
+        sql += ` AND (cp.nivel IN (${ph}) OR cp.nivel = 'Todos los niveles')`;
+        params.push(...candidatosNivel);
     }
     if (asignatura) {
         const asigNorm = curriculoSeed.normalizarNombreAsignatura(asignatura);
@@ -233,7 +255,7 @@ router.get('/curriculo/objetivos', (req, res) => {
                       AND cp_propio.tipo = 'PROPIO'
                       AND cp_propio.excluir_oas_mineduc = 1
                       AND cp_propio.activo = 1
-                      AND (cp_propio.nivel = cp.nivel OR cp_propio.nivel = 'Todos los niveles' OR cp.nivel LIKE '%' || cp_propio.nivel || '%')
+                      AND (cp_propio.nivel = cp.nivel OR cp_propio.nivel = 'Todos los niveles')
                       AND (
                         cp_propio.asignatura = cp.asignatura 
                         OR LOWER(cp_propio.asignatura) = LOWER(cp.asignatura)
@@ -730,6 +752,17 @@ router.post('/:id/cargar-unidades-oficiales', async (req, res) => {
     } catch (e) {
         console.error('Error cargando unidades oficiales:', e);
         res.status(500).json({ error: e.message || 'Error al cargar unidades' });
+    }
+});
+
+// 7j. Vincular, cambiar o desvincular manualmente el Programa Curricular de una planificación
+router.post('/:id/vincular-curriculo', async (req, res) => {
+    try {
+        const resultado = await planificacion.vincularPlanCurricular(req.params.id, req.body || {}, req.user);
+        res.json(resultado);
+    } catch (e) {
+        console.error('Error vinculando programa curricular:', e);
+        res.status(400).json({ error: e.message || 'Error al vincular programa curricular' });
     }
 });
 

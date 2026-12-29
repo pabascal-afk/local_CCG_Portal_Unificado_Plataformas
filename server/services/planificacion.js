@@ -118,6 +118,7 @@ function getDb() {
             dbInstance.run("ALTER TABLE planificaciones ADD COLUMN solicitud_eliminacion_fecha DATETIME", () => {});
             dbInstance.run("ALTER TABLE planificaciones ADD COLUMN hitos_completados TEXT DEFAULT '[]'", () => {});
             dbInstance.run("ALTER TABLE planificaciones ADD COLUMN modo_numeracion_clases TEXT DEFAULT 'semanal'", () => {});
+            dbInstance.run("ALTER TABLE planificaciones ADD COLUMN plan_curricular_manual INTEGER DEFAULT 0", () => {});
             dbInstance.run("ALTER TABLE planificaciones_unidades ADD COLUMN tipo_unidad TEXT DEFAULT 'estandar'", () => {});
             dbInstance.run(`CREATE TABLE IF NOT EXISTS planificaciones_hitos (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -145,6 +146,11 @@ function getDb() {
             )`);
             dbInstance.run("CREATE INDEX IF NOT EXISTS idx_hitos_anio ON planificaciones_hitos(anio, fecha_inicio, fecha_fin)");
         });
+        setTimeout(() => {
+            repararVinculosCurricularesAutomaticos().catch(err => {
+                console.error('Aviso en auto-reparación curricular:', err && err.message ? err.message : err);
+            });
+        }, 600);
     }
     return dbInstance;
 }
@@ -389,55 +395,77 @@ const ASIGNATURAS_ELECTIVAS_ESTRICTAS = new Set([
 ]);
 
 /**
- * Compara dos cadenas de nivel curricular con tolerancia a formatos (tildes, °/º, números romanos/arábigos y grupos FDHC)
+ * Extrae los códigos canónicos de nivel educativo ('PK', 'K', '1B'..'8B', '1M'..'4M', 'ALL')
+ * sin usar coincidencias parciales ambiguas (evita que 'I MEDIO' calce con 'II MEDIO' o 'III MEDIO').
+ */
+function parseNivelesCanonicos(nivelRaw) {
+    if (!nivelRaw) return [];
+    const s = normalizarClave(nivelRaw);
+    if (!s) return [];
+    if (s === 'TODOS LOS NIVELES' || s === 'TODOS') return ['ALL'];
+
+    // Electivos y grupos multinivel (III° y IV° Medio)
+    if (/^GRUPO\s*\d+\b/.test(s) || s.includes('DIFERENCIADO') || s.includes('ELECTIVO') ||
+        /\b(3|III)\s*(?:-|\/|Y|A|AL|,)\s*(4|IV)\b/.test(s)) {
+        return ['3M', '4M'];
+    }
+    if (/\b(1|I)\s*(?:-|\/|Y|A|AL|,)\s*(2|II)\b/.test(s) && (s.includes('MEDIO') || s.includes('MEDIA') || /\bMED\b/.test(s))) {
+        return ['1M', '2M'];
+    }
+
+    // Educación Parvularia
+    if (s.includes('PRE-KINDER') || s.includes('PREKINDER') || /\bPK\b/.test(s)) return ['PK'];
+    if (s.includes('KINDER') || /\bKND\b/.test(s)) return ['K'];
+
+    // Educación Media (evaluar siempre IV -> III -> II -> I con límites de palabra)
+    const esMedia = s.includes('MEDIO') || s.includes('MEDIA') || /\bMED\b/.test(s) || /^(I|II|III|IV)\s*[A-F]?$/.test(s);
+    if (esMedia) {
+        if (/\b(IV|4|4TO|4RO|CUARTO)\b/.test(s) || /^IV[A-F]$/.test(s)) return ['4M'];
+        if (/\b(III|3|3RO|3ERO|TERCERO)\b/.test(s) || /^III[A-F]$/.test(s)) return ['3M'];
+        if (/\b(II|2|2DO|2NDO|SEGUNDO)\b/.test(s) || /^II[A-F]$/.test(s)) return ['2M'];
+        if (/\b(I|1|1RO|1ERO|PRIMERO)\b/.test(s) || /^I[A-F]$/.test(s)) return ['1M'];
+        return [];
+    }
+
+    // Educación Básica (1° a 8°)
+    const esBasicaExplicita = s.includes('BASICO') || s.includes('BASICA') || /\bBAS\b/.test(s);
+    if (/\b(8|8VO|8BA|OCTAVO)\b/.test(s) || /^8[A-F]$/.test(s)) return ['8B'];
+    if (/\b(7|7MO|7MA|SEPTIMO)\b/.test(s) || /^7[A-F]$/.test(s)) return ['7B'];
+    if (/\b(6|6TO|6TA|SEXTO)\b/.test(s) || /^6[A-F]$/.test(s)) return ['6B'];
+    if (/\b(5|5TO|5TA|QUINTO)\b/.test(s) || /^5[A-F]$/.test(s)) return ['5B'];
+    if (/\b(4|4TO|4TA|CUARTO)\b/.test(s) || /^4[A-F]$/.test(s)) return ['4B'];
+    if (/\b(3|3RO|3RA|3ERO|TERCERO)\b/.test(s) || /^3[A-F]$/.test(s)) return ['3B'];
+    if (/\b(2|2DO|2DA|2NDO|SEGUNDO)\b/.test(s) || /^2[A-F]$/.test(s)) return ['2B'];
+    if (/\b(1|1RO|1RA|1ERO|PRIMERO)\b/.test(s) || /^1[A-F]$/.test(s)) return ['1B'];
+
+    if (esBasicaExplicita) {
+        const m = s.match(/\b([1-8])\b/);
+        if (m) return [`${m[1]}B`];
+    }
+
+    return [];
+}
+
+/**
+ * Compara dos cadenas de nivel curricular mediante códigos canónicos estrictos
  */
 function matchNivelCurricular(nivelPlan, nivelBuscado) {
     if (!nivelPlan || !nivelBuscado) return false;
     const nP = normalizarClave(nivelPlan);
     const nB = normalizarClave(nivelBuscado);
     if (nP === nB) return true;
-    if (nP === 'TODOS LOS NIVELES' || nB === 'TODOS LOS NIVELES') return true;
 
-    const esMultinivel3y4 = (s) => /^GRUPO\s*\d+/.test(s) || /\b(3|III)\s*(?:-|\/|Y|A|AL)\s*(4|IV)\b/.test(s);
-    if (esMultinivel3y4(nP) && (nB.includes('III') || nB.includes('IV') || nB.includes('3 MEDIO') || nB.includes('4 MEDIO') || esMultinivel3y4(nB))) {
-        return true;
+    const codsP = parseNivelesCanonicos(nP);
+    const codsB = parseNivelesCanonicos(nB);
+    if (codsP.includes('ALL') || codsB.includes('ALL')) return true;
+    if (codsP.length > 0 && codsB.length > 0) {
+        return codsP.some(c => codsB.includes(c));
     }
-    if (esMultinivel3y4(nB) && (nP.includes('III') || nP.includes('IV') || nP.includes('3 MEDIO') || nP.includes('4 MEDIO'))) {
-        return true;
-    }
-
-    if (nP.includes(nB) || nB.includes(nP)) {
-        // Evitar falso positivo 'I MEDIO' contenido en 'II MEDIO' o 'III MEDIO'
-        const romanos = ['IV MEDIO', 'III MEDIO', 'II MEDIO', 'I MEDIO'];
-        const rP = romanos.find(r => nP.includes(r));
-        const rB = romanos.find(r => nB.includes(r));
-        if (rP && rB) return rP === rB;
-        return true;
-    }
-
-    const extraerNum = (str) => {
-        const m = str.match(/(\d+)/);
-        if (m) return parseInt(m[1], 10);
-        if (str.includes('CUARTO') || str.includes('IV MEDIO')) return 4;
-        if (str.includes('TERCERO') || str.includes('III MEDIO')) return 3;
-        if (str.includes('SEGUNDO') || str.includes('II MEDIO')) return 2;
-        if (str.includes('PRIMERO') || str.includes('I MEDIO')) return 1;
-        if (str.includes('QUINTO')) return 5;
-        if (str.includes('SEXTO')) return 6;
-        if (str.includes('SEPTIMO')) return 7;
-        if (str.includes('OCTAVO')) return 8;
-        return null;
-    };
-    const esMediaP = nP.includes('MEDIO') || nP.includes('MEDIA');
-    const esMediaB = nB.includes('MEDIO') || nB.includes('MEDIA');
-    if (esMediaP !== esMediaB) return false;
-    const numP = extraerNum(nP);
-    const numB = extraerNum(nB);
-    return numP !== null && numB !== null && numP === numB;
+    return false;
 }
 
 /**
- * Compara dos cadenas de asignaturas con equivalencias oficiales MINEDUC sin falsos cruces entre FG y Electivos FDHC
+ * Compara dos cadenas de asignaturas con equivalencias oficiales MINEDUC sin falsos cruces entre FG, Ciencias y Electivos FDHC
  */
 function matchAsignaturaCurricular(asigPlan, asigBuscada, nivel = '') {
     if (!asigPlan || !asigBuscada) return false;
@@ -447,19 +475,34 @@ function matchAsignaturaCurricular(asigPlan, asigBuscada, nivel = '') {
     const aB = normalizarClave(normB);
     if (aP === aB) return true;
 
-    // Si cualquiera de las dos es un electivo diferenciado específico o Música vs Artes Visuales, exigir coincidencia canónica exacta
+    // Exigir coincidencia canónica exacta en electivos FDHC
     if (ASIGNATURAS_ELECTIVAS_ESTRICTAS.has(normP) || ASIGNATURAS_ELECTIVAS_ESTRICTAS.has(normB)) {
         return false;
     }
+    // Evitar cruce entre Educación Física y Física (Ciencias)
+    const esEdFisP = aP.includes('EDUCACION FISICA');
+    const esEdFisB = aB.includes('EDUCACION FISICA');
+    if (esEdFisP !== esEdFisB) return false;
+
+    // Evitar cruce entre Música y Artes Visuales
     if ((normP === 'MUSICA' && normB === 'ARTES VISUALES') || (normP === 'ARTES VISUALES' && normB === 'MUSICA')) {
         return false;
     }
 
+    // Evitar cruce entre disciplinas científicas separadas en Enseñanza Media
+    const cienciasSeparadas = new Set(['BIOLOGIA', 'FISICA', 'QUIMICA', 'CIENCIAS PARA LA CIUDADANIA']);
+    if (cienciasSeparadas.has(normP) && cienciasSeparadas.has(normB) && normP !== normB) {
+        return false;
+    }
+
+    const codsNivel = parseNivelesCanonicos(nivel);
+    const esBasica = codsNivel.some(c => c.endsWith('B'));
+
     const equivalencias = [
         ['LENGUAJE', 'LENGUAJE Y COMUNICACION', 'LENGUA Y LITERATURA', 'LENGUA CASTELLANA Y COMUNICACION'],
         ['MATEMATICA', 'MATEMATICAS'],
-        ['HISTORIA', 'HISTORIA Y GEOGRAFIA', 'HISTORIA, GEOGRAFIA Y CIENCIAS SOCIALES', 'EDUCACION CIUDADANA'],
-        ['CIENCIAS', 'CIENCIAS NATURALES', 'CIENCIAS PARA LA CIUDADANIA', 'BIOLOGIA', 'FISICA', 'QUIMICA'],
+        ['HISTORIA', 'HISTORIA Y GEOGRAFIA', 'HISTORIA, GEOGRAFIA Y CIENCIAS SOCIALES'],
+        ['CIENCIAS', 'CIENCIAS NATURALES'],
         ['INGLES', 'IDIOMA EXTRANJERO: INGLES', 'IDIOMA EXTRANJERO INGLES'],
         ['EDUCACION FISICA', 'EDUCACION FISICA Y SALUD'],
         ['ARTES', 'ARTES VISUALES', 'ARTES PLASTICAS'],
@@ -467,13 +510,16 @@ function matchAsignaturaCurricular(asigPlan, asigBuscada, nivel = '') {
         ['TECNOLOGIA', 'EDUCACION TECNOLOGICA']
     ];
 
+    if (esBasica) {
+        equivalencias[3].push('BIOLOGIA', 'FISICA', 'QUIMICA');
+    }
+
     for (const eq of equivalencias) {
         const pEnEq = eq.some(e => aP === normalizarClave(e));
         const bEnEq = eq.some(e => aB === normalizarClave(e));
         if (pEnEq && bEnEq) return true;
     }
 
-    if (aP.includes(aB) || aB.includes(aP)) return true;
     return false;
 }
 
@@ -533,6 +579,129 @@ async function buscarPlanCurricularCoincidente(curso, asignatura, anio = 2026) {
     }
 
     return null;
+}
+
+/**
+ * Determina si un registro de curriculo_planes es compatible con el curso/asignatura de una planificación
+ */
+function esPlanCurricularCompatibleConPlan(planRow, planCurrRow) {
+    if (!planRow || !planCurrRow) return false;
+    const rawCurso = normalizarClave(planRow.curso || '');
+    const esGrupoEspecial = /^GRUPO\s*\d+\b/.test(rawCurso) || rawCurso.includes('DIFERENCIADO') || rawCurso.includes('ELECTIVO');
+    const nivelCompare = esGrupoEspecial ? planRow.curso : inferirNivelDesdeCurso(planRow.curso);
+    const okNivel = matchNivelCurricular(planCurrRow.nivel, nivelCompare);
+    const okAsig = normalizarClave(planCurrRow.asignatura) === normalizarClave(normalizarAsignaturaMineduc(planRow.asignatura, nivelCompare)) ||
+        normalizarClave(planCurrRow.asignatura) === normalizarClave(planRow.asignatura) ||
+        matchAsignaturaCurricular(planCurrRow.asignatura, planRow.asignatura, nivelCompare);
+    return okNivel && okAsig;
+}
+
+/**
+ * Repara automáticamente planificaciones cuyo plan_curricular_id quedó mal vinculado por colisión de números romanos
+ * (solo actúa si plan_curricular_manual = 0). Si la planificación aún no tiene semanas/clases redactadas, actualiza
+ * también sus unidades oficiales para no dejar títulos u OAs de otro nivel.
+ */
+async function repararPlanificacionSiDesalineada(planRow) {
+    if (!planRow || Number(planRow.plan_curricular_manual) === 1) return { reparado: false, unidadesActualizadas: false };
+    let actualCurr = null;
+    if (planRow.plan_curricular_id) {
+        actualCurr = await queryGet(`SELECT * FROM curriculo_planes WHERE id = ? AND activo = 1`, [planRow.plan_curricular_id]);
+    }
+    if (actualCurr && esPlanCurricularCompatibleConPlan(planRow, actualCurr)) {
+        return { reparado: false, unidadesActualizadas: false, planCurr: actualCurr };
+    }
+
+    const mejor = await buscarPlanCurricularCoincidente(planRow.curso, planRow.asignatura, planRow.anio);
+    const nuevoId = mejor ? mejor.id : null;
+    const viejoId = planRow.plan_curricular_id || null;
+    if (nuevoId === viejoId) {
+        return { reparado: false, unidadesActualizadas: false, planCurr: mejor };
+    }
+
+    await queryRun(`UPDATE planificaciones SET plan_curricular_id = ? WHERE id = ?`, [nuevoId, planRow.id]);
+    planRow.plan_curricular_id = nuevoId;
+
+    let unidadesActualizadas = false;
+    if (mejor && viejoId !== null) {
+        const unidadesActuales = await queryAll(
+            `SELECT id, numero_unidad, desglose_semanal FROM planificaciones_unidades WHERE planificacion_id = ? ${ORDER_UNIDADES_SQL}`,
+            [planRow.id]
+        );
+        const tieneSemanasPlanificadas = unidadesActuales.some(u => {
+            try {
+                const d = JSON.parse(u.desglose_semanal || '[]');
+                return Array.isArray(d) && d.length > 0;
+            } catch (e) {
+                return false;
+            }
+        });
+
+        if (!tieneSemanasPlanificadas) {
+            const oasMejor = await queryAll(`
+                SELECT id, codigo, descripcion, categoria, unidad_sugerida, nombre_unidad_oficial, indicadores_sugeridos, habilidades_sugeridas, orden
+                FROM curriculo_objetivos
+                WHERE plan_id = ? AND activo = 1
+                ORDER BY orden ASC, codigo ASC
+            `, [mejor.id]);
+            const nuevasUnidades = construirUnidadesInicialesDesdeCurriculo(mejor, oasMejor, planRow.anio, planRow.horas_anuales || 152);
+            for (const uOficial of nuevasUnidades) {
+                const ex = unidadesActuales.find(x => Number(x.numero_unidad) === Number(uOficial.numero_unidad));
+                if (ex) {
+                    await queryRun(`
+                        UPDATE planificaciones_unidades
+                        SET nombre_unidad = ?, semestre = ?, oas_seleccionados = ?, habilidades = ?, indicadores_evaluacion = ?
+                        WHERE id = ?
+                    `, [
+                        uOficial.nombre_unidad,
+                        uOficial.semestre,
+                        JSON.stringify(uOficial.oas_seleccionados || []),
+                        uOficial.habilidades || '',
+                        uOficial.indicadores_evaluacion || '',
+                        ex.id
+                    ]);
+                } else {
+                    await queryRun(`
+                        INSERT INTO planificaciones_unidades
+                        (planificacion_id, numero_unidad, nombre_unidad, semestre, fecha_inicio, fecha_fin, horas_estimadas, oas_seleccionados, habilidades, indicadores_evaluacion, orden)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    `, [
+                        planRow.id,
+                        uOficial.numero_unidad,
+                        uOficial.nombre_unidad,
+                        uOficial.semestre,
+                        uOficial.fecha_inicio,
+                        uOficial.fecha_fin,
+                        uOficial.horas_estimadas,
+                        JSON.stringify(uOficial.oas_seleccionados || []),
+                        uOficial.habilidades || '',
+                        uOficial.indicadores_evaluacion || '',
+                        uOficial.orden
+                    ]);
+                }
+            }
+            unidadesActualizadas = true;
+        }
+    }
+
+    return { reparado: true, unidadesActualizadas, planCurr: mejor };
+}
+
+async function repararVinculosCurricularesAutomaticos(anioFiltro = null) {
+    const params = [];
+    let sql = `SELECT id, anio, curso, asignatura, plan_curricular_id, COALESCE(plan_curricular_manual, 0) as plan_curricular_manual, horas_anuales FROM planificaciones WHERE COALESCE(plan_curricular_manual, 0) = 0`;
+    if (anioFiltro) {
+        sql += ` AND anio = ?`;
+        params.push(parseInt(anioFiltro, 10));
+    }
+    const planes = await queryAll(sql, params);
+    let reparados = 0;
+    let unidadesRecargadas = 0;
+    for (const p of planes) {
+        const res = await repararPlanificacionSiDesalineada(p);
+        if (res.reparado) reparados++;
+        if (res.unidadesActualizadas) unidadesRecargadas++;
+    }
+    return { total_revisados: planes.length, reparados, unidadesRecargadas };
 }
 
 // -------------------------------------------------------------
@@ -1244,19 +1413,44 @@ async function obtenerPlanificacionDetalle(id) {
     // Catálogo de OAs disponibles para este curso y asignatura
     const nivel = inferirNivelDesdeCurso(plan.curso);
     const asigEstandar = normalizarAsignaturaMineduc(plan.asignatura, nivel);
+    plan.nivel_inferido = nivel;
+    plan.plan_curricular_manual = Number(plan.plan_curricular_manual) || 0;
+
+    // Auto-reparar si el vínculo automático previo estaba desalineado (ej. III° Medio apuntando a I° Medio)
+    const rep = await repararPlanificacionSiDesalineada(plan);
+    if (rep.unidadesActualizadas) {
+        const unidadesRefrescadas = await queryAll(`
+            SELECT * FROM planificaciones_unidades 
+            WHERE planificacion_id = ? 
+            ${ORDER_UNIDADES_SQL}
+        `, [id]);
+        unidadesRefrescadas.forEach(u => {
+            u.tipo_unidad = u.tipo_unidad || 'estandar';
+            try { u.oas_seleccionados = JSON.parse(u.oas_seleccionados || '[]'); } catch (e) { u.oas_seleccionados = []; }
+            try { u.oats_seleccionados = JSON.parse(u.oats_seleccionados || '[]'); } catch (e) { u.oats_seleccionados = []; }
+            try { u.tags = JSON.parse(u.tags || '[]'); } catch (e) { u.tags = []; }
+            try { u.hitos_asociados = JSON.parse(u.hitos_asociados || '[]'); } catch (e) { u.hitos_asociados = []; }
+            try { u.desglose_semanal = JSON.parse(u.desglose_semanal || '[]'); } catch (e) { u.desglose_semanal = []; }
+        });
+        plan.unidades = unidadesRefrescadas;
+        unidades.length = 0;
+        unidadesRefrescadas.forEach(u => unidades.push(u));
+    }
 
     let planCurr = null;
     if (plan.plan_curricular_id) {
         planCurr = await queryGet(`SELECT * FROM curriculo_planes WHERE id = ? AND activo = 1`, [plan.plan_curricular_id]);
     }
 
-    if (!planCurr) {
+    if (!planCurr && plan.plan_curricular_manual !== 1) {
         planCurr = await buscarPlanCurricularCoincidente(plan.curso, plan.asignatura, plan.anio);
         if (planCurr && !plan.plan_curricular_id) {
             await queryRun(`UPDATE planificaciones SET plan_curricular_id = ? WHERE id = ?`, [planCurr.id, plan.id]);
             plan.plan_curricular_id = planCurr.id;
         }
     }
+
+    plan.vinculo_curricular_desalineado = Boolean(planCurr && !esPlanCurricularCompatibleConPlan(plan, planCurr));
 
     let oasDisponibles = [];
     if (planCurr) {
@@ -1298,10 +1492,12 @@ async function obtenerPlanificacionDetalle(id) {
                 oasDisponibles = [...oasDisponibles, ...oasMineduc];
             }
         }
+    } else {
+        plan.plan_curricular = null;
     }
 
-    // Si aún no hay OAs por coincidencia directa de ID, búsqueda tolerante en memoria
-    if (oasDisponibles.length === 0) {
+    // Si aún no hay OAs por coincidencia directa de ID y no fue desvinculado manualmente, búsqueda tolerante en memoria
+    if (oasDisponibles.length === 0 && !(plan.plan_curricular_manual === 1 && !plan.plan_curricular_id)) {
         const todosObjetivos = await queryAll(`
             SELECT o.id, o.plan_id, o.tipo_objetivo, o.eje_unidad, o.unidad_sugerida, o.nombre_unidad_oficial, o.codigo, o.descripcion, o.categoria, o.indicadores_sugeridos, o.habilidades_sugeridas, o.orden, o.editado_manual, cp.asignatura as asignatura_programa, cp.nivel as nivel_programa
             FROM curriculo_objetivos o
@@ -1349,6 +1545,18 @@ async function obtenerPlanificacionDetalle(id) {
         .map(([numero, nombre]) => ({ numero, nombre }));
     plan.oas_disponibles = oasDisponibles;
     plan.actitudes_sugeridas = curriculoSeed.ACTITUDES_GENERALES_MINEDUC;
+
+    // Detectar si alguna unidad estándar (1..4) conserva OAs con ID perteneciente a otro programa curricular
+    const idsOasDisponibles = new Set(oasDisponibles.map(o => Number(o.id)).filter(Boolean));
+    plan.unidades_desalineadas_con_curriculo = Boolean(
+        planCurr && idsOasDisponibles.size > 0 &&
+        unidades.some(u => {
+            const numU = parseNumeroUnidad(u.numero_unidad, 1);
+            if (numU < 1 || numU > 4) return false;
+            const oasU = Array.isArray(u.oas_seleccionados) ? u.oas_seleccionados : [];
+            return oasU.some(o => o && typeof o === 'object' && o.id && !idsOasDisponibles.has(Number(o.id)));
+        })
+    );
 
     // Enriquecer oas_seleccionados en cada unidad con su descripción para tooltips y precisión
     unidades.forEach(u => {
@@ -1430,9 +1638,20 @@ async function crearPlanificacion(payload, usuario) {
         throw new Error(`Ya existe una planificación para ${curso} - ${asignatura} en el año ${anio}.`);
     }
 
-    // Vincular automáticamente con el plan curricular (priorizando Plan Propio institucional si existe)
-    let planCurricularId = payload.plan_curricular_id || null;
-    if (!planCurricularId) {
+    // Vincular con el plan curricular (soportando auto-detección, selección manual o 'none' sin programa)
+    let planCurricularId = null;
+    let planCurricularManual = 0;
+    const rawPcId = payload.plan_curricular_id;
+    if (rawPcId === 'none' || rawPcId === 'sin_programa' || payload.sin_programa_curricular === true) {
+        planCurricularId = null;
+        planCurricularManual = 1;
+    } else if (rawPcId && rawPcId !== 'auto' && !Number.isNaN(parseInt(rawPcId, 10))) {
+        const pcRow = await queryGet(`SELECT id FROM curriculo_planes WHERE id = ? AND activo = 1`, [parseInt(rawPcId, 10)]);
+        if (pcRow) {
+            planCurricularId = pcRow.id;
+            planCurricularManual = 1;
+        }
+    } else {
         const pc = await buscarPlanCurricularCoincidente(curso, asignatura, anio);
         if (pc) planCurricularId = pc.id;
     }
@@ -1445,9 +1664,9 @@ async function crearPlanificacion(payload, usuario) {
 
     const resIns = await queryRun(`
         INSERT INTO planificaciones 
-        (anio, curso, asignatura, plan_curricular_id, titulo, docente_responsable, docentes_colaboradores, estado, metas_anuales, horas_anuales, creado_por)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 'En edición', ?, ?, ?)
-    `, [anio, curso, asignatura, planCurricularId, titulo, docenteResponsable, colaboradores, metas, horasAnuales, usuario.email]);
+        (anio, curso, asignatura, plan_curricular_id, plan_curricular_manual, titulo, docente_responsable, docentes_colaboradores, estado, metas_anuales, horas_anuales, creado_por)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'En edición', ?, ?, ?)
+    `, [anio, curso, asignatura, planCurricularId, planCurricularManual, titulo, docenteResponsable, colaboradores, metas, horasAnuales, usuario.email]);
 
     const planId = resIns.lastID;
 
@@ -1456,7 +1675,7 @@ async function crearPlanificacion(payload, usuario) {
     if (planCurricularId) {
         const planCurrRow = await queryGet(`SELECT * FROM curriculo_planes WHERE id = ?`, [planCurricularId]);
         const oasPlanCurr = await queryAll(`
-            SELECT id, codigo, descripcion, categoria, unidad_sugerida, nombre_unidad_oficial, indicadores_sugeridos, orden
+            SELECT id, codigo, descripcion, categoria, unidad_sugerida, nombre_unidad_oficial, indicadores_sugeridos, habilidades_sugeridas, orden
             FROM curriculo_objetivos
             WHERE plan_id = ? AND activo = 1
             ORDER BY orden ASC, codigo ASC
@@ -1468,8 +1687,8 @@ async function crearPlanificacion(payload, usuario) {
         for (const u of unidadesIniciales) {
             await queryRun(`
                 INSERT INTO planificaciones_unidades 
-                (planificacion_id, numero_unidad, nombre_unidad, semestre, fecha_inicio, fecha_fin, horas_estimadas, oas_seleccionados, indicadores_evaluacion, orden)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                (planificacion_id, numero_unidad, nombre_unidad, semestre, fecha_inicio, fecha_fin, horas_estimadas, oas_seleccionados, habilidades, indicadores_evaluacion, orden)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             `, [
                 planId,
                 u.numero_unidad,
@@ -1479,6 +1698,7 @@ async function crearPlanificacion(payload, usuario) {
                 u.fecha_fin,
                 u.horas_estimadas,
                 JSON.stringify(u.oas_seleccionados || []),
+                u.habilidades || '',
                 u.indicadores_evaluacion || '',
                 u.orden
             ]);
@@ -1622,11 +1842,18 @@ function construirUnidadesInicialesDesdeCurriculo(planCurrRow, oasPlanCurr = [],
 }
 
 async function cargarUnidadesOficialesEnPlan(planId, opciones = {}, usuario) {
+    if (opciones && opciones.plan_curricular_id && !Number.isNaN(parseInt(opciones.plan_curricular_id, 10))) {
+        const pcExplicito = await queryGet(`SELECT id FROM curriculo_planes WHERE id = ? AND activo = 1`, [parseInt(opciones.plan_curricular_id, 10)]);
+        if (pcExplicito) {
+            await queryRun(`UPDATE planificaciones SET plan_curricular_id = ?, plan_curricular_manual = 1 WHERE id = ?`, [pcExplicito.id, planId]);
+        }
+    }
+
     const detalle = await obtenerPlanificacionDetalle(planId);
     if (!detalle) throw new Error("Planificación no encontrada.");
 
-    // Si plan_curricular no está vinculado o no tiene OAs, intentar resolverlo dinámicamente con tolerancia de caracteres
-    if (!detalle.plan_curricular || !detalle.oas_disponibles || detalle.oas_disponibles.length === 0) {
+    // Si plan_curricular no está vinculado o no tiene OAs (y no fue desvinculado explícitamente), intentar resolverlo dinámicamente
+    if ((!detalle.plan_curricular || !detalle.oas_disponibles || detalle.oas_disponibles.length === 0) && !(detalle.plan_curricular_manual === 1 && !detalle.plan_curricular_id)) {
         const pc = await buscarPlanCurricularCoincidente(detalle.curso, detalle.asignatura, detalle.anio);
         if (pc) {
             detalle.plan_curricular = pc;
@@ -1650,6 +1877,7 @@ async function cargarUnidadesOficialesEnPlan(planId, opciones = {}, usuario) {
     );
 
     const numUnidadFiltro = opciones.numero_unidad ? parseInt(opciones.numero_unidad, 10) : null;
+    const actualizarHabsInds = opciones.actualizar_habilidades_indicadores !== false;
 
     if (numUnidadFiltro) {
         let uOficial = unidadesPropuestas.find(u => u.numero_unidad === numUnidadFiltro);
@@ -1662,6 +1890,7 @@ async function cargarUnidadesOficialesEnPlan(planId, opciones = {}, usuario) {
                 fecha_fin: numUnidadFiltro <= 2 ? `${detalle.anio}-07-03` : `${detalle.anio}-12-04`,
                 horas_estimadas: 38,
                 oas_seleccionados: [],
+                habilidades: '',
                 indicadores_evaluacion: '',
                 orden: numUnidadFiltro
             };
@@ -1671,21 +1900,34 @@ async function cargarUnidadesOficialesEnPlan(planId, opciones = {}, usuario) {
             [planId, numUnidadFiltro]
         );
         if (existente) {
-            await queryRun(`
-                UPDATE planificaciones_unidades
-                SET nombre_unidad = ?, oas_seleccionados = ?, indicadores_evaluacion = ?
-                WHERE id = ?
-            `, [
-                uOficial.nombre_unidad,
-                JSON.stringify(uOficial.oas_seleccionados),
-                uOficial.indicadores_evaluacion,
-                existente.id
-            ]);
+            if (actualizarHabsInds) {
+                await queryRun(`
+                    UPDATE planificaciones_unidades
+                    SET nombre_unidad = ?, oas_seleccionados = ?, habilidades = ?, indicadores_evaluacion = ?
+                    WHERE id = ?
+                `, [
+                    uOficial.nombre_unidad,
+                    JSON.stringify(uOficial.oas_seleccionados),
+                    uOficial.habilidades || '',
+                    uOficial.indicadores_evaluacion || '',
+                    existente.id
+                ]);
+            } else {
+                await queryRun(`
+                    UPDATE planificaciones_unidades
+                    SET nombre_unidad = ?, oas_seleccionados = ?
+                    WHERE id = ?
+                `, [
+                    uOficial.nombre_unidad,
+                    JSON.stringify(uOficial.oas_seleccionados),
+                    existente.id
+                ]);
+            }
         } else {
             await queryRun(`
                 INSERT INTO planificaciones_unidades
-                (planificacion_id, numero_unidad, nombre_unidad, semestre, fecha_inicio, fecha_fin, horas_estimadas, oas_seleccionados, indicadores_evaluacion, orden)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                (planificacion_id, numero_unidad, nombre_unidad, semestre, fecha_inicio, fecha_fin, horas_estimadas, oas_seleccionados, habilidades, indicadores_evaluacion, orden)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             `, [
                 planId,
                 uOficial.numero_unidad,
@@ -1695,7 +1937,8 @@ async function cargarUnidadesOficialesEnPlan(planId, opciones = {}, usuario) {
                 uOficial.fecha_fin,
                 uOficial.horas_estimadas,
                 JSON.stringify(uOficial.oas_seleccionados),
-                uOficial.indicadores_evaluacion,
+                uOficial.habilidades || '',
+                uOficial.indicadores_evaluacion || '',
                 uOficial.orden
             ]);
         }
@@ -1706,22 +1949,36 @@ async function cargarUnidadesOficialesEnPlan(planId, opciones = {}, usuario) {
                 [planId, uOficial.numero_unidad]
             );
             if (existente) {
-                await queryRun(`
-                    UPDATE planificaciones_unidades
-                    SET nombre_unidad = ?, semestre = ?, oas_seleccionados = ?, indicadores_evaluacion = ?
-                    WHERE id = ?
-                `, [
-                    uOficial.nombre_unidad,
-                    uOficial.semestre,
-                    JSON.stringify(uOficial.oas_seleccionados),
-                    uOficial.indicadores_evaluacion,
-                    existente.id
-                ]);
+                if (actualizarHabsInds) {
+                    await queryRun(`
+                        UPDATE planificaciones_unidades
+                        SET nombre_unidad = ?, semestre = ?, oas_seleccionados = ?, habilidades = ?, indicadores_evaluacion = ?
+                        WHERE id = ?
+                    `, [
+                        uOficial.nombre_unidad,
+                        uOficial.semestre,
+                        JSON.stringify(uOficial.oas_seleccionados),
+                        uOficial.habilidades || '',
+                        uOficial.indicadores_evaluacion || '',
+                        existente.id
+                    ]);
+                } else {
+                    await queryRun(`
+                        UPDATE planificaciones_unidades
+                        SET nombre_unidad = ?, semestre = ?, oas_seleccionados = ?
+                        WHERE id = ?
+                    `, [
+                        uOficial.nombre_unidad,
+                        uOficial.semestre,
+                        JSON.stringify(uOficial.oas_seleccionados),
+                        existente.id
+                    ]);
+                }
             } else {
                 await queryRun(`
                     INSERT INTO planificaciones_unidades
-                    (planificacion_id, numero_unidad, nombre_unidad, semestre, fecha_inicio, fecha_fin, horas_estimadas, oas_seleccionados, indicadores_evaluacion, orden)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    (planificacion_id, numero_unidad, nombre_unidad, semestre, fecha_inicio, fecha_fin, horas_estimadas, oas_seleccionados, habilidades, indicadores_evaluacion, orden)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 `, [
                     planId,
                     uOficial.numero_unidad,
@@ -1731,7 +1988,8 @@ async function cargarUnidadesOficialesEnPlan(planId, opciones = {}, usuario) {
                     uOficial.fecha_fin,
                     uOficial.horas_estimadas,
                     JSON.stringify(uOficial.oas_seleccionados),
-                    uOficial.indicadores_evaluacion,
+                    uOficial.habilidades || '',
+                    uOficial.indicadores_evaluacion || '',
                     uOficial.orden
                 ]);
             }
@@ -1745,6 +2003,75 @@ async function cargarUnidadesOficialesEnPlan(planId, opciones = {}, usuario) {
         plan: planActualizado,
         tieneOasOficiales: tieneOas,
         totalUnidades: unidadesPropuestas.length
+    };
+}
+
+/**
+ * Vincula, cambia o desvincula manualmente el Programa Curricular de una planificación existente
+ * y opcionalmente recarga sus 4 unidades, OAs, habilidades e indicadores oficiales.
+ */
+async function vincularPlanCurricular(planId, opciones = {}, usuario = {}) {
+    const plan = await queryGet(`SELECT * FROM planificaciones WHERE id = ?`, [planId]);
+    if (!plan) throw new Error("Planificación no encontrada.");
+
+    const rawId = opciones.plan_curricular_id;
+    let nuevoId = null;
+    let esManual = 1;
+    let etiquetaDestino = 'Sin programa curricular oficial (Taller / Plan libre)';
+
+    if (rawId === 'auto' || opciones.modo === 'auto') {
+        esManual = 0;
+        const autoPc = await buscarPlanCurricularCoincidente(plan.curso, plan.asignatura, plan.anio);
+        nuevoId = autoPc ? autoPc.id : null;
+        etiquetaDestino = autoPc
+            ? `${autoPc.asignatura} • ${autoPc.nivel} (${autoPc.tipo})`
+            : 'Sin coincidencia automática en catálogo';
+    } else if (rawId === null || rawId === '' || rawId === 'none' || rawId === 'sin_programa' || Number(rawId) === 0) {
+        nuevoId = null;
+        esManual = 1;
+    } else {
+        const parsed = parseInt(rawId, 10);
+        if (Number.isNaN(parsed)) throw new Error("Identificador de programa curricular inválido.");
+        const pcRow = await queryGet(`SELECT * FROM curriculo_planes WHERE id = ? AND activo = 1`, [parsed]);
+        if (!pcRow) throw new Error("El programa curricular seleccionado no existe o no está activo.");
+        nuevoId = pcRow.id;
+        esManual = 1;
+        etiquetaDestino = `${pcRow.asignatura} • ${pcRow.nivel} (${pcRow.tipo})`;
+    }
+
+    await queryRun(`
+        UPDATE planificaciones
+        SET plan_curricular_id = ?, plan_curricular_manual = ?, actualizado_en = CURRENT_TIMESTAMP
+        WHERE id = ?
+    `, [nuevoId, esManual, planId]);
+
+    let planDetalle = null;
+    if (opciones.recargar_unidades && nuevoId) {
+        const resCarga = await cargarUnidadesOficialesEnPlan(planId, {
+            actualizar_habilidades_indicadores: opciones.actualizar_habilidades_indicadores !== false
+        }, usuario);
+        planDetalle = resCarga.plan;
+    } else {
+        planDetalle = await obtenerPlanificacionDetalle(planId);
+    }
+
+    auditoria.registrarAuditoria({
+        modulo: 'PLANIFICACIONES',
+        accion: 'Vincular Currículo',
+        descripcion: `Actualizó el programa curricular de ${plan.curso} - ${plan.asignatura} a: ${etiquetaDestino}${opciones.recargar_unidades ? ' (con recarga de unidades oficiales)' : ''}`,
+        detalles: { plan_id: planId, plan_curricular_id: nuevoId, manual: esManual, recargar_unidades: Boolean(opciones.recargar_unidades) },
+        usuario_email: usuario.email || 'sistema',
+        usuario_nombre: usuario.nombre || 'Usuario',
+        rol: usuario.rol || 'Docente',
+        nivel: 'info'
+    });
+
+    return {
+        success: true,
+        plan: planDetalle,
+        mensaje: opciones.recargar_unidades && nuevoId
+            ? `Programa vinculado a ${etiquetaDestino} y unidades/OAs oficiales actualizados.`
+            : `Programa curricular actualizado a: ${etiquetaDestino}.`
     };
 }
 
@@ -5771,7 +6098,14 @@ async function obtenerCandidatosAsignacion(anio, origen) {
         });
     }
 
-    const planesExist = await queryAll('SELECT id, curso, asignatura, cursos_vinculados, docente_responsable, horas_anuales FROM planificaciones WHERE anio = ?', [anioNum]);
+    const planesExist = await queryAll(`
+        SELECT p.id, p.curso, p.asignatura, p.cursos_vinculados, p.docente_responsable, p.horas_anuales,
+               p.plan_curricular_id, COALESCE(p.plan_curricular_manual, 0) as plan_curricular_manual,
+               cp.nivel as cp_nivel, cp.asignatura as cp_asignatura, cp.tipo as cp_tipo
+        FROM planificaciones p
+        LEFT JOIN curriculo_planes cp ON cp.id = p.plan_curricular_id
+        WHERE p.anio = ?
+    `, [anioNum]);
     const planMap = new Map();
     planesExist.forEach(p => {
         planMap.set(`${normalizar(p.curso)}___${normalizar(p.asignatura)}`, p);
@@ -5782,43 +6116,68 @@ async function obtenerCandidatosAsignacion(anio, origen) {
         }
     });
 
-    return Array.from(candidatosMap.values()).map(c => {
+    const lista = Array.from(candidatosMap.values()).sort((a, b) => a.curso.localeCompare(b.curso, 'es') || a.asignatura.localeCompare(b.asignatura, 'es'));
+    const resultado = [];
+    for (const c of lista) {
         const k = `${normalizar(c.curso)}___${normalizar(c.asignatura)}`;
         const p = planMap.get(k) || null;
-        return {
+        const pcDetectado = await buscarPlanCurricularCoincidente(c.curso, c.asignatura, anioNum);
+        const vinculoDesalineado = Boolean(
+            p && p.plan_curricular_manual !== 1 &&
+            ((p.plan_curricular_id || null) !== (pcDetectado ? pcDetectado.id : null))
+        );
+        resultado.push({
             ...c,
             ya_existe: Boolean(p),
             planificacion_id: p ? p.id : null,
             docente_actual: p ? (p.docente_responsable || '') : '',
-            horas_actuales: p ? (p.horas_anuales || 0) : 0
-        };
-    }).sort((a, b) => a.curso.localeCompare(b.curso, 'es') || a.asignatura.localeCompare(b.asignatura, 'es'));
+            horas_actuales: p ? (p.horas_anuales || 0) : 0,
+            programa_detectado: pcDetectado
+                ? { id: pcDetectado.id, nivel: pcDetectado.nivel, asignatura: pcDetectado.asignatura, tipo: pcDetectado.tipo }
+                : null,
+            programa_actual: (p && p.plan_curricular_id)
+                ? { id: p.plan_curricular_id, nivel: p.cp_nivel, asignatura: p.cp_asignatura, tipo: p.cp_tipo }
+                : null,
+            vinculo_desalineado: vinculoDesalineado
+        });
+    }
+    return resultado;
 }
 
 async function previsualizarAsignacionMasiva(anio = 2026, origen = 'carga_docente') {
     const annoNum = parseInt(anio, 10) || 2026;
     const candidatos = await obtenerCandidatosAsignacion(annoNum, origen);
     const yaExist = candidatos.filter(c => c.ya_existe).length;
+    const desalineadas = candidatos.filter(c => c.vinculo_desalineado).length;
     return {
         anio: annoNum,
         origen,
         total_detectados: candidatos.length,
         nuevas: candidatos.length - yaExist,
         ya_existentes: yaExist,
+        vinculos_desalineados: desalineadas,
         muestra: candidatos.slice(0, 50)
     };
 }
 
-async function asignarPlanificacionesMasivas({ anio = 2026, origen = 'carga_docente', modo_existentes = 'omitir', precargar_unidades_curriculo = true } = {}, usuario = {}) {
+async function asignarPlanificacionesMasivas({ anio = 2026, origen = 'carga_docente', modo_existentes = 'omitir', precargar_unidades_curriculo = true, reparar_vinculos_curriculares = true } = {}, usuario = {}) {
     const annoNum = parseInt(anio, 10) || 2026;
     const candidatos = await obtenerCandidatosAsignacion(annoNum, origen);
 
     let creadas = 0;
     let actualizadas = 0;
     let omitidas = 0;
+    let reparadas = 0;
 
     for (const c of candidatos) {
         if (c.ya_existe) {
+            if (reparar_vinculos_curriculares && c.vinculo_desalineado && c.planificacion_id) {
+                const rowExist = await queryGet(`SELECT * FROM planificaciones WHERE id = ?`, [c.planificacion_id]);
+                if (rowExist) {
+                    const rep = await repararPlanificacionSiDesalineada(rowExist);
+                    if (rep.reparado) reparadas++;
+                }
+            }
             if (modo_existentes === 'actualizar_docente' && c.planificacion_id) {
                 const nuevasHoras = c.horas_actuales > 0 ? c.horas_actuales : (c.horas_anuales || 152);
                 await queryRun(
@@ -5839,8 +6198,8 @@ async function asignarPlanificacionesMasivas({ anio = 2026, origen = 'carga_doce
 
         const ins = await queryRun(`
             INSERT INTO planificaciones
-            (anio, curso, asignatura, plan_curricular_id, titulo, docente_responsable, docentes_colaboradores, estado, metas_anuales, horas_anuales, creado_por)
-            VALUES (?, ?, ?, ?, ?, ?, ?, 'En edición', '', ?, ?)
+            (anio, curso, asignatura, plan_curricular_id, plan_curricular_manual, titulo, docente_responsable, docentes_colaboradores, estado, metas_anuales, horas_anuales, creado_por)
+            VALUES (?, ?, ?, ?, 0, ?, ?, ?, 'En edición', '', ?, ?)
         `, [annoNum, c.curso, c.asignatura, planCurricularId, titulo, c.docente_responsable, JSON.stringify(c.docentes_colaboradores || []), horasAnuales, usuario.email || 'sistema']);
 
         const planId = ins.lastID;
@@ -5848,7 +6207,7 @@ async function asignarPlanificacionesMasivas({ anio = 2026, origen = 'carga_doce
         if (precargar_unidades_curriculo && planCurricularId) {
             const planCurrRow = await queryGet('SELECT * FROM curriculo_planes WHERE id = ?', [planCurricularId]);
             const oasPlanCurr = await queryAll(
-                'SELECT id, codigo, descripcion, categoria, unidad_sugerida, nombre_unidad_oficial, indicadores_sugeridos, orden FROM curriculo_objetivos WHERE plan_id = ? AND activo = 1 ORDER BY orden ASC, codigo ASC',
+                'SELECT id, codigo, descripcion, categoria, unidad_sugerida, nombre_unidad_oficial, indicadores_sugeridos, habilidades_sugeridas, orden FROM curriculo_objetivos WHERE plan_id = ? AND activo = 1 ORDER BY orden ASC, codigo ASC',
                 [planCurricularId]
             );
             unidadesIniciales = construirUnidadesInicialesDesdeCurriculo(planCurrRow, oasPlanCurr, annoNum, horasAnuales);
@@ -5858,9 +6217,9 @@ async function asignarPlanificacionesMasivas({ anio = 2026, origen = 'carga_doce
             for (const u of unidadesIniciales) {
                 await queryRun(`
                     INSERT INTO planificaciones_unidades
-                    (planificacion_id, numero_unidad, nombre_unidad, semestre, fecha_inicio, fecha_fin, horas_estimadas, oas_seleccionados, indicadores_evaluacion, orden)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                `, [planId, u.numero_unidad, u.nombre_unidad, u.semestre, u.fecha_inicio, u.fecha_fin, u.horas_estimadas, JSON.stringify(u.oas_seleccionados || []), u.indicadores_evaluacion || '', u.orden]);
+                    (planificacion_id, numero_unidad, nombre_unidad, semestre, fecha_inicio, fecha_fin, horas_estimadas, oas_seleccionados, habilidades, indicadores_evaluacion, orden)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                `, [planId, u.numero_unidad, u.nombre_unidad, u.semestre, u.fecha_inicio, u.fecha_fin, u.horas_estimadas, JSON.stringify(u.oas_seleccionados || []), u.habilidades || '', u.indicadores_evaluacion || '', u.orden]);
             }
         } else {
             await queryRun(`
@@ -5879,8 +6238,8 @@ async function asignarPlanificacionesMasivas({ anio = 2026, origen = 'carga_doce
         modulo: 'PLANIFICACIONES',
         accion: 'Asignar Planificaciones Masivas',
         nivel: 'success',
-        descripcion: `Asignación masiva (${annoNum}, origen=${origen}): ${creadas} creadas, ${actualizadas} actualizadas, ${omitidas} omitidas.`,
-        detalles: { anio: annoNum, origen, modo_existentes, creadas, actualizadas, omitidas }
+        descripcion: `Asignación masiva (${annoNum}, origen=${origen}): ${creadas} creadas, ${actualizadas} actualizadas, ${reparadas} vínculos reparados, ${omitidas} omitidas.`,
+        detalles: { anio: annoNum, origen, modo_existentes, creadas, actualizadas, reparadas, omitidas }
     });
 
     return {
@@ -5889,6 +6248,7 @@ async function asignarPlanificacionesMasivas({ anio = 2026, origen = 'carga_doce
         origen,
         creadas,
         actualizadas,
+        reparadas,
         omitidas,
         total_procesados: candidatos.length
     };
@@ -5908,6 +6268,7 @@ module.exports = {
     obtenerPlanificacionDetalle,
     crearPlanificacion,
     cargarUnidadesOficialesEnPlan,
+    vincularPlanCurricular,
     guardarPlanificacion,
     clonarPlanificacion,
     vincularCurso,
@@ -5925,9 +6286,13 @@ module.exports = {
     calcularCoberturaCurricular,
     obtenerDashboardCoberturaColegio,
     inferirNivelDesdeCurso,
+    parseNivelesCanonicos,
+    matchNivelCurricular,
+    matchAsignaturaCurricular,
     normalizar,
     construirUnidadesInicialesDesdeCurriculo,
     buscarPlanCurricularCoincidente,
+    repararVinculosCurricularesAutomaticos,
     // Hitos y Plantillas Masivas XLS
     listarHitos,
     obtenerHitosParaPlan,
