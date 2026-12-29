@@ -4057,7 +4057,7 @@
               ${p.reemplazo_activo ? `<div class="mt-1"><span class="badge bg-warning-subtle text-dark border border-warning" style="font-size:0.68rem;" title="${escapeHtml(p.reemplazo_activo.motivo || 'Licencia')}"><i class="bi bi-arrow-left-right me-1"></i>Reemplazo: ${escapeHtml(p.reemplazo_activo.reemplazante_nombre)}</span></div>` : ''}
             </td>
             <td class="text-center"><span class="badge bg-light text-dark border">${p.total_unidades}</span></td>
-            <td class="text-center">
+            <td class="text-center" title="OAs trabajados en semanas/clases: ${p.oas_cubiertos || 0} de ${p.oas_totales_programa || 0} (seleccionados en unidades: ${p.oas_planificados_unidad || 0})">
               <span class="fw-bold">${p.cobertura_oas_pct || 0}%</span>
               <div class="progress mt-1" style="height: 4px;">
                 <div class="progress-bar ${p.cobertura_oas_pct >= 80 ? 'bg-success' : (p.cobertura_oas_pct >= 50 ? 'bg-warning' : 'bg-danger')}" style="width: ${p.cobertura_oas_pct || 0}%;"></div>

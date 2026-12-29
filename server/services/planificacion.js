@@ -1136,7 +1136,9 @@ async function listarPlanificaciones({ anio = 2026, curso = '', asignatura = '',
         try {
             const cob = await calcularCoberturaCurricular({ anio: p.anio, curso: p.curso, asignatura: p.asignatura, planId: p.id });
             p.cobertura_oas_pct = cob.cobertura_oas_pct;
+            p.cobertura_planificada_pct = cob.cobertura_planificada_pct;
             p.oas_cubiertos = cob.oas_cubiertos;
+            p.oas_planificados_unidad = cob.oas_planificados_unidad;
             p.oas_totales_programa = cob.oas_totales_programa;
             p.semaforo = cob.semaforo;
         } catch (e) {
@@ -2282,17 +2284,65 @@ async function calcularCoberturaCurricular({ anio = 2026, curso, asignatura, pla
         plan = await queryGet(`SELECT id, plan_curricular_id FROM planificaciones WHERE anio = ? AND curso = ? AND asignatura = ?`, [anioNum, curso, asignatura]);
     }
 
-    const oasCubiertosSet = new Set();
+    const oasCubiertosRawSet = new Set();
+    const oasPlanificadosUnidadSet = new Set();
     const oasBasalesCubiertosSet = new Set();
 
+    const extraerCodOA = (item) => {
+        const raw = (typeof item === 'object' && item !== null) ? (item.codigo || item.code || '') : item;
+        return String(raw || '').trim().toUpperCase();
+    };
+    const claveCompactaOA = (cod) => String(cod || '').toUpperCase().replace(/\s+/g, '').replace(/^OA0+(\d)/, 'OA$1');
+
     if (plan) {
-        const unidades = await queryAll(`SELECT oas_seleccionados FROM planificaciones_unidades WHERE planificacion_id = ?`, [plan.id]);
+        const unidades = await queryAll(`SELECT oas_seleccionados, desglose_semanal FROM planificaciones_unidades WHERE planificacion_id = ?`, [plan.id]);
         unidades.forEach(u => {
+            // OAs asignados a la unidad (planificación general)
             let oasArr = [];
             try { oasArr = JSON.parse(u.oas_seleccionados || '[]'); } catch (e) { }
-            oasArr.forEach(item => {
-                const cod = (typeof item === 'object') ? item.codigo : item;
-                if (cod) oasCubiertosSet.add(cod.trim().toUpperCase());
+            if (Array.isArray(oasArr)) {
+                oasArr.forEach(item => {
+                    const cod = extraerCodOA(item);
+                    if (cod) oasPlanificadosUnidadSet.add(cod);
+                });
+            }
+
+            // OAs efectivamente trabajados en el desglose semanal / clases (avance real)
+            let semanas = [];
+            if (Array.isArray(u.desglose_semanal)) {
+                semanas = u.desglose_semanal;
+            } else if (typeof u.desglose_semanal === 'string') {
+                try { semanas = JSON.parse(u.desglose_semanal || '[]'); } catch (e) { semanas = []; }
+            }
+            if (!Array.isArray(semanas)) semanas = [];
+            semanas.forEach(s => {
+                if (!s) return;
+                if (Array.isArray(s.oas_semana)) {
+                    s.oas_semana.forEach(item => {
+                        const cod = extraerCodOA(item);
+                        if (cod) oasCubiertosRawSet.add(cod);
+                    });
+                }
+                if (s.actividades_formativas) {
+                    const matches = String(s.actividades_formativas).match(/\bOA\s*\d+\b/gi);
+                    if (matches) {
+                        matches.forEach(m => {
+                            const cod = m.toUpperCase().replace(/\s+/g, ' ').trim();
+                            if (cod) oasCubiertosRawSet.add(cod);
+                        });
+                    }
+                }
+                const clases = Array.isArray(s.clases) ? s.clases : [];
+                clases.forEach(cl => {
+                    if (!cl) return;
+                    const listaClase = Array.isArray(cl.oas_tags) ? cl.oas_tags
+                        : (Array.isArray(cl.oas_seleccionados) ? cl.oas_seleccionados
+                            : (Array.isArray(cl.oas) ? cl.oas : []));
+                    listaClase.forEach(item => {
+                        const cod = extraerCodOA(item);
+                        if (cod) oasCubiertosRawSet.add(cod);
+                    });
+                });
             });
         });
     }
@@ -2302,6 +2352,7 @@ async function calcularCoberturaCurricular({ anio = 2026, curso, asignatura, pla
     let basalesPrograma = 0;
     let complementariosPrograma = 0;
     const oasPrograma = [];
+    const oasCubiertosSet = new Set();
 
     // Buscar plan curricular
     let planCurr = null;
@@ -2312,17 +2363,25 @@ async function calcularCoberturaCurricular({ anio = 2026, curso, asignatura, pla
     if (!planCurr) {
         planCurr = await queryGet(`
             SELECT id FROM curriculo_planes 
-            WHERE anio = ? AND nivel = ? AND (
+            WHERE (anio = ? OR anio = 2026) AND nivel = ? AND (
                 asignatura = ? 
                 OR asignatura = ?
                 OR LOWER(asignatura) LIKE '%' || LOWER(?) || '%' 
                 OR LOWER(?) LIKE '%' || LOWER(asignatura) || '%'
-            ) LIMIT 1
-        `, [anioNum, nivel, asigEstandar, asignatura, asignatura, asignatura]);
+            )
+            ORDER BY (CASE WHEN anio = ? THEN 0 ELSE 1 END) ASC, (CASE WHEN tipo = 'PROPIO' THEN 0 ELSE 1 END) ASC
+            LIMIT 1
+        `, [anioNum, nivel, asigEstandar, asignatura, asignatura, asignatura, anioNum]);
     }
 
+    const cubiertosCompactos = new Set();
+    oasCubiertosRawSet.forEach(c => cubiertosCompactos.add(claveCompactaOA(c)));
+    const planificadosCompactos = new Set();
+    oasPlanificadosUnidadSet.forEach(c => planificadosCompactos.add(claveCompactaOA(c)));
+    let totalPlanificadosUnidadPrograma = 0;
+
     if (planCurr) {
-        const objs = await queryAll(`SELECT codigo, categoria, descripcion, unidad_sugerida, nombre_unidad_oficial FROM curriculo_objetivos WHERE plan_id = ? AND activo = 1 ORDER BY orden ASC, codigo ASC`, [planCurr.id]);
+        const objs = await queryAll(`SELECT codigo, categoria, descripcion, unidad_sugerida, nombre_unidad_oficial FROM curriculo_objetivos WHERE plan_id = ? AND COALESCE(activo, 1) = 1 ORDER BY orden ASC, codigo ASC`, [planCurr.id]);
         const codigosUnicosMap = new Map();
         objs.forEach(o => {
             const cod = (o.codigo || '').trim().toUpperCase();
@@ -2336,21 +2395,30 @@ async function calcularCoberturaCurricular({ anio = 2026, curso, asignatura, pla
         totalPrograma = codigosUnicosMap.size;
         codigosUnicosMap.forEach((o, cod) => {
             oasPrograma.push(o);
+            const cKey = claveCompactaOA(cod);
+            const estaCubierto = oasCubiertosRawSet.has(cod) || cubiertosCompactos.has(cKey);
+            if (estaCubierto) oasCubiertosSet.add(cod);
+            if (oasPlanificadosUnidadSet.has(cod) || planificadosCompactos.has(cKey)) {
+                totalPlanificadosUnidadPrograma++;
+            }
             if (o.categoria === 'Basal') {
                 basalesPrograma++;
-                if (oasCubiertosSet.has(cod)) {
+                if (estaCubierto) {
                     oasBasalesCubiertosSet.add(cod);
                 }
             } else {
                 complementariosPrograma++;
             }
         });
+    } else {
+        oasCubiertosRawSet.forEach(c => oasCubiertosSet.add(c));
     }
 
-    // Porcentajes de cobertura
+    // Porcentajes de cobertura real (semanas/clases sobre total del programa)
     const totalCubiertos = oasCubiertosSet.size;
-    const pctTotal = totalPrograma > 0 ? Math.round((totalCubiertos / totalPrograma) * 100) : 0;
-    const pctBasales = basalesPrograma > 0 ? Math.round((oasBasalesCubiertosSet.size / basalesPrograma) * 100) : 0;
+    const pctTotal = totalPrograma > 0 ? Math.min(100, Math.round((totalCubiertos / totalPrograma) * 100)) : 0;
+    const pctPlanificadoUnidad = totalPrograma > 0 ? Math.min(100, Math.round((totalPlanificadosUnidadPrograma / totalPrograma) * 100)) : 0;
+    const pctBasales = basalesPrograma > 0 ? Math.min(100, Math.round((oasBasalesCubiertosSet.size / basalesPrograma) * 100)) : 0;
 
     // 3. Cruce con Evaluaciones Calendarizadas (Dimensión Evaluativa)
     const evals = await queryAll(`
@@ -2381,8 +2449,10 @@ async function calcularCoberturaCurricular({ anio = 2026, curso, asignatura, pla
         asignatura,
         nivel,
         cobertura_oas_pct: pctTotal,
+        cobertura_planificada_pct: pctPlanificadoUnidad,
         cobertura_basales_pct: pctBasales,
         oas_cubiertos: totalCubiertos,
+        oas_planificados_unidad: totalPlanificadosUnidadPrograma,
         oas_basales_cubiertos: oasBasalesCubiertosSet.size,
         oas_totales_programa: totalPrograma,
         oas_basales_programa: basalesPrograma,
