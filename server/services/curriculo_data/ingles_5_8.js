@@ -1,11 +1,11 @@
 /**
  * Catálogo Curricular Oficial MINEDUC — Idioma Extranjero: Inglés (5° a 8° Básico)
  * - 5° y 6° Básico: 16 OAs oficiales por nivel (OA 01 a OA 16 — Decreto 439/2012)
- *   Ejes: Comprensión Auditiva (OA 01-04), Comprensión de Lectura (OA 05-08),
- *         Expresión Oral (OA 09-12), Expresión Escrita (OA 13-16).
+ *   Ejes: Comprensión Auditiva (OA 01-04), Comprensión de Lectura (OA 05-09),
+ *         Expresión Oral (OA 10-13), Expresión Escrita (OA 14-16).
  * - 7° y 8° Básico: 16 OAs oficiales por nivel (OA 01 a OA 16 — Decreto 614/2013)
  *   Ejes: Comprensión Auditiva (OA 01-04), Expresión Oral (OA 05-08),
- *         Comprensión de Lectura (OA 09-13), Expresión Escrita (OA 14-16).
+ *         Comprensión de Lectura (OA 09-12), Expresión Escrita (OA 13-16).
  */
 
 const oas = [];
@@ -59,7 +59,7 @@ registrarPlan('5° BASICO', ING, {
     'OA 10': { eje: EJE_EO, categoria: 'Complementario', descripcion: 'Reproducir y producir monólogos, canciones, rimas y diálogos para comenzar a identificar y familiarizarse con los sonidos propios del idioma.' },
     'OA 11': { eje: EJE_EO, categoria: 'Complementario', descripcion: 'Expresarse oralmente, ya sea en diálogos, presentaciones o actividades grupales, con apoyo de lenguaje visual y/o digital, en torno a los temas del año.' },
     'OA 12': { eje: EJE_EO, categoria: 'Basal', descripcion: 'Participar en diálogos con pares y profesores al realizar las siguientes funciones: saludar y despedirse; dar instrucciones; agradecer, disculparse y pedir permiso; describir acciones cotidianas; identificar y describir objetos, personas y lugares en su apariencia; expresar gustos, preferencias, cantidades y posesiones; solicitar y dar información sobre temas cotidianos.' },
-    'OA 13': { eje: EJE_EE, categoria: 'Complementario', descripcion: 'Escribir historias e información relevante, usando diversos recursos multimodales en forma atractiva que refuercen el mensaje en torno a los temas del año.' },
+    'OA 13': { eje: EJE_EO, categoria: 'Complementario', descripcion: 'Demostrar conocimiento y uso del vocabulario aprendido: vocabulario temático de uso cotidiano; palabras de uso frecuente; expresiones de uso común asociadas a las funciones del nivel (por ejemplo: Excuse me, How old...?, It\'s time to go).' },
     'OA 14': { eje: EJE_EE, categoria: 'Basal', descripcion: 'Completar y escribir, de acuerdo a un modelo y con apoyo de lenguaje visual, textos no literarios (como postales, minilibros, listas de compras) y textos literarios (como rimas, tiras cómicas) con el propósito de compartir información en torno a los temas del año.' },
     'OA 15': { eje: EJE_EE, categoria: 'Complementario', descripcion: 'Escribir para realizar las siguientes funciones: describir acciones cotidianas; expresar gustos y preferencias; identificar y describir objetos, personas y lugares; expresar cantidades y posesiones; agregar información (conectores and, or); solicitar y dar información.' },
     'OA 16': { eje: EJE_EE, categoria: 'Complementario', descripcion: 'Utilizar los pasos del proceso de escritura (organización de ideas, escritura, corrección y publicación), recurriendo a herramientas como diccionario en línea y procesador de texto para escribir oraciones simples y párrafos breves de acuerdo a un modelo y con la ayuda del docente.' }
@@ -94,7 +94,7 @@ registrarPlan('5° BASICO', ING, {
         ['OA 05', ['Comprenden textos breves que describen clima, vestimenta estacional y actividades de vacaciones.']],
         ['OA 07', ['Leen cuentos breves y tiras cómicas identificando personajes, ambiente y secuencia (beginning, middle, end).']],
         ['OA 11', ['Exponen brevemente sobre el clima y vestimenta típica de una zona de Chile con apoyo digital.']],
-        ['OA 13', ['Crean una postal o minilibro multimodal atractivo sobre vacaciones y estaciones del año.']],
+        ['OA 13', ['Utilizan activamente vocabulario temático sobre clima, estaciones y vestimenta junto con expresiones frecuentes del nivel en interacciones orales.']],
         ['OA 15', ['Describen por escrito el clima y la ropa adecuada uniendo ideas con and y or.']],
         ['OA 16', ['Revisan y publican su postal aplicando pasos del proceso de escritura con apoyo docente.']]
     ]]
@@ -114,7 +114,7 @@ registrarPlan('6° BASICO', ING, {
     'OA 10': { eje: EJE_EO, categoria: 'Complementario', descripcion: 'Reproducir y producir monólogos, canciones, rimas, poemas y diálogos para identificar y practicar sonidos propios del idioma (como ch/sh y b/v) y patrones básicos de entonación.' },
     'OA 11': { eje: EJE_EO, categoria: 'Complementario', descripcion: 'Expresarse oralmente en diálogos, presentaciones breves o actividades grupales con apoyo visual y/o digital en torno a salud, ciudad, naturaleza y viajes.' },
     'OA 12': { eje: EJE_EO, categoria: 'Basal', descripcion: 'Participar en diálogos con pares y profesores al realizar las funciones del año: expresar habilidad e inhabilidad; describir ubicación y dar indicaciones de dirección; expresar obligación y necesidad (have to); describir estados de salud; formular preguntas (Who, What, Where, How much/many); y relatar experiencias pasadas simples.' },
-    'OA 13': { eje: EJE_EE, categoria: 'Complementario', descripcion: 'Escribir historias e información relevante usando recursos multimodales atractivos que refuercen el mensaje acerca de los temas del nivel.' },
+    'OA 13': { eje: EJE_EO, categoria: 'Complementario', descripcion: 'Demostrar conocimiento y uso del vocabulario aprendido: vocabulario temático; palabras de uso frecuente; expresiones de uso común asociadas a las funciones del nivel (por ejemplo: have lunch, catch a cold, that\'s cool).' },
     'OA 14': { eje: EJE_EE, categoria: 'Basal', descripcion: 'Escribir, de acuerdo a un modelo y con apoyo visual, textos no literarios (emails, postales de viaje, folletos, afiches, agendas) y literarios (rimas, tiras cómicas) con el propósito de compartir información sobre los temas del año.' },
     'OA 15': { eje: EJE_EE, categoria: 'Complementario', descripcion: 'Escribir para realizar las funciones del nivel: describir estados y obligaciones, dar indicaciones de ubicación, describir hábitats y animales, relatar hechos pasados simples y contrastar información usando conectores básicos (and, but, because).' },
     'OA 16': { eje: EJE_EE, categoria: 'Complementario', descripcion: 'Utilizar los pasos del proceso de escritura (organización de ideas, borrador, corrección y publicación), recurriendo a diccionario en línea y procesador de textos, aplicando mayúscula en el pronombre I, nombres propios y puntuación final e interrogativa.' }
@@ -141,7 +141,7 @@ registrarPlan('6° BASICO', ING, {
         ['OA 05', ['Comprenden artículos breves sobre biodiversidad y cuidado ambiental en Chile y el mundo.']],
         ['OA 07', ['Leen cuentos breves y poemas sobre la naturaleza identificando personajes, ambiente y trama.']],
         ['OA 11', ['Realizan una presentación oral breve con apoyo digital sobre un ecosistema o especie en peligro.']],
-        ['OA 13', ['Elaboran una ficha o infografía multimodal atractiva sobre hábitats naturales y su protección.']],
+        ['OA 13', ['Emplean vocabulario temático sobre animales, hábitats y entorno natural junto a expresiones frecuentes del nivel al exponer y dialogar.']],
         ['OA 16', ['Planifican, escriben y corrigen un párrafo descriptivo cuidando ortografía, mayúsculas y puntuación.']]
     ]],
     [4, 'Unit 4: Let\'s travel! (Means of transport, holidays, past experiences and travel brochures)', [
@@ -170,7 +170,7 @@ registrarPlan('7° BASICO', ING, {
     'OA 10': { eje: EJE_CL, categoria: 'Basal', descripcion: 'Demostrar comprensión de textos no literarios (descripciones, artículos, procedimientos, avisos, emails, diálogos, páginas web, biografías, gráficos) al identificar propósito, ideas generales, detalles específicos, secuencia de pasos, distinción hecho-opinión, causa-efecto, vocabulario temático y conectores (first, next, finally, because, before, after, when, while).' },
     'OA 11': { eje: EJE_CL, categoria: 'Complementario', descripcion: 'Demostrar comprensión de textos literarios (canciones, poemas, tiras cómicas y cuentos breves y simples) al identificar tema, personajes y sus acciones, entorno (tiempo, lugar) y trama (inicio, desarrollo, final).' },
     'OA 12': { eje: EJE_CL, categoria: 'Basal', descripcion: 'Identificar y usar estrategias para apoyar la comprensión de los textos leídos: prelectura (propósito, predicciones), lectura (lectura rápida y lectura focalizada, inferencias contextuales, elementos organizacionales) y poslectura (organizadores gráficos, releer, recontar con apoyo).' },
-    'OA 13': { eje: EJE_CL, categoria: 'Complementario', descripcion: 'Leer independientemente y disfrutar de una variedad de textos simples adaptados y auténticos, impresos o digitales, para ampliar su conocimiento del mundo y valorarse como lectores en inglés.' },
+    'OA 13': { eje: EJE_EE, categoria: 'Complementario', descripcion: 'Escribir historias e información relevante, usando recursos multimodales que refuercen el mensaje en forma creativa en textos variados acerca de temas como: experiencias personales, contenidos interdisciplinarios, problemas globales, cultura de otros países y textos leídos.' },
     'OA 14': { eje: EJE_EE, categoria: 'Basal', descripcion: 'Escribir una variedad de textos breves, como cuentos, correos electrónicos, folletos, rimas, descripciones, biografías, instrucciones y artículos, utilizando los pasos del proceso de escritura (organizar ideas, redactar, revisar, editar, publicar) con apoyo de procesador de textos y diccionario en línea.' },
     'OA 15': { eje: EJE_EE, categoria: 'Complementario', descripcion: 'Escribir para informar, expresar opiniones y narrar, usando vocabulario y estructuras aprendidas, conectores de secuencia y causa, ortografía correcta de palabras frecuentes y puntuación apropiada.' },
     'OA 16': { eje: EJE_EE, categoria: 'Basal', descripcion: 'Demostrar conocimiento y uso del lenguaje en sus textos escritos por medio de las funciones del año: expresar cantidades y cuantificadores; describir emociones, opiniones y frecuencia; dar consejos y expresar obligaciones (should, must); narrar eventos pasados (past simple / past continuous con when y while); y conectar ideas con first, next, finally, because, before, after, too.' }
@@ -211,7 +211,7 @@ registrarPlan('7° BASICO', ING, {
         ['OA 08', ['Expresan obligaciones y prohibiciones ambientales (must / mustn\'t) en discusiones de aula.']],
         ['OA 09', ['Comprenden páginas web, afiches y reportajes breves sobre cambio climático y acción juvenil.']],
         ['OA 12', ['Infieren vocabulario ambiental por contexto y resumen soluciones ecológicas en esquemas.']],
-        ['OA 13', ['Leen de forma autónoma textos digitales breves sobre iniciativas ecológicas de jóvenes en el mundo.']],
+        ['OA 13', ['Escriben una infografía o relato multimodal creativo sobre iniciativas ambientales y problemas globales.']],
         ['OA 14', ['Redactan, revisan y publican un artículo o campaña escolar sobre cuidado del medioambiente.']],
         ['OA 16', ['Integran must/mustn\'t, should y conectores de causa y secuencia en propuestas ambientales escritas.']]
     ]]
@@ -231,7 +231,7 @@ registrarPlan('8° BASICO', ING, {
     'OA 10': { eje: EJE_CL, categoria: 'Basal', descripcion: 'Demostrar comprensión de textos no literarios (artículos de revista, páginas web, blogs, folletos turísticos, catálogos, biografías, gráficos, reseñas, noticias) al identificar propósito, ideas generales, detalles, hecho vs. opinión, relaciones de comparación, consecuencia y condición, vocabulario temático y conectores (so, also, then, until).' },
     'OA 11': { eje: EJE_CL, categoria: 'Complementario', descripcion: 'Demostrar comprensión de textos literarios (canciones, poemas, tiras cómicas, cuentos breves y relatos tradicionales) identificando tema, caracterización de personajes, ambiente sociocultural, trama y conflicto.' },
     'OA 12': { eje: EJE_CL, categoria: 'Basal', descripcion: 'Identificar y usar estrategias de lectura en fases de prelectura (propósito, predicciones), lectura (lectura rápida, lectura focalizada, inferencia contextual) y poslectura (organizadores gráficos, síntesis y confirmación de predicciones).' },
-    'OA 13': { eje: EJE_CL, categoria: 'Complementario', descripcion: 'Leer regularmente textos simples adaptados y auténticos en formato digital o impreso para ampliar su conocimiento de otras culturas y fortalecer su autonomía lectora en inglés.' },
+    'OA 13': { eje: EJE_EE, categoria: 'Complementario', descripcion: 'Escribir historias e información relevante, usando diversos recursos multimodales en forma atractiva y novedosa para reforzar el mensaje en textos variados acerca de temas como: experiencias personales, contenidos interdisciplinarios, problemas globales, cultura de otros países y textos leídos.' },
     'OA 14': { eje: EJE_EE, categoria: 'Basal', descripcion: 'Escribir una variedad de textos breves (correos electrónicos, entradas de blog, folletos turísticos, itinerarios, reseñas, artículos y cuentos breves) utilizando los pasos del proceso de escritura (planificar, redactar, revisar, editar, publicar) con apoyo de procesador de textos y diccionario en línea.' },
     'OA 15': { eje: EJE_EE, categoria: 'Complementario', descripcion: 'Escribir para informar, comparar, expresar opiniones y narrar, empleando vocabulario variado del nivel, conectores (and then, so, until, also), ortografía consistente y puntuación adecuada.' },
     'OA 16': { eje: EJE_EE, categoria: 'Basal', descripcion: 'Demostrar conocimiento y uso del lenguaje en sus textos escritos por medio de las funciones del año: expresar gustos y preferencias (enjoy/love/hate + -ing, would like); realizar comparaciones y superlativos; describir planes e itinerarios futuros (be going to), predicciones (will) y condiciones (first conditional: If..., will...); y conectar ideas con so, also, then, until.' }
@@ -272,7 +272,7 @@ registrarPlan('8° BASICO', ING, {
         ['OA 08', ['Formulan predicciones (will/won\'t) y condiciones reales (first conditional) en debates sobre el futuro.']],
         ['OA 09', ['Comprenden artículos de divulgación científica juvenil sobre energías renovables y cambio tecnológico.']],
         ['OA 12', ['Infieren términos científicos por contexto y evalúan predicciones en actividades de poslectura.']],
-        ['OA 13', ['Leen de forma independiente textos digitales breves sobre inventos sustentables y futuro global.']],
+        ['OA 13', ['Escriben textos o historias multimodales atractivas y novedosas sobre desafíos tecnológicos y ambientales del futuro.']],
         ['OA 14', ['Escriben un ensayo breve o artículo proyectando cambios tecnológicos y ambientales con revisión formal.']],
         ['OA 16', ['Integran will/won\'t y first conditional (If we recycle, we will...) para argumentar escenarios futuros por escrito.']]
     ]]

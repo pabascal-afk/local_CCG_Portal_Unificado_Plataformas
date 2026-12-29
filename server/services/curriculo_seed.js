@@ -8,7 +8,7 @@
 const path = require('path');
 const xlsx = require('xlsx');
 
-const CURRICULO_SEED_VERSION = '2026.7-MINEDUC-OFICIAL-COMPLETO';
+const CURRICULO_SEED_VERSION = '2026.8-MINEDUC-OFICIAL-AUDITADO';
 
 function extraerArregloCurriculo(mod, propName) {
   if (Array.isArray(mod)) return mod;
