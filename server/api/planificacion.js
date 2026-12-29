@@ -839,6 +839,235 @@ router.get('/curriculo/plantilla', async (req, res) => {
     }
 });
 
+// Descargar estado actual completo del catálogo de OAs (.xlsx) para revisión y cotejo
+router.get('/curriculo/exportar', async (req, res) => {
+    try {
+        const { anio, anno, nivel, asignatura, tipo_plan, incluir_inactivos } = req.query;
+        const anioRaw = (anio !== undefined ? anio : anno);
+        const filtrarAnio = anioRaw && String(anioRaw).toLowerCase() !== 'todos';
+        const anioNum = filtrarAnio ? (parseInt(anioRaw, 10) || 2026) : null;
+        const incInactivos = incluir_inactivos === '1' || incluir_inactivos === 'true';
+
+        const nivelOrder = {
+            '1° Básico': 1, '2° Básico': 2, '3° Básico': 3, '4° Básico': 4,
+            '5° Básico': 5, '6° Básico': 6, '7° Básico': 7, '8° Básico': 8,
+            'I° Medio': 9, 'II° Medio': 10, 'III° Medio': 11, 'IV° Medio': 12
+        };
+
+        const dbAll = (sql, params = []) => new Promise((resolve, reject) => {
+            db.all(sql, params, (err, rows) => err ? reject(err) : resolve(rows || []));
+        });
+
+        let wherePlanes = incInactivos ? '1=1' : 'cp.activo = 1';
+        const paramsPlanes = [];
+        if (filtrarAnio) {
+            wherePlanes += ' AND cp.anio = ?';
+            paramsPlanes.push(anioNum);
+        }
+        if (tipo_plan) {
+            wherePlanes += ' AND cp.tipo = ?';
+            paramsPlanes.push(String(tipo_plan).toUpperCase());
+        }
+        if (nivel) {
+            const nivNorm = curriculoSeed.normalizarNivel(nivel);
+            wherePlanes += ' AND (cp.nivel = ? OR cp.nivel = ? OR cp.nivel LIKE ?)';
+            paramsPlanes.push(nivel, nivNorm, `%${nivNorm}%`);
+        }
+        if (asignatura) {
+            const asigNorm = curriculoSeed.normalizarNombreAsignatura(asignatura);
+            wherePlanes += " AND (cp.asignatura = ? OR cp.asignatura = ? OR LOWER(cp.asignatura) LIKE '%' || LOWER(?) || '%')";
+            paramsPlanes.push(asignatura, asigNorm, asigNorm);
+        }
+
+        const planes = await dbAll(`
+            SELECT cp.id, cp.anio, cp.tipo, cp.nivel, cp.asignatura, cp.descripcion,
+                   cp.habilidades_sugeridas, cp.unidades_oficiales, cp.excluir_oas_mineduc,
+                   cp.activo, cp.actualizado_en
+            FROM curriculo_planes cp
+            WHERE ${wherePlanes}
+        `, paramsPlanes);
+
+        planes.sort((a, b) => {
+            if (a.anio !== b.anio) return a.anio - b.anio;
+            const ordA = nivelOrder[a.nivel] || 99;
+            const ordB = nivelOrder[b.nivel] || 99;
+            if (ordA !== ordB) return ordA - ordB;
+            if (a.asignatura !== b.asignatura) return String(a.asignatura).localeCompare(String(b.asignatura));
+            return String(a.tipo).localeCompare(String(b.tipo));
+        });
+
+        const whereObjs = wherePlanes + (incInactivos ? '' : ' AND o.activo = 1');
+        const objetivos = await dbAll(`
+            SELECT o.id, o.plan_id, o.tipo_objetivo, o.eje_unidad, o.codigo, o.descripcion,
+                   o.indicadores_sugeridos, o.categoria, o.orden, o.unidad_sugerida,
+                   o.nombre_unidad_oficial, o.editado_manual, o.activo,
+                   cp.anio, cp.tipo AS tipo_plan, cp.nivel, cp.asignatura
+            FROM curriculo_objetivos o
+            JOIN curriculo_planes cp ON cp.id = o.plan_id
+            WHERE ${whereObjs}
+        `, paramsPlanes);
+
+        objetivos.sort((a, b) => {
+            if (a.anio !== b.anio) return a.anio - b.anio;
+            const ordA = nivelOrder[a.nivel] || 99;
+            const ordB = nivelOrder[b.nivel] || 99;
+            if (ordA !== ordB) return ordA - ordB;
+            if (a.asignatura !== b.asignatura) return String(a.asignatura).localeCompare(String(b.asignatura));
+            if (a.tipo_plan !== b.tipo_plan) return String(a.tipo_plan).localeCompare(String(b.tipo_plan));
+            if ((a.orden || 0) !== (b.orden || 0)) return (a.orden || 0) - (b.orden || 0);
+            return String(a.codigo || '').localeCompare(String(b.codigo || ''));
+        });
+
+        const countsByPlan = {};
+        objetivos.forEach(o => {
+            if (!countsByPlan[o.plan_id]) {
+                countsByPlan[o.plan_id] = { total: 0, basales: 0, complementarios: 0, editados: 0 };
+            }
+            const c = countsByPlan[o.plan_id];
+            c.total++;
+            if (o.categoria === 'Basal') c.basales++;
+            else if (o.categoria === 'Complementario') c.complementarios++;
+            if (o.editado_manual) c.editados++;
+        });
+
+        const sheetResumen = planes.map(p => {
+            const c = countsByPlan[p.id] || { total: 0, basales: 0, complementarios: 0, editados: 0 };
+            let uCount = 0;
+            try { const u = JSON.parse(p.unidades_oficiales || '[]'); if (Array.isArray(u)) uCount = u.length; } catch (e) {}
+            let hCount = 0;
+            try { const h = JSON.parse(p.habilidades_sugeridas || '[]'); if (Array.isArray(h)) hCount = h.length; } catch (e) {}
+            return {
+                'Plan ID': p.id,
+                'Año': p.anio,
+                'Fuente': p.tipo,
+                'Nivel': p.nivel,
+                'Asignatura': p.asignatura,
+                'Excluye OAs MINEDUC': p.excluir_oas_mineduc ? 'Sí' : 'No',
+                'Total OAs': c.total,
+                'Basales': c.basales,
+                'Complementarios': c.complementarios,
+                'Editados Manual': c.editados,
+                'Unidades': uCount,
+                'Habilidades': hCount,
+                'Activo': p.activo ? 'Sí' : 'No',
+                'Actualizado En': p.actualizado_en || '',
+                'Descripción / Programa': p.descripcion || ''
+            };
+        });
+
+        const sheetOAs = objetivos.map(o => {
+            let indText = '';
+            try {
+                const arr = JSON.parse(o.indicadores_sugeridos || '[]');
+                if (Array.isArray(arr) && arr.length > 0) indText = arr.map(i => `• ${i}`).join('\n');
+            } catch (e) {
+                indText = o.indicadores_sugeridos || '';
+            }
+            return {
+                'OA ID': o.id,
+                'Plan ID': o.plan_id,
+                'Año': o.anio,
+                'Fuente': o.tipo_plan,
+                'Nivel': o.nivel,
+                'Asignatura': o.asignatura,
+                'Código OA': o.codigo,
+                'Tipo Objetivo': o.tipo_objetivo || 'OA',
+                'Categoría': o.categoria || 'Basal',
+                'Eje Temático': o.eje_unidad || '',
+                'Unidad Sugerida': o.unidad_sugerida || '',
+                'Nombre Unidad Oficial': o.nombre_unidad_oficial || '',
+                'Descripción del Objetivo (OA)': o.descripcion || '',
+                'Indicadores de Evaluación Sugeridos': indText,
+                'Orden': o.orden || 0,
+                'Editado Manual': o.editado_manual ? 'Sí' : 'No',
+                'Activo': o.activo ? 'Sí' : 'No'
+            };
+        });
+
+        const sheetUnidades = [];
+        planes.forEach(p => {
+            let unidades = [];
+            try { unidades = JSON.parse(p.unidades_oficiales || '[]'); } catch (e) { unidades = []; }
+            if (Array.isArray(unidades)) {
+                unidades.forEach((u, idx) => {
+                    sheetUnidades.push({
+                        'Plan ID': p.id,
+                        'Año': p.anio,
+                        'Fuente': p.tipo,
+                        'Nivel': p.nivel,
+                        'Asignatura': p.asignatura,
+                        'N° Unidad': u.numero || (idx + 1),
+                        'Nombre Unidad Oficial': u.nombre || u.nombre_unidad || `Unidad ${idx + 1}`,
+                        'Semestre Sugerido': u.semestre ? `Semestre ${u.semestre}` : '',
+                        'Horas Sugeridas': u.horas_sugeridas || ''
+                    });
+                });
+            }
+        });
+
+        const sheetHabilidades = [];
+        planes.forEach(p => {
+            let habs = [];
+            try { habs = JSON.parse(p.habilidades_sugeridas || '[]'); } catch (e) { habs = []; }
+            if (Array.isArray(habs)) {
+                habs.forEach(h => {
+                    sheetHabilidades.push({
+                        'Plan ID': p.id,
+                        'Año': p.anio,
+                        'Fuente': p.tipo,
+                        'Nivel': p.nivel,
+                        'Asignatura': p.asignatura,
+                        'Habilidad': h.nombre || '',
+                        'Descripción': h.descripcion || ''
+                    });
+                });
+            }
+        });
+
+        const wb = xlsx.utils.book_new();
+        const wsResumen = xlsx.utils.json_to_sheet(sheetResumen.length ? sheetResumen : [{ 'Info': 'Sin planes para el filtro indicado' }]);
+        const wsOAs = xlsx.utils.json_to_sheet(sheetOAs.length ? sheetOAs : [{ 'Info': 'Sin OAs para el filtro indicado' }]);
+        const wsUnidades = xlsx.utils.json_to_sheet(sheetUnidades.length ? sheetUnidades : [{ 'Info': 'Sin unidades registradas' }]);
+        const wsHabilidades = xlsx.utils.json_to_sheet(sheetHabilidades.length ? sheetHabilidades : [{ 'Info': 'Sin habilidades registradas' }]);
+
+        wsResumen['!cols'] = [
+            { wch: 9 }, { wch: 7 }, { wch: 10 }, { wch: 14 }, { wch: 32 },
+            { wch: 18 }, { wch: 10 }, { wch: 9 }, { wch: 16 }, { wch: 15 },
+            { wch: 10 }, { wch: 12 }, { wch: 8 }, { wch: 20 }, { wch: 55 }
+        ];
+        wsOAs['!cols'] = [
+            { wch: 8 }, { wch: 8 }, { wch: 7 }, { wch: 10 }, { wch: 14 }, { wch: 32 },
+            { wch: 12 }, { wch: 13 }, { wch: 15 }, { wch: 24 }, { wch: 15 }, { wch: 40 },
+            { wch: 75 }, { wch: 85 }, { wch: 8 }, { wch: 14 }, { wch: 8 }
+        ];
+        wsUnidades['!cols'] = [
+            { wch: 8 }, { wch: 7 }, { wch: 10 }, { wch: 14 }, { wch: 32 },
+            { wch: 10 }, { wch: 65 }, { wch: 16 }, { wch: 16 }
+        ];
+        wsHabilidades['!cols'] = [
+            { wch: 8 }, { wch: 7 }, { wch: 10 }, { wch: 14 }, { wch: 32 },
+            { wch: 30 }, { wch: 85 }
+        ];
+
+        xlsx.utils.book_append_sheet(wb, wsResumen, 'Resumen Curricular');
+        xlsx.utils.book_append_sheet(wb, wsOAs, 'Objetivos de Aprendizaje (OAs)');
+        xlsx.utils.book_append_sheet(wb, wsUnidades, 'Unidades Oficiales');
+        xlsx.utils.book_append_sheet(wb, wsHabilidades, 'Habilidades');
+
+        const buf = xlsx.write(wb, { type: 'buffer', bookType: 'xlsx' });
+        const fecha = new Date().toISOString().slice(0, 10);
+        const anioLabel = filtrarAnio ? anioNum : 'Todos';
+        const filename = `Catalogo_OAs_${anioLabel}_${fecha}.xlsx`;
+
+        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+        res.send(buf);
+    } catch (e) {
+        console.error('Error exportando catálogo de OAs:', e);
+        res.status(500).json({ error: e.message });
+    }
+});
+
 // -------------------------------------------------------------
 // EXPORTACIÓN MASIVA, VACIADO ANUAL Y ASIGNACIÓN DESDE CARGA/HORARIOS
 // (Registrados antes de /:id para evitar colisiones de ruta)
