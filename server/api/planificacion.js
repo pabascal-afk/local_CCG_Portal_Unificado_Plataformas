@@ -858,14 +858,14 @@ router.get('/curriculo/exportar', async (req, res) => {
             db.all(sql, params, (err, rows) => err ? reject(err) : resolve(rows || []));
         });
 
-        let wherePlanes = incInactivos ? '1=1' : 'cp.activo = 1';
+        let wherePlanes = incInactivos ? '1=1' : 'COALESCE(cp.activo, 1) = 1';
         const paramsPlanes = [];
         if (filtrarAnio) {
-            wherePlanes += ' AND cp.anio = ?';
+            wherePlanes += ' AND (cp.anio = ? OR cp.anio = 2026)';
             paramsPlanes.push(anioNum);
         }
         if (tipo_plan) {
-            wherePlanes += ' AND cp.tipo = ?';
+            wherePlanes += ' AND UPPER(COALESCE(cp.tipo, \'MINEDUC\')) = ?';
             paramsPlanes.push(String(tipo_plan).toUpperCase());
         }
         if (nivel) {
@@ -896,7 +896,7 @@ router.get('/curriculo/exportar', async (req, res) => {
             return String(a.tipo).localeCompare(String(b.tipo));
         });
 
-        const whereObjs = wherePlanes + (incInactivos ? '' : ' AND o.activo = 1');
+        const whereObjs = wherePlanes + (incInactivos ? '' : ' AND COALESCE(o.activo, 1) = 1');
         const objetivos = await dbAll(`
             SELECT o.id, o.plan_id, o.tipo_objetivo, o.eje_unidad, o.codigo, o.descripcion,
                    o.indicadores_sugeridos, o.categoria, o.orden, o.unidad_sugerida,
