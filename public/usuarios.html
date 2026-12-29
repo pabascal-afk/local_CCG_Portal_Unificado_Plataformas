@@ -257,9 +257,14 @@
         </div>
         <form onsubmit="guardarUsuario(event)">
           <div class="modal-body">
+            <input type="hidden" id="inUsuarioId">
+            <input type="hidden" id="inEmailOriginal">
             <div class="mb-3">
               <label class="form-label small fw-bold">Email Institucional *</label>
-              <input type="email" id="inEmail" class="form-control" required>
+              <input type="email" id="inEmail" class="form-control" oninput="verificarHintCambioEmail()" required>
+              <div class="form-text small text-primary d-none mt-1" id="hintCambioEmail">
+                <i class="bi bi-arrow-repeat me-1"></i>Se actualizará el correo y se migrarán sus referencias (planificaciones, carga docente, reservas, evaluaciones y keys).
+              </div>
             </div>
             <div class="mb-3">
               <label class="form-label small fw-bold">Nombre Completo *</label>
@@ -736,14 +741,28 @@
       sel.value = canon;
     }
 
+    function verificarHintCambioEmail() {
+      const orig = (document.getElementById('inEmailOriginal').value || '').trim().toLowerCase();
+      const actual = (document.getElementById('inEmail').value || '').trim().toLowerCase();
+      const hint = document.getElementById('hintCambioEmail');
+      if (orig && actual && orig !== actual) {
+        hint.classList.remove('d-none');
+      } else {
+        hint.classList.add('d-none');
+      }
+    }
+
     function abrirModal() {
       document.getElementById('tituloModalUsuario').innerText = 'Nuevo Usuario';
+      document.getElementById('inUsuarioId').value = '';
+      document.getElementById('inEmailOriginal').value = '';
       document.getElementById('inEmail').value = '';
       document.getElementById('inEmail').disabled = false;
       document.getElementById('inNombre').value = '';
       asegurarOpcionRolEnSelect('Profesor');
       document.getElementById('inActivo').checked = true;
       document.getElementById('inPinAccion').value = 'mantener';
+      verificarHintCambioEmail();
       toggleInputPinNuevo();
       modalEl.show();
     }
@@ -752,12 +771,15 @@
       const u = usuariosCache[idx];
       if (!u) return;
       document.getElementById('tituloModalUsuario').innerText = 'Editar Usuario';
-      document.getElementById('inEmail').value = u.email;
-      document.getElementById('inEmail').disabled = true;
-      document.getElementById('inNombre').value = u.nombre;
+      document.getElementById('inUsuarioId').value = u.id || '';
+      document.getElementById('inEmailOriginal').value = u.email || '';
+      document.getElementById('inEmail').value = u.email || '';
+      document.getElementById('inEmail').disabled = false;
+      document.getElementById('inNombre').value = u.nombre || '';
       asegurarOpcionRolEnSelect(u.rol);
       document.getElementById('inActivo').checked = u.activo !== 0;
       document.getElementById('inPinAccion').value = 'mantener';
+      verificarHintCambioEmail();
       toggleInputPinNuevo();
       modalEl.show();
     }
@@ -768,7 +790,10 @@
       btn.disabled = true;
       btn.innerText = 'Guardando...';
       try {
+        const idRaw = document.getElementById('inUsuarioId').value;
         const payload = {
+          id: idRaw ? parseInt(idRaw, 10) : null,
+          email_original: document.getElementById('inEmailOriginal').value.trim(),
           email: document.getElementById('inEmail').value.trim(),
           nombre: document.getElementById('inNombre').value.trim(),
           rol: document.getElementById('inRol').value,

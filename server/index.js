@@ -740,60 +740,222 @@ app.get('/api/usuarios', requireGestionUsuarios, (req, res) => {
   });
 });
 
-app.post('/api/usuarios', requireGestionUsuarios, (req, res) => {
-  const emailClean = String(req.body.email || '').trim().toLowerCase();
-  const nombreClean = String(req.body.nombre || '').trim();
-  const rolClean = String(req.body.rol || 'Profesor').trim();
-  const activoVal = (req.body.activo === 0 || req.body.activo === false || req.body.activo === '0') ? 0 : 1;
-  const pinAccion = String(req.body.pin_accion || 'mantener').trim();
-  const pinNuevo = String(req.body.pin_nuevo || '').trim();
+async function propagarCambioEmailUsuario(dbConn, viejoEmailRaw, nuevoEmailRaw, nuevoNombreRaw) {
+  const viejoEmail = String(viejoEmailRaw || '').trim().toLowerCase();
+  const nuevoEmail = String(nuevoEmailRaw || '').trim().toLowerCase();
+  if (!viejoEmail || !nuevoEmail || viejoEmail === nuevoEmail) return;
 
-  if (!emailClean || !nombreClean) {
-    return res.status(400).json({ error: 'Email y nombre son obligatorios.' });
-  }
-  if (pinAccion === 'actualizar' && (pinNuevo.length < 4 || pinNuevo.length > 8)) {
-    return res.status(400).json({ error: 'El PIN local debe tener entre 4 y 8 caracteres.' });
-  }
-  if (activoVal === 0 && req.user && String(req.user.email || '').toLowerCase() === emailClean) {
-    return res.status(400).json({ error: 'No puedes deshabilitar tu propia cuenta activa.' });
+  const execSafe = (sql, params) => new Promise((resolve) => {
+    dbConn.run(sql, params, function() { resolve(); });
+  });
+  const allSafe = (sql, params) => new Promise((resolve) => {
+    dbConn.all(sql, params, (err, rows) => resolve(err ? [] : (rows || [])));
+  });
+
+  const actualizacionesDirectas = [
+    ["UPDATE launcher_keys SET usuario_email = ?, usuario_nombre = COALESCE(NULLIF(?, ''), usuario_nombre) WHERE LOWER(TRIM(usuario_email)) = ?", [nuevoEmail, nuevoNombreRaw || '', viejoEmail]],
+    ["UPDATE carga_docente_resumen SET docente_email = ? WHERE LOWER(TRIM(docente_email)) = ?", [nuevoEmail, viejoEmail]],
+    ["UPDATE carga_docente_detalle SET docente_email = ? WHERE LOWER(TRIM(docente_email)) = ?", [nuevoEmail, viejoEmail]],
+    ["UPDATE docentes_reemplazos SET titular_email = ? WHERE LOWER(TRIM(titular_email)) = ?", [nuevoEmail, viejoEmail]],
+    ["UPDATE docentes_reemplazos SET reemplazante_email = ? WHERE LOWER(TRIM(reemplazante_email)) = ?", [nuevoEmail, viejoEmail]],
+    ["UPDATE docentes_reemplazos SET creado_por = ? WHERE LOWER(TRIM(creado_por)) = ?", [nuevoEmail, viejoEmail]],
+    ["UPDATE coordinadores_areas SET email = ? WHERE LOWER(TRIM(email)) = ?", [nuevoEmail, viejoEmail]],
+    ["UPDATE recursos_config SET responsable = ? WHERE LOWER(TRIM(responsable)) = ?", [nuevoEmail, viejoEmail]],
+    ["UPDATE config_materiales SET responsable = ? WHERE LOWER(TRIM(responsable)) = ?", [nuevoEmail, viejoEmail]],
+    ["UPDATE evaluaciones SET profesor_email = ? WHERE LOWER(TRIM(profesor_email)) = ?", [nuevoEmail, viejoEmail]],
+    ["UPDATE reservas SET profesor_email = ? WHERE LOWER(TRIM(profesor_email)) = ?", [nuevoEmail, viejoEmail]],
+    ["UPDATE eventos SET creador_email = ? WHERE LOWER(TRIM(creador_email)) = ?", [nuevoEmail, viejoEmail]],
+    ["UPDATE eventos SET responsable = ? WHERE LOWER(TRIM(responsable)) = ?", [nuevoEmail, viejoEmail]],
+    ["UPDATE actividades SET solicitante_email = ? WHERE LOWER(TRIM(solicitante_email)) = ?", [nuevoEmail, viejoEmail]],
+    ["UPDATE actividades_req SET responsable_email = ? WHERE LOWER(TRIM(responsable_email)) = ?", [nuevoEmail, viejoEmail]],
+    ["UPDATE libro_alias_docentes SET email = ? WHERE LOWER(TRIM(email)) = ?", [nuevoEmail, viejoEmail]],
+    ["UPDATE libro_registros SET profesor_email = ? WHERE LOWER(TRIM(profesor_email)) = ?", [nuevoEmail, viejoEmail]],
+    ["UPDATE planificaciones SET docente_responsable = ? WHERE LOWER(TRIM(docente_responsable)) = ?", [nuevoEmail, viejoEmail]],
+    ["UPDATE planificaciones SET creado_por = ? WHERE LOWER(TRIM(creado_por)) = ?", [nuevoEmail, viejoEmail]],
+    ["UPDATE planificaciones SET visado_por = ? WHERE LOWER(TRIM(visado_por)) = ?", [nuevoEmail, viejoEmail]],
+    ["UPDATE planificaciones SET solicitud_eliminacion_por = ? WHERE LOWER(TRIM(solicitud_eliminacion_por)) = ?", [nuevoEmail, viejoEmail]],
+    ["UPDATE planificaciones_hitos SET creado_por = ? WHERE LOWER(TRIM(creado_por)) = ?", [nuevoEmail, viejoEmail]],
+    ["UPDATE planificaciones_versiones SET autor_email = ? WHERE LOWER(TRIM(autor_email)) = ?", [nuevoEmail, viejoEmail]],
+    ["UPDATE planificaciones_observaciones SET autor_email = ? WHERE LOWER(TRIM(autor_email)) = ?", [nuevoEmail, viejoEmail]],
+    ["UPDATE asistencia_envios_log SET profesor_email = ? WHERE LOWER(TRIM(profesor_email)) = ?", [nuevoEmail, viejoEmail]],
+    ["UPDATE asistencia_novedades SET reportado_por_email = ? WHERE LOWER(TRIM(reportado_por_email)) = ?", [nuevoEmail, viejoEmail]],
+    ["UPDATE asistencia_novedades SET revisado_por = ? WHERE LOWER(TRIM(revisado_por)) = ?", [nuevoEmail, viejoEmail]],
+    ["UPDATE asistencia_cursos_cierre SET creado_por = ? WHERE LOWER(TRIM(creado_por)) = ?", [nuevoEmail, viejoEmail]],
+    ["UPDATE pendientes_visores SET creado_por_email = ? WHERE LOWER(TRIM(creado_por_email)) = ?", [nuevoEmail, viejoEmail]],
+    ["UPDATE pendientes_registros SET actualizado_por_email = ? WHERE LOWER(TRIM(actualizado_por_email)) = ?", [nuevoEmail, viejoEmail]],
+    ["UPDATE pendientes_visor_registros SET actualizado_por_email = ? WHERE LOWER(TRIM(actualizado_por_email)) = ?", [nuevoEmail, viejoEmail]],
+    ["UPDATE pendientes_visor_lotes SET usuario_email = ? WHERE LOWER(TRIM(usuario_email)) = ?", [nuevoEmail, viejoEmail]],
+    ["UPDATE pendientes_historial SET usuario_email = ? WHERE LOWER(TRIM(usuario_email)) = ?", [nuevoEmail, viejoEmail]]
+  ];
+
+  for (const [sql, params] of actualizacionesDirectas) {
+    await execSafe(sql, params);
   }
 
-  db.run(
-    "INSERT INTO usuarios (email, nombre, rol, activo) VALUES (?, ?, ?, ?) ON CONFLICT(email) DO UPDATE SET nombre=excluded.nombre, rol=excluded.rol, activo=excluded.activo",
-    [emailClean, nombreClean, rolClean, activoVal],
-    function(err) {
-      if (err) return res.status(500).json({ error: err.message });
-
-      const finalizar = () => {
-        auditoria.registrarAuditoria({
-          req,
-          modulo: 'Usuarios',
-          accion: 'Guardar Usuario',
-          nivel: 'info',
-          entidad: 'usuarios',
-          entidad_id: emailClean,
-          descripcion: `Docente/usuario guardado: "${nombreClean}" (${emailClean}) con rol [${rolClean}], estado: ${activoVal ? 'Activo' : 'Inactivo'}${pinAccion === 'actualizar' ? ' (PIN actualizado)' : (pinAccion === 'limpiar' ? ' (PIN eliminado)' : '')}`,
-          detalles: { email: emailClean, nombre: nombreClean, rol: rolClean, activo: activoVal, pin_accion: pinAccion }
+  // Actualizar listas JSON de correos (colaboradores, coordinadores de pendientes, destinatarios)
+  const tablasJsonEmail = [
+    ['planificaciones', 'id', 'docentes_colaboradores'],
+    ['pendientes_areas', 'id', 'emails_coordinadores'],
+    ['asistencia_novedades', 'id', 'destinatarios']
+  ];
+  for (const [tabla, pk, col] of tablasJsonEmail) {
+    const rows = await allSafe(`SELECT ${pk}, ${col} FROM ${tabla} WHERE LOWER(${col}) LIKE ?`, [`%${viejoEmail}%`]);
+    for (const r of rows) {
+      try {
+        const arr = JSON.parse(r[col] || '[]');
+        if (!Array.isArray(arr)) continue;
+        let cambiado = false;
+        const nuevoArr = arr.map(item => {
+          if (typeof item === 'string' && item.trim().toLowerCase() === viejoEmail) {
+            cambiado = true;
+            return nuevoEmail;
+          }
+          if (item && typeof item === 'object' && typeof item.email === 'string' && item.email.trim().toLowerCase() === viejoEmail) {
+            cambiado = true;
+            return { ...item, email: nuevoEmail };
+          }
+          return item;
         });
-        res.json({ message: 'Usuario guardado correctamente' });
-      };
+        if (cambiado) {
+          await execSafe(`UPDATE ${tabla} SET ${col} = ? WHERE ${pk} = ?`, [JSON.stringify(nuevoArr), r[pk]]);
+        }
+      } catch (e) {}
+    }
+  }
+}
+
+async function guardarOActualizarUsuarioHandler(req, res) {
+  try {
+    const idParam = req.params.id ? parseInt(req.params.id, 10) : (req.body.id ? parseInt(req.body.id, 10) : null);
+    const emailOriginal = String(req.body.email_original || '').trim().toLowerCase();
+    const emailClean = String(req.body.email || '').trim().toLowerCase();
+    const nombreClean = String(req.body.nombre || '').trim();
+    const rolClean = String(req.body.rol || 'Profesor').trim();
+    const activoVal = (req.body.activo === 0 || req.body.activo === false || req.body.activo === '0') ? 0 : 1;
+    const pinAccion = String(req.body.pin_accion || 'mantener').trim();
+    const pinNuevo = String(req.body.pin_nuevo || '').trim();
+
+    if (!emailClean || !nombreClean) {
+      return res.status(400).json({ error: 'Email y nombre son obligatorios.' });
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailClean)) {
+      return res.status(400).json({ error: 'Formato de correo electrónico inválido.' });
+    }
+    if (pinAccion === 'actualizar' && (pinNuevo.length < 4 || pinNuevo.length > 8)) {
+      return res.status(400).json({ error: 'El PIN local debe tener entre 4 y 8 caracteres.' });
+    }
+
+    const dbGet = (sql, params = []) => new Promise((resolve, reject) => {
+      db.get(sql, params, (err, row) => err ? reject(err) : resolve(row || null));
+    });
+    const dbRun = (sql, params = []) => new Promise((resolve, reject) => {
+      db.run(sql, params, function(err) { err ? reject(err) : resolve(this); });
+    });
+
+    // Determinar si estamos editando un usuario existente (por id o por email_original)
+    let usuarioExistente = null;
+    if (idParam && !Number.isNaN(idParam)) {
+      usuarioExistente = await dbGet("SELECT * FROM usuarios WHERE id = ?", [idParam]);
+    }
+    if (!usuarioExistente && emailOriginal) {
+      usuarioExistente = await dbGet("SELECT * FROM usuarios WHERE LOWER(email) = ?", [emailOriginal]);
+    }
+
+    if (usuarioExistente) {
+      const viejoEmail = String(usuarioExistente.email || '').trim().toLowerCase();
+      const esMismoUsuarioSesion = Boolean(
+        req.user && (
+          (req.user.id && req.user.id === usuarioExistente.id) ||
+          String(req.user.email || '').trim().toLowerCase() === viejoEmail ||
+          String(req.user.email || '').trim().toLowerCase() === emailClean
+        )
+      );
+      if (activoVal === 0 && esMismoUsuarioSesion) {
+        return res.status(400).json({ error: 'No puedes deshabilitar tu propia cuenta activa.' });
+      }
+
+      const emailCambiado = viejoEmail !== emailClean;
+      if (emailCambiado) {
+        const colision = await dbGet("SELECT id, nombre, email FROM usuarios WHERE LOWER(email) = ? AND id != ?", [emailClean, usuarioExistente.id]);
+        if (colision) {
+          return res.status(409).json({ error: `Ya existe otro usuario registrado con el correo ${emailClean} (${colision.nombre}).` });
+        }
+      }
+
+      await dbRun(
+        "UPDATE usuarios SET email = ?, nombre = ?, rol = ?, activo = ? WHERE id = ?",
+        [emailClean, nombreClean, rolClean, activoVal, usuarioExistente.id]
+      );
 
       if (pinAccion === 'actualizar') {
-        db.run("UPDATE usuarios SET pin = ? WHERE email = ?", [pinNuevo, emailClean], (e2) => {
-          if (e2) return res.status(500).json({ error: e2.message });
-          finalizar();
-        });
+        await dbRun("UPDATE usuarios SET pin = ? WHERE id = ?", [pinNuevo, usuarioExistente.id]);
       } else if (pinAccion === 'limpiar') {
-        db.run("UPDATE usuarios SET pin = NULL WHERE email = ?", [emailClean], (e2) => {
-          if (e2) return res.status(500).json({ error: e2.message });
-          finalizar();
-        });
-      } else {
-        finalizar();
+        await dbRun("UPDATE usuarios SET pin = NULL WHERE id = ?", [usuarioExistente.id]);
       }
+
+      if (emailCambiado) {
+        await propagarCambioEmailUsuario(db, viejoEmail, emailClean, nombreClean);
+        if (esMismoUsuarioSesion && req.user) {
+          req.user.email = emailClean;
+          req.user.nombre = nombreClean;
+        }
+      }
+
+      auditoria.registrarAuditoria({
+        req,
+        modulo: 'Usuarios',
+        accion: emailCambiado ? 'Cambiar Correo de Usuario' : 'Guardar Usuario',
+        nivel: 'info',
+        entidad: 'usuarios',
+        entidad_id: emailClean,
+        descripcion: emailCambiado
+          ? `Usuario actualizado con cambio de correo: "${nombreClean}" (${viejoEmail} → ${emailClean}), rol [${rolClean}], estado: ${activoVal ? 'Activo' : 'Inactivo'}`
+          : `Docente/usuario guardado: "${nombreClean}" (${emailClean}) con rol [${rolClean}], estado: ${activoVal ? 'Activo' : 'Inactivo'}${pinAccion === 'actualizar' ? ' (PIN actualizado)' : (pinAccion === 'limpiar' ? ' (PIN eliminado)' : '')}`,
+        detalles: { id: usuarioExistente.id, email_anterior: viejoEmail, email: emailClean, nombre: nombreClean, rol: rolClean, activo: activoVal, pin_accion: pinAccion }
+      });
+
+      return res.json({
+        message: emailCambiado
+          ? `Usuario actualizado y correo migrado (${viejoEmail} → ${emailClean})`
+          : 'Usuario guardado correctamente',
+        email: emailClean
+      });
     }
-  );
-});
+
+    // Creación o actualización directa cuando no viene id/email_original
+    if (activoVal === 0 && req.user && String(req.user.email || '').toLowerCase() === emailClean) {
+      return res.status(400).json({ error: 'No puedes deshabilitar tu propia cuenta activa.' });
+    }
+
+    await dbRun(
+      "INSERT INTO usuarios (email, nombre, rol, activo) VALUES (?, ?, ?, ?) ON CONFLICT(email) DO UPDATE SET nombre=excluded.nombre, rol=excluded.rol, activo=excluded.activo",
+      [emailClean, nombreClean, rolClean, activoVal]
+    );
+
+    if (pinAccion === 'actualizar') {
+      await dbRun("UPDATE usuarios SET pin = ? WHERE LOWER(email) = ?", [pinNuevo, emailClean]);
+    } else if (pinAccion === 'limpiar') {
+      await dbRun("UPDATE usuarios SET pin = NULL WHERE LOWER(email) = ?", [emailClean]);
+    }
+
+    auditoria.registrarAuditoria({
+      req,
+      modulo: 'Usuarios',
+      accion: 'Guardar Usuario',
+      nivel: 'info',
+      entidad: 'usuarios',
+      entidad_id: emailClean,
+      descripcion: `Docente/usuario guardado: "${nombreClean}" (${emailClean}) con rol [${rolClean}], estado: ${activoVal ? 'Activo' : 'Inactivo'}${pinAccion === 'actualizar' ? ' (PIN actualizado)' : (pinAccion === 'limpiar' ? ' (PIN eliminado)' : '')}`,
+      detalles: { email: emailClean, nombre: nombreClean, rol: rolClean, activo: activoVal, pin_accion: pinAccion }
+    });
+    return res.json({ message: 'Usuario guardado correctamente', email: emailClean });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+}
+
+app.post('/api/usuarios', requireGestionUsuarios, guardarOActualizarUsuarioHandler);
+app.put('/api/usuarios/:id', requireGestionUsuarios, guardarOActualizarUsuarioHandler);
 
 app.patch('/api/usuarios/:email/estado', requireGestionUsuarios, (req, res) => {
   const emailObj = String(req.params.email || '').trim().toLowerCase();
