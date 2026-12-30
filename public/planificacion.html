@@ -1299,17 +1299,29 @@
               <option value="EDUCACION FISICA Y SALUD">Educación Física y Salud</option>
               <option value="TECNOLOGIA">Tecnología</option>
               <option value="ORIENTACION">Orientación</option>
-              <optgroup label="Educación Parvularia (Kinder — BCEP 2018)">
-                <option value="DESARROLLO PERSONAL Y SOCIAL">Desarrollo Personal y Social (KDPYS - 33 OAT)</option>
-                <option value="LENGUAJE VERBAL">Lenguaje Verbal (LV)</option>
-                <option value="LENGUAJES ARTISTICOS">Lenguajes Artísticos (KLA)</option>
-                <option value="PENSAMIENTO MATEMATICO">Pensamiento Matemático (KPM)</option>
-                <option value="EXPLORACION DEL ENTORNO NATURAL Y SOCIOCULTURAL">Entorno Natural y Sociocultural (KEDEN)</option>
-                <option value="IDENTIDAD Y AUTONOMIA">Núcleo: Identidad y Autonomía</option>
-                <option value="CONVIVENCIA Y CIUDADANIA">Núcleo: Convivencia y Ciudadanía</option>
-                <option value="CORPORALIDAD Y MOVIMIENTO">Núcleo: Corporalidad y Movimiento</option>
-                <option value="EXPLORACION DEL ENTORNO NATURAL">Núcleo: Exploración del Entorno Natural</option>
-                <option value="COMPRENSION DEL ENTORNO SOCIOCULTURAL">Núcleo: Comprensión del Entorno Sociocultural</option>
+              <optgroup label="Electivos Formación Diferenciada (III° y IV° Medio)">
+                <option value="BIOLOGIA DE LOS ECOSISTEMAS">Biología de los Ecosistemas</option>
+                <option value="BIOLOGIA CELULAR Y MOLECULAR">Biología Celular y Molecular</option>
+                <option value="FISICA DIFERENCIADO">Física Diferenciado</option>
+                <option value="QUIMICA DIFERENCIADO">Química Diferenciado</option>
+                <option value="LIMITES, DERIVADAS E INTEGRALES">Límites, Derivadas e Integrales</option>
+                <option value="PROBABILIDADES Y ESTADISTICA DESCRIPTIVA E INFERENCIAL">Probabilidades y Estadística Descriptiva e Inferencial</option>
+                <option value="LECTURA Y ESCRITURA ESPECIALIZADA">Lectura y Escritura Especializada</option>
+                <option value="TALLER DE LITERATURA">Taller de Literatura</option>
+                <option value="FILOSOFIA POLITICA">Filosofía Política</option>
+                <option value="COMPRENSION HISTORICA DEL PRESENTE">Comprensión Histórica del Presente</option>
+                <option value="ECONOMIA Y SOCIEDAD">Economía y Sociedad</option>
+                <option value="GEOGRAFIA, TERRITORIO Y DESAFIOS SOCIOAMBIENTALES">Geografía, Territorio y Desafíos Socioambientales</option>
+              </optgroup>
+              <optgroup label="Educación Parvularia (Kinder 2026 — BCEP 2018)">
+                <option value="IDENTIDAD Y AUTONOMIA">Identidad y Autonomía (99150)</option>
+                <option value="CONVIVENCIA Y CIUDADANIA">Convivencia y Ciudadanía (15010)</option>
+                <option value="CORPORALIDAD Y MOVIMIENTO">Corporalidad y Movimiento (99152)</option>
+                <option value="LENGUAJE VERBAL">Lenguaje Verbal (PB) (99694)</option>
+                <option value="LENGUAJES ARTISTICOS">Lenguaje Artístico (99151)</option>
+                <option value="EXPLORACION DEL ENTORNO NATURAL">Comprensión del Entorno Natural (99486)</option>
+                <option value="COMPRENSION DEL ENTORNO SOCIOCULTURAL">Comprensión del Entorno Sociocultural (15008)</option>
+                <option value="PENSAMIENTO MATEMATICO">Pensamiento Matemático (15005)</option>
               </optgroup>
             </select>
           </div>
@@ -3730,7 +3742,7 @@
     let tagTarget = { tipo: 'unidad', uIdx: 0, sIdx: null, cIdx: null, cursoKey: null };
     let tagsSeleccionadosTemp = new Set();
 
-    // Helpers contextuales para Educación Parvularia (BCEP 2018 — Kinder / Transición)
+    // Helpers contextuales para Educación Parvularia (Kinder 2026) y Electivos FDHC (III° y IV° Medio)
     const MAPA_SIGLAS_PARVULARIA_UI = {
       'KDPYS': 'Desarrollo Personal y Social',
       'DPYS': 'Desarrollo Personal y Social',
@@ -3742,15 +3754,46 @@
       'KLV': 'Lenguaje Verbal',
       'KLENG': 'Lenguaje Verbal',
       'LENGUAJE VERBAL': 'Lenguaje Verbal',
-      'KLA': 'Lenguajes Artísticos',
-      'LENGUAJES ARTISTICOS': 'Lenguajes Artísticos',
+      'LENGUAJE VERBAL (PB)': 'Lenguaje Verbal',
+      'KLA': 'Lenguaje Artístico',
+      'LENGUAJE ARTISTICO': 'Lenguaje Artístico',
+      'LENGUAJES ARTISTICOS': 'Lenguaje Artístico',
       'KPM': 'Pensamiento Matemático',
       'PENSAMIENTO MATEMATICO': 'Pensamiento Matemático',
       'KEDEN': 'Entorno Natural y Sociocultural',
       'EXPLORACION DEL ENTORNO NATURAL Y SOCIOCULTURAL': 'Entorno Natural y Sociocultural',
-      'EXPLORACION DEL ENTORNO NATURAL': 'Exploración del Entorno Natural',
+      'EXPLORACION DEL ENTORNO NATURAL': 'Comprensión del Entorno Natural',
+      'COMPRENSION DEL ENTORNO NATURAL': 'Comprensión del Entorno Natural',
       'COMPRENSION DEL ENTORNO SOCIOCULTURAL': 'Comprensión del Entorno Sociocultural',
-      'INGLES': 'Inglés Educación Parvularia (NT2)'
+      'INGLES': 'Inglés'
+    };
+
+    const MAPA_NOMBRES_ELECTIVOS_UI = {
+      'BIOLOGIA DE LOS ECOSISTEMAS': 'Biología de los Ecosistemas',
+      'BIOLOGIA DE ECOSISTEMAS': 'Biología de los Ecosistemas',
+      'ECOSISTEMAS': 'Biología de los Ecosistemas',
+      'BIOLOGIA CELULAR Y MOLECULAR': 'Biología Celular y Molecular',
+      'BIOLOGIA CELULAR': 'Biología Celular y Molecular',
+      'FISICA DIFERENCIADO': 'Física Diferenciado',
+      'FISICA DIF': 'Física Diferenciado',
+      'QUIMICA DIFERENCIADO': 'Química Diferenciado',
+      'QUIMICA DIF': 'Química Diferenciado',
+      'LIMITES, DERIVADAS E INTEGRALES': 'Límites, Derivadas e Integrales',
+      'LIMITES DERIVADAS E INTEGRALES': 'Límites, Derivadas e Integrales',
+      'PROBABILIDADES Y ESTADISTICA DESCRIPTIVA E INFERENCIAL': 'Probabilidades y Estadística Descriptiva e Inferencial',
+      'PROBABILIDADES Y ESTADISTICA': 'Probabilidades y Estadística Descriptiva e Inferencial',
+      'ESTADISTICA Y PROBABILIDAD': 'Probabilidades y Estadística Descriptiva e Inferencial',
+      'LECTURA Y ESCRITURA ESPECIALIZADA': 'Lectura y Escritura Especializada',
+      'LECTURA Y ESCRITURA ESPECIALIZADAS': 'Lectura y Escritura Especializada',
+      'TALLER DE LITERATURA': 'Taller de Literatura',
+      'FILOSOFIA POLITICA': 'Filosofía Política',
+      'COMPRENSION HISTORICA DEL PRESENTE': 'Comprensión Histórica del Presente',
+      'COMPRENSION HISTORICA': 'Comprensión Histórica del Presente',
+      'ECONOMIA Y SOCIEDAD': 'Economía y Sociedad',
+      'GEOGRAFIA, TERRITORIO Y DESAFIOS SOCIOAMBIENTALES': 'Geografía, Territorio y Desafíos Socioambientales',
+      'GEOGRAFI, TERRITORIO Y DESAFIOS SA': 'Geografía, Territorio y Desafíos Socioambientales',
+      'GEOGRAFIA, TERRITORIO Y DESAFIOS SA': 'Geografía, Territorio y Desafíos Socioambientales',
+      'GEOGRAFIA Y TERRITORIO': 'Geografía, Territorio y Desafíos Socioambientales'
     };
 
     function esCursoParvulariaUI(cursoONivel) {
@@ -3766,14 +3809,20 @@
     function formatearAsignaturaVisibleUI(asignatura, cursoONivel = '') {
       const raw = String(asignatura || '').trim();
       if (!raw) return '';
-      if (!esCursoParvulariaUI(cursoONivel)) return raw;
-      const key = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
-      const legible = MAPA_SIGLAS_PARVULARIA_UI[key];
-      if (!legible) return raw;
-      if (['KDPYS', 'LV', 'KLA', 'KPM', 'KEDEN'].includes(key)) {
-        return `${legible} (${key})`;
+      const key = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
+        .replace(/\(\s*\d{3,6}\s*\)/g, ' ')
+        .replace(/^ELECTIVO\s*\d*\s*[-–:]\s*/, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (esCursoParvulariaUI(cursoONivel)) {
+        const keySinPB = key.replace(/\(\s*PB\s*\)/g, ' ').replace(/\s+/g, ' ').trim();
+        const legible = MAPA_SIGLAS_PARVULARIA_UI[keySinPB] || MAPA_SIGLAS_PARVULARIA_UI[key];
+        if (legible) return legible;
       }
-      return legible;
+      if (MAPA_NOMBRES_ELECTIVOS_UI[key]) {
+        return MAPA_NOMBRES_ELECTIVOS_UI[key];
+      }
+      return raw;
     }
 
     // Catálogo de categorías de etiquetas preconfiguradas
@@ -4390,7 +4439,7 @@
         return `
           <tr class="${p.solicitud_eliminacion == 1 ? 'table-warning' : ''}">
             <td class="fw-bold">${p.curso}${badgeVinc}${badgeElim}</td>
-            <td>${p.asignatura}</td>
+            <td>${escapeHtml(formatearAsignaturaVisibleUI(p.asignatura, p.curso))}</td>
             <td>
               <i class="bi bi-person text-secondary me-1"></i>${escapeHtml(p.docente_responsable || '')}
               ${p.reemplazo_activo ? `<div class="mt-1"><span class="badge bg-warning-subtle text-dark border border-warning" style="font-size:0.68rem;" title="${escapeHtml(p.reemplazo_activo.motivo || 'Licencia')}"><i class="bi bi-arrow-left-right me-1"></i>Reemplazo: ${escapeHtml(p.reemplazo_activo.reemplazante_nombre)}</span></div>` : ''}
@@ -4473,7 +4522,7 @@
           return `
             <tr>
               <td class="fw-bold">${r.curso} ${badgeVinc}</td>
-              <td>${r.asignatura}</td>
+              <td>${escapeHtml(formatearAsignaturaVisibleUI(r.asignatura, r.curso))}</td>
               <td class="small text-muted">
                 ${escapeHtml(r.docente_responsable || '')}
                 ${r.reemplazo_activo ? `<div class="mt-1"><span class="badge bg-warning-subtle text-dark border border-warning" style="font-size:0.66rem;"><i class="bi bi-arrow-left-right me-1"></i>Reemplazo: ${escapeHtml(r.reemplazo_activo.reemplazante_nombre)}</span></div>` : ''}

@@ -212,7 +212,11 @@ function normalizarNombreAsignatura(asig, nivel = '') {
   if (!asig) return '';
   const clean = String(asig).trim().toUpperCase()
     .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-    .replace(/\s+/g, ' ');
+    .replace(/\(\s*\d{3,6}\s*\)/g, ' ')
+    .replace(/\(\s*PB\s*\)/g, ' ')
+    .replace(/^ELECTIVO\s*\d*\s*[-–:]\s*/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
   const nivClean = String(nivel || '').trim().toUpperCase()
     .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .replace(/\s+/g, ' ');
@@ -220,10 +224,10 @@ function normalizarNombreAsignatura(asig, nivel = '') {
   const esCiclo3y4M = /\b(III|IV|3|4)\s*(?:°|º)?\s*MED/.test(nivClean) || /^GRUPO\s*\d+/.test(nivClean) || /\b3\s*(?:°|º)?\s*(?:-|\/|Y)\s*4\b/.test(nivClean);
   const esParv = esNivelParvularia(nivClean);
   const sinPrefijo = clean
-    .replace(/^(?:DIF\.|DIF|DIFERENCIADO DE|DIFERENCIADO|ELECTIVO DE|ELECTIVO)\s+/, '')
+    .replace(/^(?:DIF\.|DIF|DIFERENCIADO DE|DIFERENCIADO|ELECTIVO DE|ELECTIVO)\s*\d*\s*[-–:]?\s*/, '')
     .trim();
 
-  // Educación Parvularia (BCEP 2018 — Siglas de horario y nombres oficiales de Ámbitos/Núcleos)
+  // Educación Parvularia (BCEP 2018 — Horario 2026, códigos SIGE y nombres oficiales de Ámbitos/Núcleos)
   if (clean === 'KDPYS' || (esParv && clean === 'DPYS') || clean === 'DESARROLLO PERSONAL Y SOCIAL') {
     return 'DESARROLLO PERSONAL Y SOCIAL';
   }
@@ -233,7 +237,7 @@ function normalizarNombreAsignatura(asig, nivel = '') {
   if (clean === 'LV' || clean === 'KLV' || clean === 'KLENG' || clean === 'LENGUAJE VERBAL' || (esParv && (clean === 'LENGUAJE' || clean === 'LENGUAJE Y COMUNICACION'))) {
     return 'LENGUAJE VERBAL';
   }
-  if (clean === 'KLA' || clean === 'LENGUAJES ARTISTICOS' || (esParv && (clean === 'ARTES' || clean === 'ARTES VISUALES' || clean === 'MUSICA'))) {
+  if (clean === 'KLA' || clean === 'LENGUAJES ARTISTICOS' || clean === 'LENGUAJE ARTISTICO' || (esParv && (clean === 'ARTES' || clean === 'ARTES VISUALES' || clean === 'MUSICA'))) {
     return 'LENGUAJES ARTISTICOS';
   }
   if (clean === 'KPM' || clean === 'PENSAMIENTO MATEMATICO' || (esParv && (clean === 'MATEMATICA' || clean === 'MATEMATICAS'))) {
@@ -242,8 +246,13 @@ function normalizarNombreAsignatura(asig, nivel = '') {
   if (clean === 'KEDEN' || clean === 'EXPLORACION DEL ENTORNO NATURAL Y SOCIOCULTURAL' || clean === 'ENTORNO NATURAL Y SOCIOCULTURAL') {
     return 'EXPLORACION DEL ENTORNO NATURAL Y SOCIOCULTURAL';
   }
-  if (clean === 'EXPLORACION DEL ENTORNO NATURAL') return 'EXPLORACION DEL ENTORNO NATURAL';
-  if (clean === 'COMPRENSION DEL ENTORNO SOCIOCULTURAL' || clean === 'KCESC') return 'COMPRENSION DEL ENTORNO SOCIOCULTURAL';
+  if (clean === 'EXPLORACION DEL ENTORNO NATURAL' || clean === 'COMPRENSION DEL ENTORNO NATURAL' || clean === 'ENTORNO NATURAL') {
+    return 'EXPLORACION DEL ENTORNO NATURAL';
+  }
+  if (clean === 'COMPRENSION DEL ENTORNO SOCIOCULTURAL' || clean === 'KCESC' || clean === 'ENTORNO SOCIOCULTURAL') {
+    return 'COMPRENSION DEL ENTORNO SOCIOCULTURAL';
+
+  }
 
   // Lenguaje / Lengua y Literatura / Electivos de Lengua
   if (clean === 'LENGUA CASTELLANA Y COMUNICACION') return 'LENGUA Y LITERATURA';
@@ -270,6 +279,7 @@ function normalizarNombreAsignatura(asig, nivel = '') {
       clean === 'ESTADISTICA Y PROBABILIDAD' || clean === 'ESTADISTICA Y PROBABILIDADES' ||
       clean === 'PROBABILIDADES Y ESTADISTICA' || clean === 'PROBABILIDAD Y ESTADISTICA' ||
       sinPrefijo === 'PROBABILIDADES Y ESTADISTICA DESCRIPTIVA E INFERENCIAL' ||
+      sinPrefijo === 'PROBABILIDADES Y ESTADISTICA' ||
       sinPrefijo === 'ESTADISTICA Y PROBABILIDAD') {
     return 'PROBABILIDADES Y ESTADISTICA DESCRIPTIVA E INFERENCIAL';
   }
@@ -283,10 +293,10 @@ function normalizarNombreAsignatura(asig, nivel = '') {
       sinPrefijo === 'BIOLOGIA DE LOS ECOSISTEMAS' || sinPrefijo === 'BIOLOGIA DE ECOSISTEMAS' || sinPrefijo === 'ECOSISTEMAS') {
     return 'BIOLOGIA DE LOS ECOSISTEMAS';
   }
-  if (clean === 'FISICA DIFERENCIADO' || clean === 'FISICA DIFERENCIADA' || clean === 'DIFERENCIADO FISICA' || clean === 'ELECTIVO FISICA') {
+  if (clean === 'FISICA DIFERENCIADO' || clean === 'FISICA DIFERENCIADA' || clean === 'FISICA DIF' || clean === 'FISICA DIF.' || clean === 'DIFERENCIADO FISICA' || clean === 'ELECTIVO FISICA' || sinPrefijo === 'FISICA DIF') {
     return 'FISICA DIFERENCIADO';
   }
-  if (clean === 'QUIMICA DIFERENCIADO' || clean === 'QUIMICA DIFERENCIADA' || clean === 'DIFERENCIADO QUIMICA' || clean === 'ELECTIVO QUIMICA') {
+  if (clean === 'QUIMICA DIFERENCIADO' || clean === 'QUIMICA DIFERENCIADA' || clean === 'QUIMICA DIF' || clean === 'QUIMICA DIF.' || clean === 'DIFERENCIADO QUIMICA' || clean === 'ELECTIVO QUIMICA' || sinPrefijo === 'QUIMICA DIF') {
     return 'QUIMICA DIFERENCIADO';
   }
   if (/^CIENCIAS\s*NATURALES\s*[-–/]\s*BIOLOGIA$/.test(clean) || clean === 'CIENCIAS NATURALES BIOLOGIA') {
@@ -307,7 +317,8 @@ function normalizarNombreAsignatura(asig, nivel = '') {
   if (clean === 'HISTORIA Y GEOGRAFIA' || clean === 'HISTORIA, GEOGRAFIA Y CIENCIAS SOCIALES') {
     return 'HISTORIA, GEOGRAFIA Y CIENCIAS SOCIALES';
   }
-  if (clean === 'COMPRENSION HISTORICA DEL PRESENTE' || sinPrefijo === 'COMPRENSION HISTORICA DEL PRESENTE') {
+  if (clean === 'COMPRENSION HISTORICA DEL PRESENTE' || clean === 'COMPRENSION HISTORICA' ||
+      sinPrefijo === 'COMPRENSION HISTORICA DEL PRESENTE' || sinPrefijo === 'COMPRENSION HISTORICA') {
     return 'COMPRENSION HISTORICA DEL PRESENTE';
   }
   if (clean === 'ECONOMIA Y SOCIEDAD' || sinPrefijo === 'ECONOMIA Y SOCIEDAD') {
@@ -315,8 +326,12 @@ function normalizarNombreAsignatura(asig, nivel = '') {
   }
   if (clean === 'GEOGRAFIA, TERRITORIO Y DESAFIOS SOCIOAMBIENTALES' ||
       clean === 'GEOGRAFIA TERRITORIO Y DESAFIOS SOCIOAMBIENTALES' ||
+      clean === 'GEOGRAFI, TERRITORIO Y DESAFIOS SA' ||
+      clean === 'GEOGRAFIA, TERRITORIO Y DESAFIOS SA' ||
       clean === 'GEOGRAFIA Y TERRITORIO' ||
       sinPrefijo === 'GEOGRAFIA, TERRITORIO Y DESAFIOS SOCIOAMBIENTALES' ||
+      sinPrefijo === 'GEOGRAFI, TERRITORIO Y DESAFIOS SA' ||
+      sinPrefijo === 'GEOGRAFIA, TERRITORIO Y DESAFIOS SA' ||
       sinPrefijo === 'GEOGRAFIA Y TERRITORIO') {
     return 'GEOGRAFIA, TERRITORIO Y DESAFIOS SOCIOAMBIENTALES';
   }

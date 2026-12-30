@@ -27,7 +27,43 @@ const DIAS_VALIDOS = {
 const ALIAS_ASIGNATURA = {
     MATEMATICAS: 'MATEMATICA',
     LENGUAJE: 'LENGUAJE Y COMUNICACION',
-    'DESICION VOCACIONAL Y PROYECTO DE VIDA': 'DECISION VOCACIONAL Y PROYECTO DE VIDA'
+    'DESICION VOCACIONAL Y PROYECTO DE VIDA': 'DECISION VOCACIONAL Y PROYECTO DE VIDA',
+    // Electivos FDHC (nombres oficiales completos)
+    'BIOLOGIA CELULAR': 'BIOLOGIA CELULAR Y MOLECULAR',
+    'BIOLOGIA CELULAR Y NOLECULAR': 'BIOLOGIA CELULAR Y MOLECULAR',
+    'ECOSISTEMAS': 'BIOLOGIA DE LOS ECOSISTEMAS',
+    'BIOLOGIA DE ECOSISTEMAS': 'BIOLOGIA DE LOS ECOSISTEMAS',
+    'COMPRENSION HISTORICA': 'COMPRENSION HISTORICA DEL PRESENTE',
+    'GEOGRAFIA Y TERRITORIO': 'GEOGRAFIA, TERRITORIO Y DESAFIOS SOCIOAMBIENTALES',
+    'GEOGRAFI, TERRITORIO Y DESAFIOS SA': 'GEOGRAFIA, TERRITORIO Y DESAFIOS SOCIOAMBIENTALES',
+    'GEOGRAFIA, TERRITORIO Y DESAFIOS SA': 'GEOGRAFIA, TERRITORIO Y DESAFIOS SOCIOAMBIENTALES',
+    'GEOGRAFIA TERRITORIO Y DESAFIOS SOCIOAMBIENTALES': 'GEOGRAFIA, TERRITORIO Y DESAFIOS SOCIOAMBIENTALES',
+    'PROBABILIDADES Y ESTADISTICA': 'PROBABILIDADES Y ESTADISTICA DESCRIPTIVA E INFERENCIAL',
+    'PROBABILIDAD Y ESTADISTICA': 'PROBABILIDADES Y ESTADISTICA DESCRIPTIVA E INFERENCIAL',
+    'ESTADISTICA Y PROBABILIDAD': 'PROBABILIDADES Y ESTADISTICA DESCRIPTIVA E INFERENCIAL',
+    'ESTADISTICA Y PROBABILIDADES': 'PROBABILIDADES Y ESTADISTICA DESCRIPTIVA E INFERENCIAL',
+    'LIMITES DERIVADAS E INTEGRALES': 'LIMITES, DERIVADAS E INTEGRALES',
+    'LECTURA Y ESCRITURA ESPECIALIZADAS': 'LECTURA Y ESCRITURA ESPECIALIZADA',
+    'TALLER LITERATURA': 'TALLER DE LITERATURA',
+    'FISICA DIF': 'FISICA DIFERENCIADO',
+    'FISICA DIF.': 'FISICA DIFERENCIADO',
+    'FISICA DIFERENCIADA': 'FISICA DIFERENCIADO',
+    'DIFERENCIADO FISICA': 'FISICA DIFERENCIADO',
+    'ELECTIVO FISICA': 'FISICA DIFERENCIADO',
+    'QUIMICA DIF': 'QUIMICA DIFERENCIADO',
+    'QUIMICA DIF.': 'QUIMICA DIFERENCIADO',
+    'QUIMICA DIFERENCIADA': 'QUIMICA DIFERENCIADO',
+    'DIFERENCIADO QUIMICA': 'QUIMICA DIFERENCIADO',
+    'ELECTIVO QUIMICA': 'QUIMICA DIFERENCIADO',
+    // Kinder (Educación Parvularia 2026)
+    'LV': 'LENGUAJE VERBAL',
+    'KLV': 'LENGUAJE VERBAL',
+    'KPM': 'PENSAMIENTO MATEMATICO',
+    'KLA': 'LENGUAJE ARTISTICO',
+    'KIA': 'IDENTIDAD Y AUTONOMIA',
+    'KCC': 'CONVIVENCIA Y CIUDADANIA',
+    'KCM': 'CORPORALIDAD Y MOVIMIENTO',
+    'KCESC': 'COMPRENSION DEL ENTORNO SOCIOCULTURAL'
 };
 
 function getDb() {
@@ -111,8 +147,187 @@ function initCargaDocenteTables() {
             creado_en DATETIME DEFAULT CURRENT_TIMESTAMP,
             finalizado_en DATETIME
         )`, () => {});
-        db.run("CREATE INDEX IF NOT EXISTS idx_reemplazos_anno_activo ON docentes_reemplazos(anno, activo)", () => {});
+        db.run("CREATE INDEX IF NOT EXISTS idx_reemplazos_anno_activo ON docentes_reemplazos(anno, activo)", () => {
+            conciliarHorariosKinderYElectivos2026().catch(err => console.warn('[CARGA_DOCENTE] Conciliación 2026:', err.message));
+        });
     });
+}
+
+const HORARIO_KINDER_A_2026 = [
+    // Lunes (B1..B7)
+    ['LUNES', 1, 'IDENTIDAD Y AUTONOMIA', 'GRETCHEN CARVAJAL'],
+    ['LUNES', 2, 'INGLES', 'JAVIERA PALACIOS'],
+    ['LUNES', 2, 'INGLES', 'CAMILA ARAYA'],
+    ['LUNES', 3, 'LENGUAJE VERBAL', 'GRETCHEN CARVAJAL'],
+    ['LUNES', 4, 'LENGUAJE VERBAL', 'GRETCHEN CARVAJAL'],
+    ['LUNES', 5, 'CONVIVENCIA Y CIUDADANIA', 'GRETCHEN CARVAJAL'],
+    ['LUNES', 6, 'IDENTIDAD Y AUTONOMIA', 'GRETCHEN CARVAJAL'],
+    ['LUNES', 7, 'INGLES', 'JAVIERA PALACIOS'],
+    ['LUNES', 7, 'INGLES', 'CAMILA ARAYA'],
+    // Martes (B1..B5)
+    ['MARTES', 1, 'IDENTIDAD Y AUTONOMIA', 'GRETCHEN CARVAJAL'],
+    ['MARTES', 2, 'CONVIVENCIA Y CIUDADANIA', 'GRETCHEN CARVAJAL'],
+    ['MARTES', 3, 'LENGUAJE ARTISTICO', 'GRETCHEN CARVAJAL'],
+    ['MARTES', 4, 'LENGUAJE ARTISTICO', 'GRETCHEN CARVAJAL'],
+    ['MARTES', 5, 'INGLES', 'CAMILA ARAYA'],
+    // Miércoles (B1..B5)
+    ['MIERCOLES', 1, 'IDENTIDAD Y AUTONOMIA', 'GRETCHEN CARVAJAL'],
+    ['MIERCOLES', 2, 'CONVIVENCIA Y CIUDADANIA', 'GRETCHEN CARVAJAL'],
+    ['MIERCOLES', 3, 'INGLES', 'JAVIERA PALACIOS'],
+    ['MIERCOLES', 3, 'INGLES', 'CAMILA ARAYA'],
+    ['MIERCOLES', 4, 'CORPORALIDAD Y MOVIMIENTO', 'BARBARA BARREDO'],
+    ['MIERCOLES', 5, 'COMPRENSION DEL ENTORNO NATURAL', 'GRETCHEN CARVAJAL'],
+    // Jueves (B1..B5)
+    ['JUEVES', 1, 'IDENTIDAD Y AUTONOMIA', 'GRETCHEN CARVAJAL'],
+    ['JUEVES', 2, 'INGLES', 'JAVIERA PALACIOS'],
+    ['JUEVES', 2, 'INGLES', 'CAMILA ARAYA'],
+    ['JUEVES', 3, 'PENSAMIENTO MATEMATICO', 'GRETCHEN CARVAJAL'],
+    ['JUEVES', 4, 'PENSAMIENTO MATEMATICO', 'GRETCHEN CARVAJAL'],
+    ['JUEVES', 5, 'CONVIVENCIA Y CIUDADANIA', 'GRETCHEN CARVAJAL'],
+    // Viernes (B1..B5)
+    ['VIERNES', 1, 'IDENTIDAD Y AUTONOMIA', 'GRETCHEN CARVAJAL'],
+    ['VIERNES', 2, 'INGLES', 'JAVIERA PALACIOS'],
+    ['VIERNES', 2, 'INGLES', 'CAMILA ARAYA'],
+    ['VIERNES', 3, 'COMPRENSION DEL ENTORNO SOCIOCULTURAL', 'GRETCHEN CARVAJAL'],
+    ['VIERNES', 4, 'COMPRENSION DEL ENTORNO SOCIOCULTURAL', 'GRETCHEN CARVAJAL'],
+    ['VIERNES', 5, 'LENGUAJE VERBAL', 'GRETCHEN CARVAJAL']
+];
+
+const HORARIO_KINDER_B_2026 = [
+    // Lunes (B1..B7)
+    ['LUNES', 1, 'IDENTIDAD Y AUTONOMIA', 'CARLA RIVERA'],
+    ['LUNES', 2, 'CONVIVENCIA Y CIUDADANIA', 'CARLA RIVERA'],
+    ['LUNES', 3, 'LENGUAJE VERBAL', 'CARLA RIVERA'],
+    ['LUNES', 4, 'LENGUAJE VERBAL', 'CARLA RIVERA'],
+    ['LUNES', 5, 'INGLES', 'JAVIERA PALACIOS'],
+    ['LUNES', 5, 'INGLES', 'CAMILA ARAYA'],
+    ['LUNES', 6, 'INGLES', 'JAVIERA PALACIOS'],
+    ['LUNES', 6, 'INGLES', 'CAMILA ARAYA'],
+    ['LUNES', 7, 'IDENTIDAD Y AUTONOMIA', 'CARLA RIVERA'],
+    // Martes (B1..B5)
+    ['MARTES', 1, 'IDENTIDAD Y AUTONOMIA', 'CARLA RIVERA'],
+    ['MARTES', 2, 'CONVIVENCIA Y CIUDADANIA', 'CARLA RIVERA'],
+    ['MARTES', 3, 'LENGUAJE ARTISTICO', 'CARLA RIVERA'],
+    ['MARTES', 4, 'INGLES', 'CAMILA ARAYA'],
+    ['MARTES', 5, 'LENGUAJE ARTISTICO', 'CARLA RIVERA'],
+    // Miércoles (B1..B5)
+    ['MIERCOLES', 1, 'IDENTIDAD Y AUTONOMIA', 'CARLA RIVERA'],
+    ['MIERCOLES', 2, 'CONVIVENCIA Y CIUDADANIA', 'CARLA RIVERA'],
+    ['MIERCOLES', 3, 'CORPORALIDAD Y MOVIMIENTO', 'BARBARA BARREDO'],
+    ['MIERCOLES', 4, 'COMPRENSION DEL ENTORNO NATURAL', 'CARLA RIVERA'],
+    ['MIERCOLES', 5, 'INGLES', 'JAVIERA PALACIOS'],
+    ['MIERCOLES', 5, 'INGLES', 'CAMILA ARAYA'],
+    // Jueves (B1..B5)
+    ['JUEVES', 1, 'IDENTIDAD Y AUTONOMIA', 'CARLA RIVERA'],
+    ['JUEVES', 2, 'CONVIVENCIA Y CIUDADANIA', 'CARLA RIVERA'],
+    ['JUEVES', 3, 'PENSAMIENTO MATEMATICO', 'CARLA RIVERA'],
+    ['JUEVES', 4, 'PENSAMIENTO MATEMATICO', 'CARLA RIVERA'],
+    ['JUEVES', 5, 'INGLES', 'JAVIERA PALACIOS'],
+    ['JUEVES', 5, 'INGLES', 'CAMILA ARAYA'],
+    // Viernes (B1..B5)
+    ['VIERNES', 1, 'IDENTIDAD Y AUTONOMIA', 'CARLA RIVERA'],
+    ['VIERNES', 2, 'LENGUAJE VERBAL', 'CARLA RIVERA'],
+    ['VIERNES', 3, 'COMPRENSION DEL ENTORNO SOCIOCULTURAL', 'CARLA RIVERA'],
+    ['VIERNES', 4, 'COMPRENSION DEL ENTORNO SOCIOCULTURAL', 'CARLA RIVERA'],
+    ['VIERNES', 5, 'INGLES', 'JAVIERA PALACIOS'],
+    ['VIERNES', 5, 'INGLES', 'CAMILA ARAYA']
+];
+
+const BLOQUES_ELECTIVOS_2026 = {
+    1: [
+        ['COMPRENSION HISTORICA DEL PRESENTE', 'ALBERTO RIVERA'],
+        ['TALLER DE LITERATURA', 'ESTEFANIA RIVERA'],
+        ['LIMITES, DERIVADAS E INTEGRALES', 'MARIO RAMIREZ'],
+        ['BIOLOGIA DE LOS ECOSISTEMAS', 'OLIVER OLIVARES']
+    ],
+    2: [
+        ['BIOLOGIA CELULAR Y MOLECULAR', 'KATHERINE CASTILLO'],
+        ['PROBABILIDADES Y ESTADISTICA DESCRIPTIVA E INFERENCIAL', 'MARIANA CORTES'],
+        ['LECTURA Y ESCRITURA ESPECIALIZADA', 'CAROLINA MARIN'],
+        ['ECONOMIA Y SOCIEDAD', 'ALBERTO RIVERA']
+    ],
+    3: [
+        ['GEOGRAFIA, TERRITORIO Y DESAFIOS SOCIOAMBIENTALES', 'CRISTINA BUGUEÑO'],
+        ['FILOSOFIA POLITICA', 'RAUL DELGADO'],
+        ['FISICA DIFERENCIADO', 'MARIO RAMIREZ'],
+        ['QUIMICA DIFERENCIADO', 'KONSTANZA MUÑOZ']
+    ]
+};
+
+async function conciliarHorariosKinderYElectivos2026({ forzar = false } = {}) {
+    await queryRun('CREATE TABLE IF NOT EXISTS config_global (clave TEXT PRIMARY KEY, valor TEXT)').catch(() => {});
+    const flag = await queryGet("SELECT valor FROM config_global WHERE clave = 'horarios_2026_conciliacion_v1'").catch(() => null);
+    if (flag && flag.valor === '1' && !forzar) return { aplicado: false };
+
+    const tieneHor = await queryGet("SELECT COUNT(*) as n FROM horarios WHERE (anno = 2026 OR anno IS NULL)").catch(() => ({ n: 0 }));
+    if (!tieneHor || !tieneHor.n) return { aplicado: false };
+
+    // 1. Conciliar Kinder A y Kinder B si aún tienen siglas antiguas (KDPYS, KEDEN, KLA, KPM, LV)
+    const kinderLegacy = await queryAll(
+        "SELECT DISTINCT curso FROM horarios WHERE (anno = 2026 OR anno IS NULL) AND UPPER(curso) IN ('KINDER A','KINDER B') AND UPPER(asignatura) IN ('KDPYS','KEDEN','KLA','KPM','LV')"
+    );
+    const cursosKinderLegacy = new Set(kinderLegacy.map(r => r.curso.trim().toUpperCase()));
+
+    // 2. Conciliar bloques ELECTIVO 1/2/3 truncados en III° y IV° Medio
+    const electivosLegacy = await queryAll(
+        "SELECT id, curso, dia, bloque, asignatura FROM horarios WHERE (anno = 2026 OR anno IS NULL) AND UPPER(asignatura) LIKE 'ELECTIVO %'"
+    );
+
+    const db = getDb();
+    await new Promise((resolve, reject) => {
+        db.serialize(() => {
+            db.run('BEGIN TRANSACTION');
+
+            if (cursosKinderLegacy.has('KINDER A') || forzar) {
+                db.run("DELETE FROM horarios WHERE (anno = 2026 OR anno IS NULL) AND UPPER(TRIM(curso)) = 'KINDER A'");
+                for (const [dia, bloque, asig, prof] of HORARIO_KINDER_A_2026) {
+                    db.run('INSERT INTO horarios (curso, dia, bloque, asignatura, profesor, anno) VALUES (?, ?, ?, ?, ?, 2026)', ['KINDER A', dia, bloque, asig, prof]);
+                }
+            }
+
+            if (cursosKinderLegacy.has('KINDER B') || forzar) {
+                db.run("DELETE FROM horarios WHERE (anno = 2026 OR anno IS NULL) AND UPPER(TRIM(curso)) = 'KINDER B'");
+                for (const [dia, bloque, asig, prof] of HORARIO_KINDER_B_2026) {
+                    db.run('INSERT INTO horarios (curso, dia, bloque, asignatura, profesor, anno) VALUES (?, ?, ?, ?, ?, 2026)', ['KINDER B', dia, bloque, asig, prof]);
+                }
+            }
+
+            if (electivosLegacy.length > 0) {
+                const slotsVistos = new Set();
+                for (const row of electivosLegacy) {
+                    db.run('DELETE FROM horarios WHERE id = ?', [row.id]);
+                    const mNum = String(row.asignatura || '').match(/^ELECTIVO\s*([123])\b/i);
+                    const numEl = mNum ? parseInt(mNum[1], 10) : 0;
+                    const pack = BLOQUES_ELECTIVOS_2026[numEl];
+                    const diaNorm = normalizarDiaHorario(row.dia) || String(row.dia || '').toUpperCase();
+                    const slotKey = `${row.curso}|${diaNorm}|${row.bloque}|${numEl}`;
+                    if (pack && !slotsVistos.has(slotKey)) {
+                        slotsVistos.add(slotKey);
+                        for (const [asigFull, profFull] of pack) {
+                            db.run('INSERT INTO horarios (curso, dia, bloque, asignatura, profesor, anno) VALUES (?, ?, ?, ?, ?, 2026)',
+                                [row.curso, diaNorm, parseInt(row.bloque, 10), asigFull, profFull]);
+                        }
+                    }
+                }
+            }
+
+            // 3. Normalizar nombres cortos o con erratas en horarios, carga_docente_detalle y planificaciones
+            for (const [corto, completo] of Object.entries(ALIAS_ASIGNATURA)) {
+                db.run('UPDATE horarios SET asignatura = ? WHERE UPPER(TRIM(asignatura)) = ?', [completo, corto]);
+                db.run('UPDATE carga_docente_detalle SET asignatura = ? WHERE UPPER(TRIM(asignatura)) = ?', [completo, corto]);
+                db.run('UPDATE planificaciones SET asignatura = ? WHERE UPPER(TRIM(asignatura)) = ?', [completo, corto]);
+            }
+
+            db.run("INSERT OR REPLACE INTO config_global (clave, valor) VALUES ('horarios_2026_conciliacion_v1', '1')");
+            db.run('COMMIT', err => err ? db.run('ROLLBACK', () => reject(err)) : resolve());
+        });
+    });
+
+    return {
+        aplicado: true,
+        kinder_actualizados: Array.from(cursosKinderLegacy),
+        bloques_electivos_expandidos: electivosLegacy.length
+    };
 }
 
 initCargaDocenteTables();
@@ -185,13 +400,22 @@ function normalizarCursosEntrada(cursoRaw) {
     return Array.from(out);
 }
 
-function normalizarAsignaturaEntrada(asigRaw) {
+function normalizarAsignaturaEntrada(asigRaw, cursoRaw = '') {
     const clean = stripAccents(String(asigRaw || ''))
         .toUpperCase()
+        .replace(/\(\s*\d{3,6}\s*\)/g, ' ')
+        .replace(/\(\s*PB\s*\)/g, ' ')
+        .replace(/^ELECTIVO\s*\d*\s*[-–:]\s*/, '')
         .replace(/\s+/g, ' ')
         .trim();
     if (!clean) return '';
-    return ALIAS_ASIGNATURA[clean] || clean;
+    if (ALIAS_ASIGNATURA[clean]) return ALIAS_ASIGNATURA[clean];
+    const cClean = stripAccents(String(cursoRaw || '')).toUpperCase();
+    if (/^GRUPO\s*\d+/.test(cClean) || /\b(III|IV|3|4)\s*(?:°|º)?\s*MED/.test(cClean)) {
+        if (clean === 'FISICA') return 'FISICA DIFERENCIADO';
+        if (clean === 'QUIMICA') return 'QUIMICA DIFERENCIADO';
+    }
+    return clean;
 }
 
 function resolverDocenteContraUsuarios(emailRaw, nombreRaw, usuariosList = []) {
@@ -804,21 +1028,42 @@ async function importarHorariosExcel(buffer, { anno = 2026, modo = 'reemplazar_a
         const cursoNorm = cursoList[0] || normalizarToken(cursoRaw);
         const diaNorm = normalizarDiaHorario(diaRaw);
         const bloqueNum = parseInt(bloqueRaw, 10);
-        const asigNorm = normalizarAsignaturaEntrada(asigRaw);
+        const colsProf = [
+            profRaw,
+            String(rowMap.get('profesor_2') || '').trim(),
+            String(rowMap.get('profesor_3') || '').trim(),
+            String(rowMap.get('profesor_4') || '').trim(),
+            String(rowMap.get('profesor_5') || '').trim()
+        ].filter(Boolean);
 
-        if (!cursoNorm || !diaNorm || !Number.isInteger(bloqueNum) || bloqueNum < 1 || bloqueNum > 14 || !asigNorm) {
+        const asigBase = normalizarAsignaturaEntrada(asigRaw, cursoNorm);
+        if (!cursoNorm || !diaNorm || !Number.isInteger(bloqueNum) || bloqueNum < 1 || bloqueNum > 14 || !asigBase) {
             advertencias.push(`Fila ${filaExcel}: datos incompletos o inválidos (${cursoRaw} / ${diaRaw} / B${bloqueRaw} / ${asigRaw}).`);
             return;
         }
 
         cursosSet.add(cursoNorm);
-        if (profRaw) profesSet.add(profRaw);
-        registros.push({
-            curso: cursoNorm,
-            dia: diaNorm,
-            bloque: bloqueNum,
-            asignatura: asigNorm,
-            profesor: profRaw || 'Sin asignar'
+        if (colsProf.length === 0) {
+            registros.push({ curso: cursoNorm, dia: diaNorm, bloque: bloqueNum, asignatura: asigBase, profesor: 'Sin asignar' });
+            return;
+        }
+
+        colsProf.forEach(pCell => {
+            const mSub = pCell.match(/^([^(]+)\(([^)]+)\)\s*$/);
+            let profFinal = pCell;
+            let asigFinal = asigBase;
+            if (mSub && (/^ELECTIVO\b/i.test(asigRaw) || /^DIFERENCIADO\b/i.test(asigRaw))) {
+                profFinal = mSub[1].trim();
+                asigFinal = normalizarAsignaturaEntrada(mSub[2].trim(), cursoNorm) || asigBase;
+            }
+            if (profFinal) profesSet.add(profFinal);
+            registros.push({
+                curso: cursoNorm,
+                dia: diaNorm,
+                bloque: bloqueNum,
+                asignatura: asigFinal,
+                profesor: profFinal || 'Sin asignar'
+            });
         });
     });
 
@@ -1516,5 +1761,6 @@ module.exports = {
     generarHorariosExcel,
     generarHorariosPDF,
     generarCargaExcel,
-    generarCargaPDF
+    generarCargaPDF,
+    conciliarHorariosKinderYElectivos2026
 };

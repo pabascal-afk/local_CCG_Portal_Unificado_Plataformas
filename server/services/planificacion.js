@@ -415,15 +415,18 @@ const NOMBRES_LEGIBLES_NUCLEOS_PARVULARIA = {
     'KLV': 'Lenguaje Verbal',
     'KLENG': 'Lenguaje Verbal',
     'LENGUAJE VERBAL': 'Lenguaje Verbal',
-    'KLA': 'Lenguajes Artísticos',
-    'LENGUAJES ARTISTICOS': 'Lenguajes Artísticos',
+    'LENGUAJE VERBAL (PB)': 'Lenguaje Verbal',
+    'KLA': 'Lenguaje Artístico',
+    'LENGUAJE ARTISTICO': 'Lenguaje Artístico',
+    'LENGUAJES ARTISTICOS': 'Lenguaje Artístico',
     'KPM': 'Pensamiento Matemático',
     'PENSAMIENTO MATEMATICO': 'Pensamiento Matemático',
     'KEDEN': 'Exploración del Entorno Natural y Sociocultural',
     'EXPLORACION DEL ENTORNO NATURAL Y SOCIOCULTURAL': 'Exploración del Entorno Natural y Sociocultural',
-    'EXPLORACION DEL ENTORNO NATURAL': 'Exploración del Entorno Natural',
+    'EXPLORACION DEL ENTORNO NATURAL': 'Comprensión del Entorno Natural',
+    'COMPRENSION DEL ENTORNO NATURAL': 'Comprensión del Entorno Natural',
     'COMPRENSION DEL ENTORNO SOCIOCULTURAL': 'Comprensión del Entorno Sociocultural',
-    'INGLES': 'Inglés Educación Parvularia (NT2)'
+    'INGLES': 'Inglés'
 };
 
 function obtenerNombreLegibleParvularia(asignatura, nivel = 'Kinder') {
@@ -1173,17 +1176,16 @@ async function obtenerSesionesClasesSemana(curso, asignatura, anio = 2026) {
         };
     }
 
-    // Buscar bloques en horarios para el curso y asignatura
-    const rows = await queryAll(`
-        SELECT dia, bloque, profesor
+    // Buscar bloques en horarios para el curso y filtrar estrictamente por asignatura canónica
+    // (evita que 'FILOSOFIA' absorba 'FILOSOFIA POLITICA' y deduplica bloques con co-docencia como Inglés Kinder)
+    const nivelCurso = inferirNivelDesdeCurso(curso);
+    const asigTargetNorm = normalizarAsignaturaMineduc(asignatura, nivelCurso);
+    const asigRawNorm = normalizar(asignatura);
+    const rowsCurso = await queryAll(`
+        SELECT dia, bloque, asignatura, profesor
         FROM horarios
         WHERE (anno = ? OR (anno IS NULL AND ? = 2026))
           AND LOWER(TRIM(curso)) = LOWER(TRIM(?))
-          AND (
-            LOWER(TRIM(asignatura)) = LOWER(TRIM(?))
-            OR LOWER(asignatura) LIKE '%' || LOWER(?) || '%'
-            OR LOWER(?) LIKE '%' || LOWER(asignatura) || '%'
-          )
         ORDER BY 
           CASE UPPER(dia)
             WHEN 'LUNES' THEN 1
@@ -1195,16 +1197,31 @@ async function obtenerSesionesClasesSemana(curso, asignatura, anio = 2026) {
             WHEN 'SABADO' THEN 6
             WHEN 'SÁBADO' THEN 6
             ELSE 7
-          END, bloque ASC
-    `, [anioNum, anioNum, curso, asignatura, asignatura, asignatura]);
+          END, CAST(bloque AS INTEGER) ASC
+    `, [anioNum, anioNum, curso]);
 
-    // Agrupar bloques por día para detectar clases de 90 min (2 bloques contiguos) o 45 min (1 bloque)
+    const rows = rowsCurso.filter(r => {
+        const rRaw = normalizar(r.asignatura);
+        if (rRaw === asigRawNorm) return true;
+        return normalizarAsignaturaMineduc(r.asignatura, nivelCurso) === asigTargetNorm;
+    });
+
+    // Agrupar bloques únicos por día para detectar clases de 90 min (2 bloques contiguos) o 45 min (1 bloque)
     const porDia = {};
     rows.forEach(r => {
         const d = (r.dia || 'Lunes').trim();
         const diaCap = d.charAt(0).toUpperCase() + d.slice(1).toLowerCase();
+        const numBloque = parseInt(r.bloque, 10);
+        if (!numBloque) return;
         if (!porDia[diaCap]) porDia[diaCap] = [];
-        porDia[diaCap].push({ bloque: parseInt(r.bloque), profesor: r.profesor });
+        const yaExiste = porDia[diaCap].find(x => x.bloque === numBloque);
+        if (yaExiste) {
+            if (r.profesor && !yaExiste.profesor.includes(r.profesor)) {
+                yaExiste.profesor = `${yaExiste.profesor}, ${r.profesor}`;
+            }
+        } else {
+            porDia[diaCap].push({ bloque: numBloque, profesor: r.profesor || '' });
+        }
     });
 
     const sesiones = [];
@@ -1259,7 +1276,7 @@ async function obtenerSesionesClasesSemana(curso, asignatura, anio = 2026) {
         cargaRow = null;
     }
 
-    const totalBloques = rows.length;
+    const totalBloques = Object.values(porDia).reduce((acc, arr) => acc + arr.length, 0);
     const clasesCarga = (cargaRow && parseInt(cargaRow.clases_semanales, 10) > 0)
         ? parseInt(cargaRow.clases_semanales, 10)
         : 0;

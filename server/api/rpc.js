@@ -800,7 +800,7 @@ router.post('/:functionName', async (req, res) => {
                          a === 'ORIENTACION' ||
                          a.includes('DECISION VOCACIONAL') ||
                          a.includes('DESICION VOCACIONAL') ||
-                         (c.startsWith('KINDER') && (a === 'KDPYS' || a === 'LV'))
+                         (c.startsWith('KINDER') && (a === 'IDENTIDAD Y AUTONOMIA' || a === 'CONVIVENCIA Y CIUDADANIA' || a === 'LENGUAJE VERBAL' || a === 'KDPYS' || a === 'LV'))
                      ) {
                          misJefaturasSet.add(c);
                      }
