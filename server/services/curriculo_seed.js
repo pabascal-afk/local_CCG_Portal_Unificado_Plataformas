@@ -8,7 +8,7 @@
 const path = require('path');
 const xlsx = require('xlsx');
 
-const CURRICULO_SEED_VERSION = '2026.15-MINEDUC-LE2M-OFICIAL';
+const CURRICULO_SEED_VERSION = '2026.17-MINEDUC-EDFIS-1Y2M';
 
 const {
   obtenerHabilidadesOficiales: obtenerHabilidadesMapper,
@@ -355,6 +355,9 @@ function construirUnidadesOficialesPlan(objetivos) {
   for (const obj of (objetivos || [])) {
     const rawU = obj.unidad !== undefined && obj.unidad !== null ? String(obj.unidad).trim() : 'Unidad 1';
     const matchNum = rawU.match(/(\d+)/);
+    if (!matchNum && rawU && rawU.toLowerCase() !== 'unidad') {
+      continue;
+    }
     const num = matchNum ? parseInt(matchNum[1], 10) : (mapUnidades.size + 1);
     const uKey = `Unidad ${num}`;
     const nombreOficial = String(obj.nombre_unidad || obj.nombre_unidad_oficial || uKey).trim();
@@ -533,8 +536,9 @@ function inicializarCurriculo(db, callback, { forzarActualizacion = false, ignor
               objetivos.forEach((obj, orderIdx) => {
                 const rawU = obj.unidad !== undefined && obj.unidad !== null ? String(obj.unidad).trim() : '1';
                 const mNum = rawU.match(/(\d+)/);
+                const esSinUnidadNumerica = !mNum && rawU !== '';
                 const numU = mNum ? parseInt(mNum[1], 10) : 1;
-                const uSug = `Unidad ${numU}`;
+                const uSug = esSinUnidadNumerica ? rawU : `Unidad ${numU}`;
                 const mKey = `${obj.codigo}___${uSug}`;
                 const habsOAJson = JSON.stringify(obj.habilidades || []);
 
@@ -549,10 +553,12 @@ function inicializarCurriculo(db, callback, { forzarActualizacion = false, ignor
                 }
 
                 const indicsJson = JSON.stringify(obj.indicadores || []);
-                const nomUniOficial = String(obj.nombre_unidad || obj.nombre_unidad_oficial || uSug).trim();
-                const nomFinal = (nomUniOficial.startsWith('Unidad') || nomUniOficial.startsWith('Unit'))
+                const nomUniOficial = String(obj.nombre_unidad || obj.nombre_unidad_oficial || (esSinUnidadNumerica ? '' : uSug)).trim();
+                const nomFinal = esSinUnidadNumerica
                   ? nomUniOficial
-                  : `${uSug}: ${nomUniOficial}`;
+                  : ((nomUniOficial.startsWith('Unidad') || nomUniOficial.startsWith('Unit'))
+                    ? nomUniOficial
+                    : `${uSug}: ${nomUniOficial}`);
                 const catNormalizada = (obj.categoria === 'Complementario') ? 'Complementario' : 'Basal';
 
                 db.run(
@@ -617,13 +623,18 @@ function obtenerValorColumnaExcel(row, ...candidatos) {
 function expandirCodigosOAImportacion(codigoRaw) {
   const txt = String(codigoRaw || '').trim();
   if (!txt) return [];
-  // Caso estándar numérico o combinado: "OA1", "OA 6", "OA3,4", "OA 1, 5", "OA 01 y OA 02", "1"
-  if (/^(?:OA\s*)?\d+(?:\s*(?:,|;|\/|y|e|-)\s*(?:OA\s*)?\d+)*$/i.test(txt)) {
+  // Caso estándar numérico o combinado (incluye "O1", "OA1", "OA 6", "OA3,4", "OA 1, 5", "1")
+  if (/^(?:OA?\s*)?\d+(?:\s*(?:,|;|\/|y|e|-)\s*(?:OA?\s*)?\d+)*$/i.test(txt)) {
     const nums = txt.match(/\d+/g) || [];
     return Array.from(new Set(nums.map(n => `OA ${String(parseInt(n, 10)).padStart(2, '0')}`)));
   }
-  // Códigos personalizados o de habilidades (ej: OAT 01, OAH a, OBJ 1)
-  return txt.split(/[;|]+/).map(c => c.trim()).filter(Boolean);
+  // Códigos de habilidades (ej: "OAA", "OAB", "OA a", "OAH a") o personalizados
+  return txt.split(/[;|,]+/).map(c => {
+    const s = c.trim();
+    const mHab = s.match(/^OAH?\s*([a-z])$/i);
+    if (mHab) return `OA ${mHab[1].toLowerCase()}`;
+    return s;
+  }).filter(Boolean);
 }
 
 function parsearIndicadoresImportacion(indicadoresRaw) {

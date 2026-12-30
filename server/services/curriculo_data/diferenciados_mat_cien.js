@@ -422,7 +422,7 @@ registrarElectivo3y4('BIOLOGÍA CELULAR Y MOLECULAR', {
 ]);
 
 // =========================================================================
-// 6. BIOLOGÍA DE LOS ECOSISTEMAS (5 OAs oficiales — CN-BECO-3y4)
+// 6. BIOLOGÍA DE LOS ECOSISTEMAS (5 OAC + 9 OAH oficiales — CN-BECO-3y4)
 // =========================================================================
 registrarElectivo3y4('BIOLOGIA DE LOS ECOSISTEMAS', {
   'OA 01': {
@@ -449,39 +449,156 @@ registrarElectivo3y4('BIOLOGIA DE LOS ECOSISTEMAS', {
     eje: 'Integración Científica Socioambiental',
     categoria: 'Complementario',
     descripcion: 'Valorar la importancia de la integración de los conocimientos de la biología con otras ciencias para el análisis y la propuesta de soluciones a problemas actuales presentes en sistemas naturales, considerando las implicancias éticas, sociales y ambientales.'
+  },
+  'OA a': {
+    eje: 'Planificar y conducir una investigación',
+    categoria: 'Basal',
+    descripcion: 'Formular preguntas y problemas sobre tópicos científicos de interés, a partir de la observación de fenómenos y/o la exploración de diversas fuentes.'
+  },
+  'OA b': {
+    eje: 'Planificar y conducir una investigación',
+    categoria: 'Basal',
+    descripcion: 'Planificar y desarrollar investigaciones que permitan recoger evidencias y contrastar hipótesis, con apoyo de herramientas tecnológicas y matemáticas.'
+  },
+  'OA c': {
+    eje: 'Analizar e interpretar datos',
+    categoria: 'Basal',
+    descripcion: 'Describir patrones, tendencias y relaciones entre datos, información y variables.'
+  },
+  'OA d': {
+    eje: 'Analizar e interpretar datos',
+    categoria: 'Basal',
+    descripcion: 'Analizar las relaciones entre las partes de un sistema en fenómenos y problemas de interés, a partir de tablas, gráficos, diagramas y modelos.'
+  },
+  'OA e': {
+    eje: 'Construir explicaciones y diseñar soluciones',
+    categoria: 'Basal',
+    descripcion: 'Construir, usar y comunicar argumentos científicos.'
+  },
+  'OA f': {
+    eje: 'Construir explicaciones y diseñar soluciones',
+    categoria: 'Basal',
+    descripcion: 'Desarrollar y usar modelos basados en evidencia, para predecir y explicar mecanismos y fenómenos naturales.'
+  },
+  'OA g': {
+    eje: 'Construir explicaciones y diseñar soluciones',
+    categoria: 'Basal',
+    descripcion: 'Diseñar proyectos para encontrar soluciones a problemas, usando la imaginación y la creatividad.'
+  },
+  'OA h': {
+    eje: 'Evaluar',
+    categoria: 'Basal',
+    descripcion: 'Evaluar la validez de información proveniente de diversas fuentes, distinguiendo entre evidencia científica e interpretación, y analizar sus alcances y limitaciones.'
+  },
+  'OA i': {
+    eje: 'Evaluar',
+    categoria: 'Basal',
+    descripcion: 'Analizar críticamente implicancias sociales, económicas, éticas y ambientales de problemas relacionados con controversias públicas que involucran ciencia y tecnología.'
   }
 }, [
   [1, 'Unidad 1: Analizando el estado actual de la biodiversidad', [
     ['OA 01', [
-      'Describen teorías quimiosintéticas y evidencias experimentales y paleontológicas sobre el origen de la vida, la especiación y las extinciones masivas.',
-      'Analizan datos locales y globales sobre niveles de biodiversidad, endemismo en Chile y factores antrópicos que amenazan el estado de conservación de especies.',
-      'Evalúan implicancias ecológicas, éticas y socioeconómicas de la pérdida de biodiversidad mediante modelos e indagaciones de terreno no invasivas.'
+      'Formulan preguntas sobre el origen de la vida y la evolución de organismos.',
+      'Describen teorías y evidencias que explican el origen de la vida y la evolución de organismos.',
+      'Analizan las relaciones entre las condiciones ambientales y los procesos de especiación y extinción.',
+      'Explican la importancia de la biodiversidad para el sostenimiento de la vida en el planeta.',
+      'Analizan evidencias sobre el estado actual de la biodiversidad a escala local y global.'
+    ]],
+    ['OA a', [
+      'Formulan preguntas y problemas científicos sobre el origen de la vida, la evolución y la conservación de la biodiversidad.'
+    ]],
+    ['OA d', [
+      'Analizan relaciones entre condiciones ambientales, niveles de biodiversidad y procesos de especiación o extinción a partir de tablas, gráficos y diagramas.'
+    ]],
+    ['OA e', [
+      'Construyen y comunican argumentos científicos sobre la importancia de la biodiversidad para el sostenimiento de la vida.'
+    ]],
+    ['OA f', [
+      'Comparan, mediante el uso de modelos basados en evidencia, la biodiversidad pasada y presente.'
+    ]],
+    ['OA i', [
+      'Analizan críticamente implicancias sociales, económicas, éticas y ambientales de las acciones humanas en los ecosistemas, considerando datos de extinción de especies.'
     ]]
   ]],
   [2, 'Unidad 2: Analizando la relación entre los servicios ecosistémicos y la sociedad', [
     ['OA 02', [
-      'Modelan transformaciones bioenergéticas (fotosíntesis, respiración celular y productividad primaria) junto a flujos tróficos y ciclos biogeoquímicos.',
-      'Analizan curvas de crecimiento poblacional, capacidad de carga e interacciones interespecíficas a partir de datos experimentales y ecológicos.',
-      'Argumentan cómo la integridad funcional de los ecosistemas de Chile sustenta servicios ecosistémicos de provisión, regulación, soporte y culturales.'
+      'Describen relaciones entre la bioenergética celular de organismos fotosintéticos y los beneficios que estos brindan a la comunidad.',
+      'Representan con modelos los flujos y transformaciones de la energía y la materia en los ecosistemas, considerando la bioenergética celular y los ciclos biogeoquímicos.',
+      'Analizan relaciones entre las variaciones en el crecimiento de las poblaciones en el tiempo y factores de cambio que influyen en ellas.',
+      'Argumentan cómo los ecosistemas brindan bienestar a las personas mediante servicios de provisión, regulación, culturales y de soporte.'
+    ]],
+    ['OA b', [
+      'Planifican y desarrollan investigaciones experimentales con transformaciones energéticas a nivel celular y productividad primaria.'
+    ]],
+    ['OA c', [
+      'Describen patrones, tendencias y relaciones entre variables en curvas de crecimiento poblacional y tasas fotosintéticas.'
+    ]],
+    ['OA d', [
+      'Analizan relaciones sistémicas entre tramas tróficas, ciclos biogeoquímicos y dinámica de poblaciones mediante tablas y gráficos.'
+    ]],
+    ['OA e', [
+      'Argumentan científicamente cómo la integridad de los ecosistemas de Chile sustenta servicios ecosistémicos esenciales para el bienestar social.'
+    ]],
+    ['OA f', [
+      'Desarrollan y usan modelos (pirámides ecológicas, mesocosmos) para explicar flujos de materia y energía en sistemas naturales.'
     ]]
   ]],
   [3, 'Unidad 3: Investigando evidencias del cambio climático para generar conciencia ambiental', [
     ['OA 03', [
-      'Explican mediante evidencia climática y modelos cómo el aumento térmico y la acidificación alteran la productividad biológica y distribución de especies.',
-      'Analizan el rol de la diversidad biológica en la resiliencia de ecosistemas terrestres y marinos de Chile frente a perturbaciones climáticas.',
-      'Evalúan consecuencias del cambio climático sobre recursos hídricos, pesqueros y silvoagropecuarios en relación con el desarrollo sostenible.'
+      'Explican el cambio climático a partir de modelos, analizando relaciones entre cambios globales, contaminación, efecto invernadero y actividad humana.',
+      'Describen los principales efectos del cambio climático en la atmósfera, la litósfera y la hidrósfera.',
+      'Explican cómo la diversidad biológica aporta resiliencia a los ecosistemas ante cambios ambientales a diferentes escalas.',
+      'Analizan efectos del cambio climático en la productividad biológica de especies y las políticas para el desarrollo sostenible.'
     ]],
     ['OA 04', [
-      'Investigan innovaciones de restauración ecológica, biomímesis, conservación ex situ/in situ y biotecnología ambiental aplicadas a la crisis climática.',
-      'Diseñan y comunican propuestas locales de reducción de huella de carbono, adaptación y protección de ecosistemas vulnerables.',
-      'Evalúan críticamente los alcances, costos e implicancias socioambientales de soluciones científico-tecnológicas frente al cambio climático.'
+      'Investigan cómo la ciencia y la tecnología se inspiran en la naturaleza para crear soluciones innovadoras a efectos del cambio climático.',
+      'Diseñan y comunican soluciones en contextos locales para la prevención, mitigación y adaptación frente a los efectos del cambio climático.'
+    ]],
+    ['OA c', [
+      'Describen patrones y tendencias en series temporales de temperatura, gases de efecto invernadero y huella de carbono.'
+    ]],
+    ['OA d', [
+      'Analizan interacciones entre biosfera, atmósfera e hidrósfera frente al forzamiento climático a partir de gráficos y proyecciones.'
+    ]],
+    ['OA f', [
+      'Utilizan simulaciones y modelos climáticos basados en evidencia para explicar y proyectar efectos del cambio climático.'
+    ]],
+    ['OA g', [
+      'Diseñan proyectos creativos de biomímesis, ecodiseño o reducción de huella de carbono para mitigar impactos climáticos locales.'
+    ]],
+    ['OA h', [
+      'Investigan el fenómeno del cambio climático evaluando la validez de información de diversas fuentes y distinguiendo evidencia científica de interpretación.'
+    ]],
+    ['OA i', [
+      'Analizan críticamente las implicancias éticas, económicas, sociales y ambientales de la actividad científica y tecnológica frente al cambio climático.'
     ]]
   ]],
   [4, 'Unidad 4: Integrando la biología con otras ciencias para dar solución a problemas', [
     ['OA 05', [
-      'Formulan preguntas de investigación interdisciplinarias sobre conflictos socioambientales contingentes que afectan a ecosistemas regionales y nacionales.',
-      'Articulan conocimientos de ecología, química ambiental, física, geografía y economía para diagnosticar causas y efectos sistémicos en la naturaleza.',
-      'Diseñan y defienden proyectos colaborativos de intervención o conservación local evaluando su viabilidad ética, social y ambiental.'
+      'Investigan problemas socioambientales que afecten a los ecosistemas y la biodiversidad, y posibles soluciones para su mitigación.',
+      'Relacionan diversos conceptos, principios y modelos de las ciencias biológicas para explicar la dinámica sistémica del medio ambiente.',
+      'Describen problemas y controversias públicas relacionadas con los sistemas naturales considerando perspectivas desde diversas disciplinas.'
+    ]],
+    ['OA a', [
+      'Formulan preguntas sobre problemas actuales presentes en sistemas naturales a partir de la observación de fenómenos locales y regionales.'
+    ]],
+    ['OA b', [
+      'Planifican y desarrollan investigaciones interdisciplinarias que permiten recoger evidencias y contrastar hipótesis socioambientales.'
+    ]],
+    ['OA d', [
+      'Analizan relaciones sistémicas en problemáticas ambientales integrando datos biológicos, químicos, físicos y geográficos.'
+    ]],
+    ['OA e', [
+      'Argumentan la importancia de integrar conocimientos de las ciencias biológicas con otras ciencias para comprender y abordar problemas socioambientales.'
+    ]],
+    ['OA f', [
+      'Usan modelos basados en evidencia para explicar dinámicas sistémicas del medio ambiente y evaluar propuestas de intervención.'
+    ]],
+    ['OA g', [
+      'Diseñan proyectos colaborativos para encontrar soluciones a problemas ambientales que afectan a los sistemas naturales, la sociedad y las personas.'
+    ]],
+    ['OA i', [
+      'Analizan críticamente posibles soluciones a problemas asociados a sistemas naturales considerando implicancias éticas, económicas, sociales y ambientales.'
     ]]
   ]]
 ]);

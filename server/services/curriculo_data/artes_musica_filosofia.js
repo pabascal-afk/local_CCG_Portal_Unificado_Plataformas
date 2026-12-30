@@ -75,6 +75,26 @@ registrarPlan('III° MEDIO', 'FILOSOFIA', {
         eje: 'Métodos de la Filosofía',
         categoria: 'Basal',
         descripcion: 'Aplicar principios y herramientas elementales de argumentación en el diálogo, la escritura y diferentes contextos, considerando la consistencia y rigurosidad lógica, la identificación de razonamientos válidos e inválidos y métodos de razonamiento filosófico.'
+    },
+    'OA a': {
+        eje: 'Habilidades Filosóficas',
+        categoria: 'Basal',
+        descripcion: 'Formular preguntas significativas para su vida a partir del análisis de conceptos y teorías filosóficas, poniendo en duda aquello que aparece como “cierto” o “dado” y proyectando diversas respuestas posibles.'
+    },
+    'OA b': {
+        eje: 'Habilidades Filosóficas',
+        categoria: 'Basal',
+        descripcion: 'Analizar y fundamentar problemas presentes en textos filosóficos, considerando sus supuestos, conceptos, métodos de razonamiento e implicancias en la vida cotidiana.'
+    },
+    'OA c': {
+        eje: 'Habilidades Filosóficas',
+        categoria: 'Basal',
+        descripcion: 'Participar en diálogos sobre grandes problemas de la filosofía pertinentes para sus contextos, sostenidos a partir de argumentos de los distintos participantes, utilizando métodos de razonamiento filosófico y valorando la controversia y la diversidad como factores fundamentales para el desarrollo del pensamiento.'
+    },
+    'OA d': {
+        eje: 'Habilidades Filosóficas',
+        categoria: 'Basal',
+        descripcion: 'Elaborar visiones personales respecto de problemas filosóficos a partir de las perspectivas de diversos filósofos, siendo capaces tanto de reconstruir sus fundamentos como de cuestionarlos y plantear nuevos puntos de vista.'
     }
 }, [
     [1, 'Unidad 1: La filosofía nos permite cuestionar la realidad y a nosotros mismos', [
@@ -83,18 +103,21 @@ registrarPlan('III° MEDIO', 'FILOSOFIA', {
             'Distinguen las preguntas filosóficas de las preguntas empíricas, formales o de sentido común.',
             'Identifican grandes temas del quehacer filosófico (realidad, conocimiento y sentido de la existencia) en textos introductorios.'
         ]],
-        ['OA 02', [
-            'Relacionan perspectivas filosóficas clásicas y modernas con sus contextos históricos y con experiencias cotidianas.',
-            'Identifican valores, creencias y visiones de mundo presentes en planteamientos filosóficos sobre la realidad y el sujeto.',
-            'Fundamentan con ejemplos concretos la vigencia de ideas filosóficas en situaciones de su vida diaria.'
-        ]],
         ['OA 06', [
             'Identifican premisas, conclusiones y falacias informales en textos breves y discusiones filosóficas iniciales.',
             'Distinguen razonamientos deductivos e inductivos válidos de inferencias inválidas en diálogos iniciales.',
             'Redactan párrafos argumentativos breves aplicando criterios básicos de coherencia y consistencia lógica.'
+        ]],
+        ['OA a', [
+            'Formulan preguntas filosóficas significativas poniendo en duda supuestos cotidianos dados por ciertos.',
+            'Proyectan diversas respuestas posibles frente a interrogantes iniciales acerca del sentido de la filosofía.'
+        ]],
+        ['OA b', [
+            'Analizan problemas filosóficos en textos introductorios identificando sus conceptos centrales y supuestos.',
+            'Reconocen implicancias de los planteamientos filosóficos estudiados en situaciones de la vida cotidiana.'
         ]]
     ]],
-    [2, 'Unidad 2: La realidad, el cambio y el sentido de la existencia', [
+    [2, 'Unidad 2: La realidad, el cambio y el sentido de la vida', [
         ['OA 02', [
             'Contrastan perspectivas metafísicas sobre el ser, la sustancia y el devenir en autores clásicos y modernos.',
             'Explican cómo las normas, creencias y concepciones de mundo influyen en distintas respuestas sobre el sentido de la existencia.',
@@ -105,10 +128,13 @@ registrarPlan('III° MEDIO', 'FILOSOFIA', {
             'Distinguen conceptos ontológicos fundamentales como ser, esencia, apariencia, realidad y contingencia.',
             'Exponen oralmente o por escrito problemas referidos a la naturaleza de lo real usando categorías ontológicas.'
         ]],
-        ['OA 05', [
-            'Participan en diálogos filosóficos sobre problemas ontológicos confrontando posturas con fundamentos conceptuales.',
-            'Escuchan y contraargumentan respetuosamente visiones contrapuestas sobre la realidad, el cambio y la existencia.',
-            'Sintetizan una postura personal frente a problemas ontológicos considerando los argumentos expuestos por sus pares.'
+        ['OA b', [
+            'Reconstruyen conceptos, supuestos y métodos de razonamiento en textos ontológicos fundamentales.',
+            'Vinculan problemas metafísicos acerca de lo real y el cambio con interrogantes de la experiencia cotidiana.'
+        ]],
+        ['OA d', [
+            'Elaboran visiones personales frente a problemas ontológicos reconstruyendo y cuestionando posturas de diversos filósofos.',
+            'Fundamentan puntos de vista propios acerca de la realidad y el sentido de la vida.'
         ]]
     ]],
     [3, 'Unidad 3: El conocimiento, la ciencia y la verdad', [
@@ -122,49 +148,50 @@ registrarPlan('III° MEDIO', 'FILOSOFIA', {
             'Formulan preguntas epistemológicas significativas sobre los límites de la percepción, la razón y la certeza científica.',
             'Distinguen criterios de verdad (correspondencia, coherencia, consenso) aplicándolos a casos de conocimiento actual.'
         ]],
-        ['OA 06', [
-            'Construyen y evalúan argumentos epistemológicos aplicando criterios de validez, consistencia lógica y rigor conceptual.',
-            'Detectan sesgos, peticiones de principio y generalizaciones apresuradas en afirmaciones sobre ciencia y verdad.',
-            'Emplean métodos de razonamiento filosófico (análisis conceptual, reducción al absurdo o contraejemplos) en escritos epistemológicos.'
+        ['OA a', [
+            'Formulan interrogantes críticas sobre qué podemos conocer con certeza y qué damos por verdadero sin cuestionar.',
+            'Exploran respuestas alternativas frente a problemas epistemológicos sobre ciencia, percepción y verdad.'
+        ]],
+        ['OA b', [
+            'Analizan textos epistemológicos identificando sus supuestos, criterios de justificación y métodos de razonamiento.',
+            'Evalúan las implicancias de distintas teorías del conocimiento en prácticas científicas y cotidianas.'
         ]]
     ]],
-    [4, 'Unidad 4: El diálogo filosófico y la construcción de visiones personales sobre la realidad y el conocimiento', [
-        ['OA 03', [
-            'Problematizan concepciones contemporáneas de lo real, la técnica y la identidad personal desde teorías ontológicas.',
-            'Plantean interrogantes sobre la realidad virtual, la corporalidad y el ser humano integrando conceptos ontológicos.',
-            'Relacionan teorías ontológicas estudiadas con decisiones y proyectos significativos para su propia vida.'
-        ]],
-        ['OA 04', [
-            'Evalúan alcances y límites de la ciencia y de la certeza del conocimiento frente a problemáticas actuales.',
-            'Formulan preguntas críticas sobre la producción de verdad, la desinformación y la autoridad epistémica en la sociedad actual.',
-            'Aplican categorías epistemológicas para distinguir conocimiento fundado de opinión o creencia sin sustento.'
-        ]],
+    [4, 'Unidad 4: Diálogo y conocimiento colectivo', [
         ['OA 05', [
-            'Fundamentan una postura personal en seminarios o coloquios confrontando perspectivas ontológicas y epistemológicas.',
-            'Articulan preguntas y réplicas en diálogos filosóficos integrando autores y corrientes vistas en el año.',
-            'Revisan y enriquecen sus propias posturas sobre la realidad y el conocimiento a partir del intercambio dialógico.'
+            'Dialogan sobre grandes problemas de la ontología y/o la epistemología confrontando diversas perspectivas filosóficas.',
+            'Articulan preguntas, objeciones y réplicas en seminarios o coloquios filosóficos integrando autores estudiados.',
+            'Fundamentan y enriquecen sus visiones personales a partir de la deliberación filosófica colectiva.'
         ]],
         ['OA 06', [
-            'Redactan ensayos filosóficos aplicando métodos de razonamiento filosófico y evitando razonamientos inválidos o falaces.',
-            'Estructuran tesis, argumentos de respaldo y objeciones anticipadas con rigor lógico en sus producciones escritas y orales.',
-            'Evalúan la validez formal e informal de argumentos propios y ajenos durante coloquios filosóficos.'
+            'Aplican principios de consistencia y rigurosidad lógica en diálogos filosóficos y ensayos escritos.',
+            'Identifican razonamientos válidos e inválidos o falaces en discusiones ontológicas y epistemológicas.',
+            'Utilizan métodos de razonamiento filosófico (análisis conceptual, contraejemplos, reducción al absurdo) para sostener posturas.'
+        ]],
+        ['OA c', [
+            'Participan activamente en diálogos filosóficos pertinentes para su contexto sosteniendo posturas con argumentos.',
+            'Valoran la controversia y la diversidad de perspectivas como factores esenciales para construir pensamiento crítico.'
+        ]],
+        ['OA d', [
+            'Elaboran visiones personales rigurosas reconstruyendo fundamentos de diversos filósofos y planteando nuevos puntos de vista.',
+            'Cuestionan críticamente supuestos propios y ajenos para consolidar una postura autónoma en el diálogo colectivo.'
         ]]
     ]]
 ]);
 
 registrarPlan('IV° MEDIO', 'FILOSOFIA', {
     'OA 01': {
-        eje: 'Filosofía',
+        eje: 'La filosofía permite cuestionar el conocimiento y las acciones del ser humano',
         categoria: 'Basal',
         descripcion: 'Explicar los alcances, límites y fines del quehacer filosófico, considerando sus aportes al conocimiento y la acción, así como su relación con otras disciplinas y formas del saber.'
     },
     'OA 02': {
-        eje: 'Filosofía',
+        eje: 'La ética permite evaluar y mejorar los supuestos de nuestros actos',
         categoria: 'Basal',
         descripcion: 'Formular preguntas filosóficas referidas a la praxis que sean significativas para su vida, considerando diversas teorías éticas fundamentales y conceptos como la justicia, la libertad y la igualdad.'
     },
     'OA 03': {
-        eje: 'Métodos de la Filosofía',
+        eje: 'Comprensión de problemas éticos y políticos contemporáneos',
         categoria: 'Basal',
         descripcion: 'Dialogar sobre problemas contemporáneos de la ética y la política, confrontando diversas perspectivas filosóficas y fundamentando visiones personales.'
     },
@@ -174,62 +201,85 @@ registrarPlan('IV° MEDIO', 'FILOSOFIA', {
         descripcion: 'Evaluar diferentes tipos de argumentos presentes en textos filosóficos y fundamentar su validez o carácter falaz, considerando referentes teóricos, empíricos y del sentido común para apoyar o refutar una tesis.'
     },
     'OA 05': {
-        eje: 'Filosofía',
+        eje: 'El impacto de la filosofía en la vida cotidiana',
         categoria: 'Basal',
         descripcion: 'Evaluar el impacto de ideas filosóficas relacionadas con la ontología, la epistemología y la ética en cuestiones actuales de la cultura, el mundo laboral, la tecnología, la política, las artes, entre otras posibilidades, utilizando diferentes formas de expresión y representación de ideas.'
+    },
+    'OA a': {
+        eje: 'Habilidades Filosóficas',
+        categoria: 'Basal',
+        descripcion: 'Formular preguntas significativas para su vida a partir del análisis de conceptos y teorías filosóficas, poniendo en duda aquello que aparece como “cierto” o “dado” y proyectando diversas respuestas posibles.'
+    },
+    'OA b': {
+        eje: 'Habilidades Filosóficas',
+        categoria: 'Basal',
+        descripcion: 'Buscar, evaluar y seleccionar rigurosamente fuentes disponibles en soportes impresos y digitales, considerando la validez, veracidad y responsabilidad de su autoría.'
+    },
+    'OA c': {
+        eje: 'Habilidades Filosóficas',
+        categoria: 'Basal',
+        descripcion: 'Participar en diálogos sobre grandes problemas de la filosofía pertinentes para sus contextos, sostenidos a partir de argumentos de los distintos participantes, utilizando métodos de razonamiento filosófico y valorando la controversia y la diversidad como factores fundamentales para el desarrollo del pensamiento.'
+    },
+    'OA d': {
+        eje: 'Habilidades Filosóficas',
+        categoria: 'Basal',
+        descripcion: 'Elaborar visiones personales respecto de problemas filosóficos a partir de las perspectivas de diversos filósofos, siendo capaces tanto de reconstruir sus fundamentos como de cuestionarlos y plantear nuevos puntos de vista.'
     }
 }, [
     [1, 'Unidad 1: La filosofía permite cuestionar el conocimiento y las acciones del ser humano', [
         ['OA 01', [
-            'Explican la especificidad del saber filosófico, sus límites y su vínculo con las ciencias, las artes y la acción humana.',
-            'Analizan el aporte crítico de la filosofía para examinar supuestos de otras disciplinas y del conocimiento cotidiano.',
-            'Caracterizan los fines teóricos y prácticos del quehacer filosófico y su contribución a la orientación de la acción humana.'
+            'Explican los alcances, límites y fines del quehacer filosófico.',
+            'Analizan la especificidad del saber filosófico y su relación con las ciencias, las artes y otras formas del saber.'
         ]],
-        ['OA 04', [
-            'Reconstruyen y evalúan argumentos en textos filosóficos identificando tesis, supuestos y posibles falacias.',
-            'Contrastan referentes teóricos, empíricos y del sentido común para ponderar la fuerza de una argumentación.',
-            'Formulan objeciones y respaldos pertinentes para apoyar o refutar tesis sobre el conocimiento y la praxis.'
+        ['OA b', [
+            'Buscan, evalúan y seleccionan rigurosamente fuentes filosóficas impresas y digitales considerando su validez, veracidad y autoría.'
+        ]],
+        ['OA d', [
+            'Reconocen los aportes de la filosofía al conocimiento y a la acción humana.',
+            'Elaboran visiones personales reconstruyendo y cuestionando los fundamentos de diversos filósofos.'
         ]]
     ]],
     [2, 'Unidad 2: La ética permite evaluar y mejorar los supuestos de nuestros actos', [
         ['OA 02', [
-            'Formulan preguntas éticas sobre el deber, la felicidad, la libertad y la justicia a partir de Aristóteles, Kant, Mill y éticas contemporáneas.',
-            'Analizan dilemas morales cotidianos aplicando conceptos de autonomía, responsabilidad, virtud y consecuencias.',
-            'Relacionan teorías éticas fundamentales con criterios personales para evaluar los supuestos de sus propios actos.'
+            'Analizan dilemas éticos a partir de distintas perspectivas filosóficas.',
+            'Formulan preguntas filosóficas referidas a la praxis considerando conceptos como justicia, libertad e igualdad.'
         ]],
         ['OA 04', [
-            'Fundamentan o refutan tesis morales utilizando referentes teóricos, empíricos y criterios de validez argumentativa.',
-            'Identifican falacias y supuestos ocultos en discursos sobre la moralidad y la responsabilidad individual.',
-            'Evalúan la coherencia lógica entre principios éticos generales y juicios aplicados a casos concretos.'
-        ]]
-    ]],
-    [3, 'Unidad 3: Dialogar sobre problemas contemporáneos de la ética y la política', [
-        ['OA 02', [
-            'Problematizan las nociones de justicia, igualdad, poder y derechos en teorías políticas clásicas y contemporáneas.',
-            'Formulan preguntas filosóficas significativas sobre la legitimidad del Estado, la ciudadanía y la libertad en sociedad.',
-            'Comparan concepciones ético-políticas sobre la justicia distributiva y el bien común frente a problemáticas actuales.'
+            'Evalúan diferentes tipos de argumentos en textos éticos fundamentando su validez o carácter falaz.',
+            'Utilizan referentes teóricos, empíricos y del sentido común para apoyar o refutar tesis morales.'
         ]],
-        ['OA 03', [
-            'Dialogan rigurosamente sobre dilemas bioéticos, socioambientales, tecnológicos y de convivencia democrática.',
-            'Confrontan perspectivas éticas y políticas divergentes respetando reglas del diálogo filosófico y la escucha activa.',
-            'Sustentan visiones personales sobre controversias públicas contemporáneas mediante argumentos ético-políticos consistentes.'
+        ['OA c', [
+            'Formulan preguntas filosóficas relacionadas con situaciones de la vida cotidiana y dialogan valorando la diversidad de argumentos.'
+        ]],
+        ['OA d', [
+            'Elaboran y fundamentan posturas éticas personales reconstruyendo y cuestionando perspectivas de diversos filósofos.'
         ]]
     ]],
-    [4, 'Unidad 4: Argumentación y el impacto de las grandes ideas filosóficas', [
+    [3, 'Unidad 3: Comprensión de problemas éticos y políticos contemporáneos', [
         ['OA 03', [
-            'Confrontan perspectivas éticas y políticas en debates públicos fundamentando visiones autónomas.',
-            'Integran referentes de la tradición ética y política para responder a contrapuntos en mesas redondas o coloquios.',
-            'Evalúan las implicancias prácticas de distintas posturas ético-políticas sobre la convivencia y los derechos.'
+            'Participan activamente en diálogos filosóficos sobre problemas contemporáneos de la ética y la política.',
+            'Confrontan diversas perspectivas filosóficas fundamentando visiones personales.'
         ]],
         ['OA 04', [
-            'Evalúan críticamente la solidez argumentativa de textos y discursos filosóficos complejos.',
-            'Justifican la validez o invalidez de razonamientos complejos articulando evidencia empírica, sentido común y marco teórico.',
-            'Reconstruyen cadenas argumentativas extensas para refutar o defender tesis filosóficas con rigor lógico.'
+            'Evalúan críticamente la validez o carácter falaz de argumentos presentes en debates éticos y políticos actuales.'
         ]],
+        ['OA b', [
+            'Defienden una postura personal mediante argumentos fundamentados en fuentes rigurosamente seleccionadas y verificadas.'
+        ]],
+        ['OA c', [
+            'Comparan distintas perspectivas filosóficas frente a problemas éticos y políticos utilizando métodos de razonamiento filosófico.'
+        ]]
+    ]],
+    [4, 'Unidad 4: El impacto de la filosofía en la vida cotidiana', [
         ['OA 05', [
-            'Comunican mediante ensayos o formatos diversos el impacto de ideas ontológicas, epistemológicas y éticas en la cultura, el trabajo, el arte y la tecnología actual.',
-            'Analizan cómo conceptos filosóficos sobre el ser, el conocer y el actuar transforman debates contemporáneos en política, ciencia y mundo laboral.',
-            'Representan reflexiones filosóficas de síntesis utilizando medios escritos, audiovisuales, gráficos o escénicos pertinentes.'
+            'Explican problemas de la sociedad contemporánea a partir de conceptos y teorías filosóficas.',
+            'Evalúan el impacto de ideas ontológicas, epistemológicas y éticas en la cultura, el mundo laboral, la tecnología, la política y las artes.'
+        ]],
+        ['OA a', [
+            'Investigan conceptos y teorías filosóficas relacionadas con fenómenos actuales formulando preguntas significativas.'
+        ]],
+        ['OA d', [
+            'Relacionan ideas filosóficas con situaciones de la cultura, tecnología, política, arte y mundo laboral planteando nuevos puntos de vista.'
         ]]
     ]]
 ]);

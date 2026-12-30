@@ -491,6 +491,15 @@ function vincularHabilidadesPlanYOAs(asignaturaNorm, nivelNorm, objetivos = []) 
   const habsPorCodigoOA = new Map();
   for (const oa of objetivos) {
     if (!habsPorCodigoOA.has(oa.codigo)) {
+      const mLetra = String(oa.codigo || '').trim().match(/^OAH?\s+([a-z])$/i);
+      if (mLetra) {
+        const codExacto = `OAH ${mLetra[1].toLowerCase()}`;
+        const matchExacto = baseHabs.find(h => h.codigo.toLowerCase() === codExacto.toLowerCase());
+        if (matchExacto) {
+          habsPorCodigoOA.set(oa.codigo, [matchExacto.codigo]);
+          continue;
+        }
+      }
       const asignadas = asignarHabilidadesBaseAOA(oa, baseHabs, asig);
       habsPorCodigoOA.set(oa.codigo, asignadas.map(h => h.codigo));
     }

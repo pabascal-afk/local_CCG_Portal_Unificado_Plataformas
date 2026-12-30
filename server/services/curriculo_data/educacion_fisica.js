@@ -1166,92 +1166,99 @@ registrarPlan('I° MEDIO', EF, {
     'OA 04': { eje: 'Vida Activa y Saludable', categoria: 'Basal', descripcion: 'Practicar regularmente una variedad de actividades físicas alternativas y/o deportivas en diferentes entornos, aplicando conductas de autocuidado, seguridad y primeros auxilios, como: realizar al menos 30 minutos diarios de actividad física, promover campañas contra el consumo de drogas, tabaco y alcohol, aplicar maniobras básicas de primeros auxilios en situaciones de riesgo, dirigir y ejecutar un calentamiento grupal, e hidratarse permanentemente.' },
     'OA 05': { eje: 'Responsabilidad Personal y Social en el Deporte y la Actividad Física', categoria: 'Complementario', descripcion: 'Participar y promover una variedad de actividades físicas y/o deportivas de su interés y que se desarrollen en su comunidad escolar y/o en su entorno; por ejemplo: evaluar los programas que ofrece la comunidad, aplicar estrategias para mejorar la condición física propia y la de los demás, y desarrollar estrategias grupales para promover una vida activa.' }
 }, [
-    [1, 'Unidad 1: Diseño de plan de entrenamiento personal (4-6 semanas) y deportes individuales', [
+    [1, 'Unidad 1: Deportes individuales y de oposición; desarrollo de habilidades motrices específicas, estrategias y condición física', [
         ['OA 01', [
-            'Perfeccionan y aplican con control técnico habilidades específicas en atletismo, gimnasia o entrenamiento funcional individual.',
-            'Depuran la mecánica de carrera, despegue y recepción corporal optimizando estabilidad y precisión en pruebas individuales.',
+            'Perfeccionan y aplican con control técnico habilidades motrices específicas de locomoción, manipulación y estabilidad en deportes individuales y de oposición.',
+            'Depuran la mecánica corporal, desplazamientos, golpes y recepciones optimizando estabilidad y control en pruebas individuales y de duelo.',
             'Corrigen errores técnicos mediante retroalimentación docente y autoevaluación del gesto motor.'
         ]],
+        ['OA 02', [
+            'Modifican, evalúan y aplican estrategias y tácticas individuales en deportes de oposición (ubicación del móvil, variación de ritmo y desplazamiento del rival).',
+            'Analizan fortalezas y debilidades tácticas durante el juego para resolver problemas espaciales y temporales.',
+            'Ajustan su posicionamiento en cancha en función de las acciones ofensivas y defensivas del oponente.'
+        ]],
         ['OA 03', [
-            'Diagnostican su condición física inicial y diseñan un plan personal de 4 a 6 semanas considerando principios FITT y balance energético.',
-            'Establecen metas realistas de resistencia cardiovascular, fuerza, velocidad y flexibilidad ajustadas a su nivel basal.',
+            'Diagnostican su condición física inicial y diseñan un plan de entrenamiento personal de 4 a 6 semanas considerando principios FITT y balance energético.',
+            'Establecen metas realistas de resistencia cardiovascular, fuerza muscular, velocidad y flexibilidad ajustadas a su nivel basal.',
             'Seleccionan ejercicios de interés personal relacionando frecuencia, intensidad y recuperación con su ingesta y gasto calórico.'
         ]],
         ['OA 04', [
-            'Dirigen calentamientos grupales, mantienen hidratación y conocen protocolos básicos de primeros auxilios ante lesiones deportivas.',
+            'Dirigen calentamientos grupales, mantienen hidratación permanente y aplican protocolos básicos de primeros auxilios ante lesiones deportivas.',
             'Practican al menos 30 minutos diarios de actividad física segura aplicando medidas preventivas durante sus entrenamientos.',
             'Demuestran conductas de autocuidado y promueven hábitos saludables libres de tabaco, alcohol y drogas.'
         ]]
     ]],
-    [2, 'Unidad 2: Sistemas tácticos en deportes de oposición y colectivos (vóleibol, fútbol, básquetbol, bádminton)', [
+    [2, 'Unidad 2: Deportes de colaboración y oposición/colaboración; perfeccionamiento de habilidades motrices y trabajo en equipo', [
         ['OA 01', [
-            'Ejecutan controladamente golpes, saques, bloqueos, pases y definiciones en deportes de oposición y colectivos.',
-            'Ajustan fuerza, ángulo y trayectoria de sus acciones técnicas según la presión del adversario y el ritmo del juego.',
-            'Integran habilidades de locomoción, manipulación y estabilidad en transiciones rápidas de defensa a ataque.'
+            'Perfeccionan y ejecutan controladamente habilidades motrices específicas en deportes de colaboración y de oposición/colaboración.',
+            'Ajustan fuerza, ángulo y trayectoria de pases, recepciones, bloqueos y desplazamientos colectivos según la dinámica del juego.',
+            'Integran habilidades de locomoción, manipulación y estabilidad en desafíos cooperativos y transiciones de equipo.'
         ]],
         ['OA 02', [
-            'Implementan, evalúan y modifican sistemas de ataque y defensa cambiando funciones o posiciones según lectura del partido.',
-            'Ubican el móvil en zonas estratégicas de la cancha para desestabilizar la organización defensiva rival.',
-            'Evalúan grupalmente en pausas del juego la efectividad de las rotaciones tácticas y realizan ajustes oportunos.'
-        ]],
-        ['OA 04', [
-            'Aplican medidas de seguridad activa y prevención de esguinces o contusiones durante el juego deportivo.',
-            'Realizan activación neuromuscular específica previa a partidos intensos e hidratación constante con agua.',
-            'Actúan con calma aplicando criterios básicos de primeros auxilios ante torceduras leves o golpes fortuitos.'
-        ]],
-        ['OA 05', [
-            'Promueven la participación inclusiva organizando ligas o desafíos recreativos en el establecimiento.',
-            'Aplican estrategias grupales para mejorar la condición física propia y la de sus compañeros de equipo.',
-            'Asumen responsabilidades de arbitraje, planificación de fixture o apoyo técnico en actividades escolares.'
-        ]]
-    ]],
-    [3, 'Unidad 3: Danza folclórica y popular, autocuidado y prevención en salud adolescente', [
-        ['OA 01', [
-            'Aplican control postural, coordinación rítmica y expresividad en danzas folclóricas chilenas/latinoamericanas y populares.',
-            'Perfeccionan enlaces coreográficos complejos regulando equilibrio, precisión espacial y sincronía colectiva.',
-            'Adaptan su ejecución motriz a diversos estilos musicales manteniendo fluidez técnica de principio a fin.'
+            'Implementan, evalúan y modifican estrategias colectivas cambiando funciones o posiciones según las exigencias del partido o reto colaborativo.',
+            'Coordinan roles tácticos y ocupación racional de espacios para resolver problemas grupales en ataque y defensa.',
+            'Evalúan en equipo la efectividad de las decisiones tácticas adoptadas y realizan ajustes oportunos.'
         ]],
         ['OA 03', [
-            'Ejecutan y registran sesiones de su plan personal orientadas a resistencia aeróbica, fuerza-resistencia y flexibilidad.',
-            'Ajustan la progresión semanal de cargas en su bitácora personal verificando adherencia durante las 4 a 6 semanas.',
-            'Relacionan el gasto energético de las prácticas rítmicas y físicas con sus hábitos nutricionales cotidianos.'
+            'Aplican su plan de entrenamiento personal desarrollando resistencia cardiovascular, fuerza muscular, velocidad y flexibilidad.',
+            'Registran frecuencia, intensidad, duración y tiempos de recuperación verificando la progresión de cargas planificada.',
+            'Relacionan el esfuerzo físico de los deportes colectivos y colaborativos con sus requerimientos de hidratación y balance calórico.'
+        ]],
+        ['OA 04', [
+            'Aplican medidas de seguridad activa, trabajo seguro en equipo y prevención de esguinces o contusiones en terreno y cancha.',
+            'Realizan activación neuromuscular específica previa a prácticas colaborativas y colectivas manteniendo hidratación constante.',
+            'Actúan aplicando maniobras básicas de primeros auxilios ante torceduras leves, calambres o golpes fortuitos.'
+        ]]
+    ]],
+    [3, 'Unidad 3: Deportes de oposición/colaboración y secuencias de movimientos de una danza', [
+        ['OA 01', [
+            'Aplican control postural, coordinación rítmica y precisión motriz tanto en secuencias de danza (folclórica o popular) como en deportes de oposición/colaboración.',
+            'Perfeccionan enlaces coreográficos y fundamentos técnicos deportivos regulando equilibrio, uso del espacio y sincronía grupal.',
+            'Adaptan su ejecución motriz a distintos ritmos musicales y situaciones dinámicas de juego colectivo manteniendo fluidez técnica.'
+        ]],
+        ['OA 02', [
+            'Modifican y evalúan estrategias colectivas de organización espacial, sincronización y resolución de problemas en deportes colectivos y montajes rítmicos.',
+            'Ubican el móvil en zonas estratégicas y coordinan desmarques o coberturas defensivas junto a sus compañeros.',
+            'Ajustan funciones y formaciones grupales para optimizar la cohesión y eficacia del desempeño colectivo.'
+        ]],
+        ['OA 03', [
+            'Ejecutan y ajustan sesiones de su plan de entrenamiento personal orientadas a resistencia aeróbica, fuerza-resistencia, velocidad y flexibilidad.',
+            'Monitorean la progresión semanal de su condición física saludable durante un período de 4 a 6 semanas.',
+            'Relacionan el gasto energético de las prácticas deportivas y de danza con su ingesta calórica y hábitos nutricionales cotidianos.'
         ]],
         ['OA 04', [
             'Promueven campañas escolares de vida activa, hidratación y prevención del consumo de tabaco, alcohol y drogas.',
-            'Dirigen sesiones seguras de movilidad articular y vuelta a la calma en ensayos folclóricos y populares.',
-            'Sostienen rutinas diarias activas de 30 minutos o más cuidando su postura, vestimenta e higiene corporal.'
-        ]],
-        ['OA 05', [
-            'Desarrollan estrategias grupales para motivar la práctica física regular entre sus pares.',
-            'Organizan presentaciones o talleres abiertos de danza como alternativa accesible de recreación saludable.',
-            'Evalúan la recepción y participación estudiantil frente a las iniciativas de vida activa impulsadas.'
+            'Dirigen sesiones seguras de calentamiento grupal, movilidad articular y vuelta a la calma en deportes y danza.',
+            'Sostienen rutinas diarias activas de al menos 30 minutos aplicando autocuidado postural e higiene corporal.'
         ]]
     ]],
-    [4, 'Unidad 4: Deportes colaborativos en el entorno, primeros auxilios y oferta comunitaria activa', [
+    [4, 'Unidad 4: Perfeccionamiento de deportes de oposición/colaboración, estrategias y tácticas deportivas', [
         ['OA 01', [
-            'Perfeccionan habilidades motrices en actividades colaborativas de terreno (orientación terrestre, senderismo, retos cooperativos).',
-            'Aplican desplazamientos seguros, equilibrio dinámico y manejo coordinado de implementos en entornos naturales o urbanos.',
-            'Resuelven exigencias técnicas propias de deportes de colaboración demostrando control corporal constante.'
+            'Perfeccionan y aplican con alto control técnico habilidades específicas de locomoción, manipulación y estabilidad en deportes de oposición/colaboración.',
+            'Ejecutan secuencias técnicas encadenadas (control, pase, finta, definición, bloqueo o cobertura) bajo oposición activa.',
+            'Mantienen estabilidad y eficacia técnica en situaciones reales de juego colectivo.'
         ]],
         ['OA 02', [
-            'Modifican estrategias colectivas para superar desafíos motrices en entornos naturales o urbanos variados.',
-            'Evalúan las decisiones de ruta, distribución de roles y comunicación grupal adoptadas en actividades de terreno.',
-            'Ajustan en tiempo real la táctica cooperativa ante imprevistos del terreno o cambios en el entorno.'
+            'Evalúan y modifican autónomamente sistemas tácticos de ataque y defensa en deportes de oposición/colaboración.',
+            'Cambian posiciones, funciones y esquemas de transición durante el partido según la lectura táctica del rival.',
+            'Verifican grupalmente el impacto de las estrategias implementadas en la resolución de problemas de juego.'
         ]],
         ['OA 03', [
-            'Evalúan resultados finales de su plan de entrenamiento de 4-6 semanas relacionando gasto calórico y bienestar.',
-            'Comparan sus mediciones diagnósticas y finales en resistencia, fuerza, velocidad y flexibilidad.',
-            'Identifican qué ajustes de frecuencia, intensidad y tipo de ejercicio optimizan su condición física saludable.'
+            'Evalúan los resultados finales de su plan de entrenamiento personal de 4 a 6 semanas comparando su nivel diagnóstico y final.',
+            'Analizan sus avances en resistencia cardiovascular, fuerza muscular, velocidad y flexibilidad para proyectar mejoras.',
+            'Identifican qué combinación de frecuencia, intensidad, tipo de ejercicio y balance calórico favorece su bienestar permanente.'
         ]],
         ['OA 04', [
-            'Aplican maniobras básicas de primeros auxilios (RICE/PRICE, manejo inicial de calambres o heridas leves) y seguridad en terreno.',
-            'Cumplen protocolos de hidratación continua, protección solar y chequeo de seguridad antes de salir a terreno.',
-            'Demuestran capacidad para dirigir un calentamiento grupal adaptado a las condiciones climáticas y del suelo.'
-        ]],
+            'Aplican maniobras básicas de primeros auxilios, protocolos de seguridad y autocuidado en competencias y actividades físicas en diversos entornos.',
+            'Lideran calentamientos grupales específicos y mantienen hidratación permanente antes, durante y después del esfuerzo.',
+            'Consolidan el hábito de practicar regularmente actividad física diaria promoviendo entornos escolares libres de drogas, tabaco y alcohol.'
+        ]]
+    ]],
+    ['Complementario del nivel', '', [
         ['OA 05', [
-            'Catastran y evalúan la oferta de programas deportivos y recreativos disponibles en su comuna y comunidad escolar.',
-            'Proponen rutas de acceso a talleres municipales, clubes o espacios públicos para sostener una vida activa.',
-            'Participan en jornadas comunitarias promoviendo la actividad física regular en su entorno local.'
+            'Participan y promueven actividades físicas y deportivas de interés personal en su comunidad escolar y entorno local.',
+            'Catastran y evalúan los programas deportivos y recreativos que ofrece la comunidad para fomentar una vida activa.',
+            'Desarrollan estrategias grupales para mejorar la condición física propia y la de sus pares promoviendo hábitos saludables.'
         ]]
     ]]
 ]);
@@ -1264,92 +1271,112 @@ registrarPlan('II° MEDIO', EF, {
     'OA 04': { eje: 'Vida Activa y Saludable', categoria: 'Basal', descripcion: 'Practicar regularmente una variedad de actividades físicas alternativas y/o deportivas en diferentes entornos, aplicando conductas de autocuidado, seguridad y primeros auxilios, como: realizar al menos 30 minutos diarios de actividad física, promover campañas contra el consumo de drogas, tabaco y alcohol, aplicar maniobras básicas de primeros auxilios en situaciones de riesgo, dirigir y ejecutar un calentamiento grupal, e hidratarse permanentemente.' },
     'OA 05': { eje: 'Responsabilidad Personal y Social en el Deporte y la Actividad Física', categoria: 'Complementario', descripcion: 'Participar, liderar y promover una variedad de actividades físicas y/o deportivas de su interés y que se desarrollen en su comunidad escolar y/o en su entorno; por ejemplo: sugerir estrategias grupales para organizar eventos deportivos, demostrar distintos estilos de liderazgo en la promoción de una vida activa, y proponer y crear iniciativas para fomentar la adherencia a la actividad física permanente.' }
 }, [
-    [1, 'Unidad 1: Planificación y evaluación autónoma del entrenamiento personal y precisión técnica individual', [
+    [1, 'Unidad 1: Deportes individuales y de oposición; estrategias y tácticas, condición física y autocuidado', [
         ['OA 01', [
-            'Ejecutan con precisión técnica secuencias de deportes individuales controlando ritmo, potencia y estabilidad.',
-            'Perfeccionan la transferencia de fuerza y coordinación en pruebas atléticas, gimnásticas o acuáticas adaptadas.',
-            'Ajustan detalles biomecánicos de su ejecución individual para optimizar eficacia y prevenir sobrecargas.'
-        ]],
-        ['OA 03', [
-            'Diseñan, aplican y evalúan un plan de entrenamiento personal de 4 a 6 semanas ajustando cargas FITT y balance energético.',
-            'Monitorean su progresión en resistencia cardiovascular, fuerza muscular, velocidad y flexibilidad respecto a su diagnóstico.',
-            'Relacionan el gasto calórico de sus actividades físicas preferidas con una ingesta nutricional equilibrada.'
-        ]],
-        ['OA 04', [
-            'Lideran calentamientos grupales específicos y aplican medidas preventivas de autocuidado e hidratación.',
-            'Demuestran preparación en maniobras básicas de primeros auxilios ante eventuales lesiones musculoesqueléticas.',
-            'Mantienen al menos 30 minutos diarios de práctica activa evitando conductas nocivas como tabaco, alcohol o drogas.'
-        ]]
-    ]],
-    [2, 'Unidad 2: Diseño y evaluación táctica en deportes de oposición y colectivos', [
-        ['OA 01', [
-            'Aplican con precisión fundamentos técnicos en tenis de mesa/bádminton y en vóleibol, básquetbol, fútbol o hándbol.',
-            'Ejecutan desplazamientos anticipatorios, golpes variados y pases filtrados con alto grado de control motor.',
-            'Sostienen la precisión técnica en acciones ofensivas y defensivas pese a la fatiga acumulada del encuentro.'
+            'Perfeccionan y ejecutan con precisión habilidades motrices específicas de locomoción, manipulación y estabilidad en deportes individuales y de oposición.',
+            'Controlan ritmo, potencia, trayectoria y equilibrio corporal en pruebas atléticas/gimnásticas y deportes de duelo como bádminton o tenis de mesa.',
+            'Ajustan detalles biomecánicos de su ejecución técnica para maximizar precisión y prevenir sobrecargas.'
         ]],
         ['OA 02', [
-            'Diseñan tácticas de presión alta, transición y variación de velocidad de golpe/pase, evaluando su eficacia según el desarrollo del juego.',
-            'Elaboran en equipo sistemas colectivos para recuperar el balón en campo contrario y reorganizar el ataque.',
-            'Evalúan objetivamente los resultados obtenidos por sus estrategias defensivas y ofensivas para introducir mejoras.'
-        ]],
-        ['OA 04', [
-            'Resguardan el juego seguro y aplican primeros auxilios básicos ante incidentes motrices simulados o reales.',
-            'Cumplen normas de hidratación permanente, indumentaria adecuada y calentamiento específico en cada encuentro.',
-            'Promueven el respeto reglamentario como garantía de seguridad física para todos los jugadores.'
-        ]],
-        ['OA 05', [
-            'Ejercen distintos estilos de liderazgo positivo (entrenador, capitán, árbitro, coordinador) en competencias escolares.',
-            'Sugieren estrategias grupales concretas para organizar campeonatos internos atractivos e inclusivos.',
-            'Motivan la participación sostenida de sus pares en actividades deportivas de su interés dentro del establecimiento.'
-        ]]
-    ]],
-    [3, 'Unidad 3: Expresión corporal, danza y liderazgo en promoción de salud escolar', [
-        ['OA 01', [
-            'Ejecutan con precisión rítmica y dominio estilístico coreografías folclóricas nacionales/latinoamericanas y populares.',
-            'Perfeccionan giros, equilibrios dinámicos y desplazamientos expresivos coordinados con alta exactitud temporal.',
-            'Integran variaciones espaciales y de intensidad manteniendo limpieza técnica y cohesión grupal.'
+            'Diseñan, aplican y evalúan estrategias y tácticas específicas en deportes individuales y de oposición (variación de velocidad y colocación del golpe según posición del rival).',
+            'Resuelven situaciones tácticas bajo presión anticipando desplazamientos y respuestas del contrincante.',
+            'Evalúan la eficacia de sus decisiones estratégicas en función del desarrollo y resultado del encuentro.'
         ]],
         ['OA 03', [
-            'Monitorean mejoras en capacidad aeróbica, fuerza postural y flexibilidad derivadas de su plan de acondicionamiento.',
-            'Evalúan la coherencia entre sus metas personales de salud y los resultados registrados durante las sesiones de entrenamiento.',
-            'Ajustan tiempos de trabajo y recuperación en su rutina personal para sostener el rendimiento expresivo y físico.'
+            'Diseñan, aplican y evalúan un plan de entrenamiento personal de 4 a 6 semanas ajustando variables FITT y balance energético.',
+            'Diagnostican su condición física inicial y monitorean avances en resistencia cardiovascular, fuerza muscular, velocidad y flexibilidad.',
+            'Relacionan el gasto calórico de sus actividades físicas de interés con una ingesta nutricional equilibrada.'
         ]],
         ['OA 04', [
-            'Lideran iniciativas preventivas de salud adolescente, bienestar socioemocional y vida diaria activa (>=30 min/día).',
-            'Implementan campañas estudiantiles orientadas a prevenir el consumo de alcohol, tabaco y otras drogas.',
-            'Dirigen sesiones de activación y elongación segura cuidando la hidratación y postura durante ensayos prolongados.'
+            'Dirigen y ejecutan calentamientos grupales específicos, mantienen hidratación constante y aplican autocuidado en la práctica deportiva.',
+            'Aplican maniobras básicas de primeros auxilios ante eventuales lesiones musculoesqueléticas o situaciones de riesgo.',
+            'Practican al menos 30 minutos diarios de actividad física promoviendo estilos de vida libres de tabaco, alcohol y drogas.'
         ]],
         ['OA 05', [
-            'Crean propuestas recreativas para fomentar la adherencia a la actividad física en estudiantes de cursos menores.',
-            'Demuestran liderazgo participativo al conducir pausas activas o talleres rítmicos dentro de la comunidad escolar.',
-            'Evalúan qué estrategias comunicacionales y prácticas logran mayor compromiso de vida activa en su entorno.'
+            'Participan, lideran y promueven torneos o desafíos de deportes individuales y de oposición abiertos a la comunidad escolar.',
+            'Demuestran liderazgo positivo al organizar estaciones de práctica, arbitraje y apoyo técnico entre pares.',
+            'Proponen iniciativas concretas para fomentar la adherencia temprana a una vida activa en su curso y entorno.'
         ]]
     ]],
-    [4, 'Unidad 4: Proyectos deportivos colaborativos en el entorno y adherencia a la vida activa', [
+    [2, 'Unidad 2: Deportes de colaboración y oposición/colaboración; habilidades motrices, condición física y trabajo en equipo', [
         ['OA 01', [
-            'Aplican con precisión técnicas motrices específicas en deportes colaborativos y actividades en contacto con la naturaleza.',
-            'Ejecutan maniobras coordinadas de locomoción, equilibrio y manipulación de equipamiento técnico en terreno.',
-            'Demuestran dominio motor estable frente a exigencias variables de relieve, viento o superficie exterior.'
+            'Aplican con precisión fundamentos técnicos de locomoción, manipulación y estabilidad en deportes de colaboración y de oposición/colaboración.',
+            'Ejecutan pases filtrados, recepciones en movimiento, bloqueos y maniobras cooperativas con alto control motor.',
+            'Sostienen la precisión técnica en acciones colectivas ofensivas, defensivas y colaborativas durante toda la práctica.'
         ]],
         ['OA 02', [
-            'Evalúan integralmente la toma de decisiones estratégicas del equipo en desafíos deportivos y de orientación.',
-            'Diseñan planes tácticos colaborativos que optimizan tiempos de recorrido, seguridad grupal y uso de recursos.',
-            'Ajustan la distribución de funciones durante la actividad según el desempeño real observado en el grupo.'
+            'Diseñan grupalmente tácticas para recuperar el móvil en campo adversario, organizar transiciones y superar desafíos colaborativos.',
+            'Aplican sistemas coordinados de trabajo en equipo distribuyendo roles y coberturas espaciales.',
+            'Evalúan colectivamente la efectividad de las estrategias defensivas y ofensivas aplicadas en función del desempeño grupal.'
         ]],
         ['OA 03', [
-            'Reajustan su plan de entrenamiento personal proyectando hábitos autónomos para el ciclo de III° y IV° Medio.',
-            'Analizan su evolución anual en resistencia, fuerza, velocidad y flexibilidad validando la eficacia de su planificación.',
-            'Establecen criterios autónomos de progresión FITT y balance energético aplicables a su vida cotidiana.'
+            'Aplican y evalúan sesiones de su plan de entrenamiento personal orientadas a mejorar su desempeño en deportes de equipo y colaboración.',
+            'Ajustan progresión, tiempos de esfuerzo y recuperación para desarrollar resistencia, fuerza, velocidad y flexibilidad.',
+            'Monitorean la relación entre carga física semanal, hidratación y equilibrio entre ingesta y gasto calórico.'
         ]],
         ['OA 04', [
-            'Aplican protocolos completos de seguridad en terreno, hidratación, protección ambiental y primeros auxilios.',
-            'Verifican botiquín, equipamiento y condiciones del entorno antes de ejecutar salidas o actividades alternativas.',
-            'Actúan con responsabilidad preventiva liderando el calentamiento grupal y la recuperación final en exteriores.'
+            'Resguardan la seguridad grupal y aplican protocolos de autocuidado y primeros auxilios básicos en prácticas colaborativas y colectivas.',
+            'Lideran calentamientos grupales preventivos verificando condiciones del entorno, equipamiento e hidratación permanente.',
+            'Promueven campañas escolares contra el consumo de drogas, tabaco y alcohol vinculadas al bienestar deportivo.'
         ]],
         ['OA 05', [
-            'Organizan y lideran un evento deportivo-recreativo comunitario o escolar evaluando participación e impacto.',
-            'Proponen iniciativas sostenibles que vinculen la escuela con programas y espacios activos del entorno comunal.',
-            'Sistematizan aprendizajes de liderazgo para impulsar la adherencia permanente a la actividad física.'
+            'Ejercen distintos estilos de liderazgo (capitán, coordinador, entrenador, árbitro) fortaleciendo el trabajo en equipo y la inclusión.',
+            'Sugieren estrategias grupales para organizar encuentros deportivos y recreativos dentro del establecimiento.',
+            'Motivan la participación activa y permanente de sus compañeros en actividades físicas colaborativas de su interés.'
+        ]]
+    ]],
+    [3, 'Unidad 3: Deportes de oposición/colaboración y danza; coordinación, habilidades motrices y estrategias', [
+        ['OA 01', [
+            'Ejecutan con precisión rítmica, coordinación y dominio técnico secuencias de danza (folclórica o popular) y fundamentos de deportes de oposición/colaboración.',
+            'Perfeccionan giros, desplazamientos sincronizados, equilibrios dinámicos y manejo del móvil con exactitud espacial y temporal.',
+            'Integran variaciones de ritmo, dirección e intensidad manteniendo limpieza técnica y cohesión colectiva.'
+        ]],
+        ['OA 02', [
+            'Diseñan, aplican y evalúan estrategias colectivas de ocupación espacial, sincronía y resolución de problemas en deportes colectivos y composiciones coreográficas.',
+            'Ajustan velocidades de circulación del móvil, desmarques y rotaciones según la respuesta táctica del equipo rival.',
+            'Evalúan grupalmente la coordinación estratégica alcanzada introduciendo mejoras en sus esquemas de acción.'
+        ]],
+        ['OA 03', [
+            'Evalúan y reajustan su plan de entrenamiento personal potenciando capacidad aeróbica, fuerza postural, velocidad de reacción y flexibilidad.',
+            'Verifican la coherencia entre sus metas de condición física saludable y los registros de su bitácora de 4 a 6 semanas.',
+            'Adecuan tiempos de trabajo, recuperación y balance energético para sostener el rendimiento físico y expresivo.'
+        ]],
+        ['OA 04', [
+            'Dirigen sesiones seguras de activación neuromuscular y elongación cuidando postura, hidratación e higiene en danza y deportes.',
+            'Mantienen al menos 30 minutos diarios de práctica física aplicando conductas preventivas y de primeros auxilios.',
+            'Impulsan acciones preventivas de autocuidado y rechazo al consumo de alcohol, tabaco y otras drogas en la comunidad estudiantil.'
+        ]],
+        ['OA 05', [
+            'Lideran muestras coreográficas, pausas activas o talleres deportivos abiertos para promover la vida activa en la escuela.',
+            'Crean propuestas recreativas e inclusivas que incentiven la adherencia a la actividad física en distintos niveles escolares.',
+            'Evalúan el alcance y participación generados por sus iniciativas de promoción de salud y movimiento.'
+        ]]
+    ]],
+    [4, 'Unidad 4: Perfeccionamiento de deportes de oposición/colaboración, aplicación de estrategias y tácticas deportivas y condición física', [
+        ['OA 01', [
+            'Perfeccionan y aplican con precisión superior habilidades motrices específicas encadenadas en deportes de oposición/colaboración.',
+            'Resuelven con eficacia técnica situaciones complejas de marca, definición, bloqueo, recepción y transición a alta intensidad.',
+            'Demuestran dominio motor estable y preciso bajo presión competitiva y fatiga controlada.'
+        ]],
+        ['OA 02', [
+            'Diseñan, aplican y evalúan integralmente sistemas tácticos ofensivos y defensivos en deportes de oposición/colaboración.',
+            'Modifican en tiempo real estrategias de presión, repliegue, amplitud y circulación del balón según la lectura del partido.',
+            'Fundamentan la evaluación táctica del equipo a partir de indicadores objetivos de funcionamiento colectivo y resultado.'
+        ]],
+        ['OA 03', [
+            'Evalúan integralmente los resultados de su plan de entrenamiento personal proyectando hábitos autónomos para III° y IV° Medio.',
+            'Comparan sus indicadores iniciales y finales en resistencia cardiovascular, fuerza muscular, velocidad y flexibilidad.',
+            'Consolidan criterios autónomos de planificación FITT y equilibrio calórico aplicables a su vida activa permanente.'
+        ]],
+        ['OA 04', [
+            'Aplican de forma autónoma protocolos completos de seguridad, hidratación, autocuidado y primeros auxilios en torneos y entornos diversos.',
+            'Dirigen calentamientos grupales y rutinas de vuelta a la calma adaptadas a la exigencia competitiva y condiciones ambientales.',
+            'Sostienen una práctica regular diaria (>=30 min) promoviendo activamente ambientes saludables libres de drogas, tabaco y alcohol.'
+        ]],
+        ['OA 05', [
+            'Organizan, lideran y evalúan un evento o jornada deportivo-recreativa escolar o comunitaria fomentando la vida activa permanente.',
+            'Vinculan a sus pares con oportunidades y espacios deportivos del entorno local para dar continuidad a la práctica física.',
+            'Sistematizan aprendizajes de liderazgo colaborativo orientados a sostener la adherencia deportiva en su comunidad.'
         ]]
     ]]
 ]);

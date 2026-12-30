@@ -141,88 +141,91 @@ registrarElectivo3y4('LECTURA Y ESCRITURA ESPECIALIZADA', {
 // =========================================================================
 registrarElectivo3y4('TALLER DE LITERATURA', {
   'OA 01': {
-    eje: 'Comprensión',
+    eje: 'Taller de Literatura',
     categoria: 'Basal',
     descripcion: 'Producir diversos géneros escritos y audiovisuales para desarrollar y comunicar sus interpretaciones de las obras leídas.'
   },
   'OA 02': {
-    eje: 'Producción',
+    eje: 'Taller de Literatura',
     categoria: 'Basal',
     descripcion: 'Producir textos pertenecientes a diversos géneros discursivos de la literatura que den cuenta de sus proyectos personales y creativos.'
   },
   'OA 03': {
-    eje: 'Producción',
+    eje: 'Taller de Literatura',
     categoria: 'Basal',
     descripcion: 'Contribuir con sus comentarios, sugerencias, interpretaciones y críticas a los procesos de lectura colectiva y de escritura creativa de sus pares.'
   },
   'OA 04': {
-    eje: 'Producción',
+    eje: 'Taller de Literatura',
     categoria: 'Basal',
     descripcion: 'Revisar y reescribir sus propias producciones (escritas, orales o audiovisuales) a la luz de los comentarios, críticas y sugerencias de sus pares, para enriquecer su producción creativa.'
   },
   'OA 05': {
-    eje: 'Comprensión',
+    eje: 'Taller de Literatura',
     categoria: 'Basal',
     descripcion: 'Construir trayectorias de lectura que surjan de sus propios intereses, gustos literarios e inquietudes, explicitando criterios de selección de obras y compartiendo dichas trayectorias con sus pares.'
   },
   'OA 06': {
-    eje: 'Producción',
-    categoria: 'Complementario',
-    descripcion: 'Producir textos y otras producciones que den cuenta de sus reflexiones sobre sí mismos y sobre diversas temáticas del mundo y del ser humano.'
+    eje: 'Taller de Literatura',
+    categoria: 'Basal',
+    descripcion: 'Producir textos y otras producciones que den cuenta de sus reflexiones sobre sí mismos y sobre diversas temáticas del mundo y del ser humano, surgidas de las interpretaciones de las obras leídas, de sus trayectorias de lectura personales y de los criterios de selección para estas.'
   }
 }, [
   [1, 'Unidad 1: Construyamos trayectorias de lectura', [
-    ['OA 05', [
-      'Diseñan itinerarios personales de lectura articulando obras clásicas, contemporáneas y de diversas tradiciones torno a un eje temático o estético.',
-      'Explicitan y fundamentan ante el taller sus criterios de selección literaria estableciendo vínculos intertextuales entre las obras elegidas.',
-      'Medían y recomiendan sus trayectorias lectoras a la comunidad escolar mediante bitácoras, cartografías literarias o tertulias.'
-    ]],
     ['OA 01', [
-      'Elaboran ensayos breves, reseñas literarias o videocomentarios que comunican una hipótesis interpretativa original sobre su corpus leído.',
-      'Analizan recursos narrativos, poéticos o dramáticos (voz, tiempo, símbolos, montaje) como respaldo textual de sus interpretaciones.',
-      'Contrastan distintas lecturas críticas de una misma obra en sesiones de discusión literaria del taller.'
+      'Interpretan obras literarias considerando sus características, temáticas y recursos expresivos.',
+      'Comunican sus interpretaciones mediante textos escritos y producciones audiovisuales.',
+      'Elaboran comentarios y reflexiones fundamentadas utilizando recursos propios del género seleccionado.'
+    ]],
+    ['OA 05', [
+      'Seleccionan obras literarias de acuerdo con sus intereses, gustos e inquietudes personales.',
+      'Establecen relaciones entre las obras seleccionadas y sus experiencias o lecturas anteriores.',
+      'Explicitan criterios personales para justificar la selección de sus lecturas y comparten sus trayectorias lectoras.'
     ]]
   ]],
   [2, 'Unidad 2: Transformemos experiencias reales', [
     ['OA 02', [
-      'Escriben relatos, crónicas literarias, poemas o escenas dramáticas experimentando con voces enunciativas, focalizaciones y figuras retóricas.',
-      'Desarrollan un proyecto creativo personal seleccionando deliberadamente el género literario y tono expresivo más acorde a su propósito estético.',
-      'Exploran procedimientos estilísticos de autores referentes para nutrir una voz literaria propia.'
+      'Producen textos literarios pertenecientes a distintos géneros discursivos.',
+      'Transforman experiencias personales o acontecimientos reales en creaciones literarias utilizando recursos narrativos y poéticos.',
+      'Desarrollan proyectos de escritura personal considerando planificación, propósito y destinatario.'
     ]],
     ['OA 06', [
-      'Transforman vivencias, memorias e interrogantes existenciales o sociales en ficciones y textos líricos con elaboración estética.',
-      'Reflexionan por medio de la escritura literaria acerca de tensiones contemporáneas sobre identidad, memoria, alteridad y condición humana.',
-      'Articulan diarios de escritura o autoficciones conectando la experiencia subjetiva con problemáticas universales de la literatura.'
+      'Producen textos en los que comunican reflexiones sobre sí mismos y diversas temáticas humanas.',
+      'Relacionan sus experiencias personales con temas y conflictos presentes en las obras leídas.',
+      'Seleccionan un género literario pertinente y redactan a partir de un plan de escritura que respeta sus convenciones.'
     ]]
   ]],
   [3, 'Unidad 3: Aprendamos a crear colectivamente', [
-    ['OA 03', [
-      'Participan en rondas de taller literario formulando comentarios respetuosos y específicos sobre ritmo, verosimilitud, imágenes y estructura de textos pares.',
-      'Proponen alternativas expresivas y lecturas interpretativas que potencian el proyecto estético de cada compañero sin imponer un estilo único.',
-      'Colaboran en creaciones literarias colectivas (antologías, cadáver exquisito, dramaturgia grupal) armonizando diversas sensibilidades.'
+    ['OA 02', [
+      'Producen textos literarios colaborativos y personales pertenecientes a distintos géneros discursivos.',
+      'Aplican recursos narrativos, poéticos y lingüísticos de acuerdo con las características del género seleccionado.',
+      'Desarrollan proyectos creativos y editoriales colectivos considerando planificación, propósito y destinatario.'
     ]],
-    ['OA 04', [
-      'Reescriben sus borradores creativos evaluando críticamente las sugerencias recibidas en el taller para potenciar el efecto estético buscado.',
-      'Depuran el léxico, la sonoridad, la tensión dramática o la estructura narrativa de sus textos a través de versiones documentadas.',
-      'Fundamentan las decisiones de edición mantenidas o descartadas durante el proceso de reescritura creativa.'
+    ['OA 03', [
+      'Entregan comentarios y sugerencias pertinentes sobre las producciones de sus compañeros.',
+      'Fundamentan sus interpretaciones y críticas considerando las características de los textos.',
+      'Participan activamente en instancias de lectura colectiva e incorporan aportes de sus pares en la creación literaria.'
     ]]
   ]],
   [4, 'Unidad 4: Experimentemos con nuevos formatos artísticos', [
-    ['OA 01', [
-      'Producen booktrailers, pódcast literarios, videoensayos o lecturas performáticas que reinterpretan obras literarias desde lenguajes multimodales.',
-      'Integran intencionadamente recursos sonoros, visuales, escénicos y verbales para expandir el sentido estético de los textos interpretados.',
-      'Difunden sus producciones multimodales ante audiencias escolares explicando su propuesta de lectura.'
+    ['OA 03', [
+      'Entregan comentarios, sugerencias y críticas fundamentadas durante la experimentación con formatos artísticos y multimodales.',
+      'Participan activamente en la revisión colaborativa y curaduría de los proyectos creativos de sus pares.'
     ]],
-    ['OA 02', [
-      'Experimentan con géneros híbridos y formatos digitales (poesía visual, narrativa hipertextual, microficción sonora o fanzine literario).',
-      'Diseñan y publican una muestra o antología creativa final cuidando la curaduría estética y material o digital de sus obras.',
-      'Evalúan el diálogo entre literatura y otros lenguajes artísticos en la consolidación de su proyecto creativo anual.'
+    ['OA 04', [
+      'Revisan sus producciones escritas, orales o audiovisuales considerando criterios de contenido, estructura y uso del lenguaje.',
+      'Evalúan los comentarios y sugerencias recibidos de sus compañeros identificando fortalezas y oportunidades de mejora.',
+      'Reescriben y modifican sus producciones para enriquecer su calidad estética y efecto comunicativo.'
+    ]],
+    ['OA 06', [
+      'Producen obras en formatos diversos y multimodales comunicando reflexiones sobre sí mismos y problemáticas del ser humano.',
+      'Combinan intencionadamente recursos lingüísticos y no lingüísticos surgidos de sus interpretaciones y trayectorias de lectura.'
     ]]
   ]]
 ]);
 
 // =========================================================================
-// 9. FILOSOFÍA POLÍTICA (5 OAs oficiales — FI-FIPO-3y4)
+// 9. FILOSOFÍA POLÍTICA (6 OAs + 4 OAH oficiales — FI-FIPO-3y4)
 // =========================================================================
 registrarElectivo3y4('FILOSOFIA POLITICA', {
   'OA 01': {
@@ -247,41 +250,96 @@ registrarElectivo3y4('FILOSOFIA POLITICA', {
   },
   'OA 05': {
     eje: 'Filosofía Política',
-    categoria: 'Complementario',
+    categoria: 'Basal',
     descripcion: 'Investigar problemas sociales relacionados con sus contextos y la desigualdad de género, considerando diversas perspectivas filosóficas, cuidando la rigurosidad argumentativa, proponiendo soluciones para su mejora y utilizando diferentes formas de expresión.'
+  },
+  'OA 06': {
+    eje: 'Filosofía Política',
+    categoria: 'Basal',
+    descripcion: 'Distinguir argumentos válidos o falaces, a fin de comparar razonamientos filosóficos relativos al poder y la política desde diversas corrientes de pensamiento filosófico y posicionarse de modo consistente frente a ellos.'
+  },
+  'OA a': {
+    eje: 'Habilidades Filosóficas',
+    categoria: 'Basal',
+    descripcion: 'Formular preguntas significativas para su vida a partir del análisis de conceptos y teorías filosóficas, poniendo en duda aquello que aparece como “cierto” o “dado” y proyectando diversas respuestas posibles.'
+  },
+  'OA b': {
+    eje: 'Habilidades Filosóficas',
+    categoria: 'Basal',
+    descripcion: 'Analizar y fundamentar problemas presentes en textos filosóficos, considerando sus supuestos, conceptos, métodos de razonamiento e implicancias en la vida cotidiana.'
+  },
+  'OA c': {
+    eje: 'Habilidades Filosóficas',
+    categoria: 'Basal',
+    descripcion: 'Participar en diálogos sobre grandes problemas de la filosofía pertinentes para sus contextos, sostenidos a partir de argumentos de los distintos participantes, utilizando métodos de razonamiento filosófico y valorando la controversia y la diversidad como factores fundamentales para el desarrollo del pensamiento.'
+  },
+  'OA d': {
+    eje: 'Habilidades Filosóficas',
+    categoria: 'Basal',
+    descripcion: 'Elaborar visiones personales respecto de problemas filosóficos a partir de las perspectivas de diversos filósofos, siendo capaces tanto de reconstruir sus fundamentos como de cuestionarlos y plantear nuevos puntos de vista.'
   }
 }, [
-  [1, 'Unidad 1: La filosofía es necesaria para la teoría y práctica política', [
+  [1, 'Unidad 1: La filosofía es necesaria para la teoría y la práctica política', [
     ['OA 01', [
-      'Formulan preguntas e hipótesis filosóficas sobre el origen de la polis, la legitimidad política y lo público a partir de fuentes clásicas y modernas.',
-      'Reconstruyen tesis, supuestos antropológicos y métodos argumentativos en textos fundacionales de filosofía política.',
-      'Relacionan controversias políticas actuales con problemas filosóficos permanentes acerca de la convivencia y el gobierno.'
+      'Formulan preguntas e hipótesis sobre problemáticas políticas a partir de textos filosóficos fundamentales.',
+      'Identifican tesis, argumentos y supuestos presentes en discursos políticos.'
+    ]],
+    ['OA 06', [
+      'Comparan perspectivas y razonamientos filosóficos sobre el poder y la política.',
+      'Distinguen argumentos válidos de falacias y fundamentan una postura personal consistente.'
+    ]],
+    ['OA a', [
+      'Formulan preguntas significativas para su vida poniendo en duda supuestos políticos dados por ciertos.'
+    ]],
+    ['OA b', [
+      'Analizan y fundamentan problemas políticos presentes en textos filosóficos considerando sus supuestos e implicancias.'
     ]]
   ]],
   [2, 'Unidad 2: Concepciones del ser humano y la sociedad en que queremos vivir', [
     ['OA 03', [
-      'Comparan concepciones clásicas, contractualistas, utilitaristas y contemporáneas sobre justicia distributiva, libertad positiva/negativa e igualdad.',
-      'Analizan cómo distintas visiones filosóficas de la naturaleza humana fundamentan modelos ético-políticos divergentes de sociedad.',
-      'Evalúan tensiones conceptuales entre libertad individual, responsabilidad colectiva, igualdad y búsqueda del buen vivir.'
+      'Analizan distintas concepciones filosóficas sobre justicia, libertad, igualdad, responsabilidad y felicidad.',
+      'Relacionan las concepciones del ser humano con diferentes modelos éticos y políticos de organización social.'
+    ]],
+    ['OA 06', [
+      'Comparan argumentos de distintas corrientes filosóficas distinguiendo razonamientos válidos de falaces.',
+      'Elaboran propuestas fundamentadas y consistentes sobre la sociedad en que desean vivir.'
+    ]],
+    ['OA a', [
+      'Problematizan concepciones tradicionales del ser humano y la justicia proyectando diversas respuestas posibles.'
+    ]],
+    ['OA b', [
+      'Reconstruyen conceptos, supuestos antropológicos y métodos de razonamiento en textos de filosofía política.'
     ]]
   ]],
-  [3, 'Unidad 3: Individuo, Sociedad y Estado: relaciones de poder', [
+  [3, 'Unidad 3: Individuo, sociedad y Estado: relaciones de poder', [
     ['OA 02', [
-      'Analizan críticamente mecanismos de poder, autoridad, hegemonía y biopolítica tanto en instituciones estatales como en prácticas cotidianas.',
-      'Evalúan formas de ejercicio del poder público y social contrastándolas con el criterio ético-político del bien común y los derechos humanos.',
-      'Identifican asimetrías de poder en contextos cercanos proponiendo criterios filosóficos para relaciones más justas y democráticas.'
+      'Analizan críticamente las relaciones de poder presentes en la sociedad, las instituciones y la vida cotidiana.',
+      'Evalúan las formas de organización política y ejercicio del poder considerando el horizonte del bien común.'
     ]],
     ['OA 04', [
-      'Dialogan rigurosamente acerca de los fundamentos, límites y fines del Estado, la desobediencia civil y la participación ciudadana.',
-      'Contrastan argumentativamente tradiciones liberales, republicanas, comunitaristas y críticas evaluando objeciones y contraejemplos.',
-      'Construyen deliberaciones filosóficas pluralistas respetando reglas de validez lógica y apertura al disenso.'
+      'Reconocen distintas concepciones filosóficas sobre el Estado, la autoridad, los actores sociales y el poder.',
+      'Participan activamente en diálogos filosóficos acerca de la organización del poder utilizando argumentos fundamentados.'
+    ]],
+    ['OA c', [
+      'Participan en diálogos y debates filosóficos valorando la controversia y la diversidad de perspectivas.'
+    ]],
+    ['OA d', [
+      'Elaboran visiones personales sobre el Estado y las relaciones de poder reconstruyendo y cuestionando posturas filosóficas.'
     ]]
   ]],
   [4, 'Unidad 4: Aproximaciones a problemas políticos contemporáneos', [
+    ['OA 02', [
+      'Analizan las relaciones de poder y desigualdades contemporáneas en instituciones y contextos cotidianos desde el bien común.'
+    ]],
     ['OA 05', [
-      'Investigan problemáticas contemporáneas de exclusión, equidad de género, interculturalidad o justicia socioambiental desde marcos filosóficos diversos.',
-      'Elaboran ensayos, columnas o foros filosóficos cuidando la consistencia argumentativa y la precisión conceptual.',
-      'Proponen orientaciones ético-políticas fundamentadas para transformar prácticas de desigualdad en su comunidad.'
+      'Investigan problemáticas sociales y políticas presentes en su contexto y vinculadas con la desigualdad de género.',
+      'Proponen soluciones argumentadas a problemáticas sociales mediante diferentes formas de expresión.'
+    ]],
+    ['OA c', [
+      'Analizan desigualdades sociales y de género dialogando desde distintas perspectivas y métodos de razonamiento filosófico.'
+    ]],
+    ['OA d', [
+      'Elaboran posturas personales fundamentadas frente a problemas políticos contemporáneos planteando nuevos puntos de vista.'
     ]]
   ]]
 ]);

@@ -1688,11 +1688,12 @@ async function obtenerPlanificacionDetalle(id) {
     unidades.forEach(u => {
         u.oas_seleccionados = (u.oas_seleccionados || []).map(o => {
             if (typeof o === 'string') {
-                const match = oasDisponibles.find(x => x.codigo === o && (x.unidad_sugerida && x.unidad_sugerida.includes(`Unidad ${u.numero_unidad}`)));
-                const fallbackMatch = match || oasDisponibles.find(x => x.codigo === o);
+                const oUpper = o.trim().toUpperCase().replace(/^OAH\s+/, 'OA ');
+                const match = oasDisponibles.find(x => x.codigo.toUpperCase() === oUpper && (x.unidad_sugerida && x.unidad_sugerida.includes(`Unidad ${u.numero_unidad}`)));
+                const fallbackMatch = match || oasDisponibles.find(x => x.codigo.toUpperCase() === oUpper);
                 return {
                     id: fallbackMatch ? fallbackMatch.id : null,
-                    codigo: o,
+                    codigo: fallbackMatch ? fallbackMatch.codigo : o,
                     descripcion: fallbackMatch ? fallbackMatch.descripcion : '',
                     categoria: fallbackMatch ? fallbackMatch.categoria : 'Basal',
                     unidad_sugerida: fallbackMatch ? fallbackMatch.unidad_sugerida : `Unidad ${parseNumeroUnidad(u.numero_unidad, 1)}`,
@@ -1923,8 +1924,9 @@ function construirUnidadesInicialesDesdeCurriculo(planCurrRow, oasPlanCurr = [],
             }
         }
 
-        // Si hay OAs sin unidad explícita, distribuirlos entre las 4 unidades
-        if (oasSinUnidad.length > 0) {
+        // Si ningún OA tenía unidad explícita asignada, distribuirlos equitativamente entre las 4 unidades
+        const hayUnidadesExplicitas = Array.from(gruposPorUnidad.values()).some(arr => arr.length > 0);
+        if (oasSinUnidad.length > 0 && !hayUnidadesExplicitas) {
             oasSinUnidad.forEach((oa, idx) => {
                 const targetUnidad = (idx % 4) + 1;
                 gruposPorUnidad.get(targetUnidad).push(oa);
@@ -4015,7 +4017,7 @@ function separarCodigosOAyOAHPlan(rawStr) {
     const oasContenido = [];
     const oasHabilidades = [];
     for (const tok of tokens) {
-        const mNum = tok.match(/^(?:OA\s*)?(\d+)$/i);
+        const mNum = tok.match(/^(?:OA?\s*)?(\d+)$/i);
         if (mNum) {
             const cod = `OA ${String(parseInt(mNum[1], 10)).padStart(2, '0')}`;
             if (!oasContenido.includes(cod)) oasContenido.push(cod);
@@ -4023,7 +4025,7 @@ function separarCodigosOAyOAHPlan(rawStr) {
         }
         const mHab = tok.match(/^OAH?\s*([a-z])$/i);
         if (mHab) {
-            const codH = `OAH ${mHab[1].toLowerCase()}`;
+            const codH = `OA ${mHab[1].toLowerCase()}`;
             if (!oasHabilidades.includes(codH)) oasHabilidades.push(codH);
             continue;
         }
@@ -4084,7 +4086,7 @@ async function importarUnidadesSemanasExcel(planId, buffer, usuario = {}) {
         oasContenido.forEach(c => metaSemanasPorUnidad[uNum].oas.add(c));
         oasHabilidades.forEach(h => metaSemanasPorUnidad[uNum].oahs.add(h));
 
-        const oasSemanaFinal = oasContenido.length > 0 ? oasContenido : oasHabilidades;
+        const oasSemanaFinal = Array.from(new Set([...oasContenido, ...oasHabilidades]));
         const actCol = obtenerCampoExcelPlan(sr, 'actividades', 'Actividades', 'Actividades formativas');
         const actLegacy = String(actCol !== undefined ? actCol : oasSemRaw).trim();
         const semRaw = obtenerCampoExcelPlan(sr, 'semana', 'Semana', 'N_Semana');
@@ -4145,7 +4147,7 @@ async function importarUnidadesSemanasExcel(planId, buffer, usuario = {}) {
                 fInicio,
                 fFin,
                 horas,
-                oasSet: new Set(oasContenido),
+                oasSet: new Set([...oasContenido, ...oasHabilidades]),
                 habsList: habs ? [habs] : [],
                 indicadoresList: indicadoresCol ? [indicadoresCol] : [],
                 actitudesList: actitudesCol ? [actitudesCol] : [],
@@ -4156,6 +4158,7 @@ async function importarUnidadesSemanasExcel(planId, buffer, usuario = {}) {
         } else {
             const prev = unidadesConsolidadas.get(numU);
             oasContenido.forEach(c => prev.oasSet.add(c));
+            oasHabilidades.forEach(h => prev.oasSet.add(h));
             if (habs && !prev.habsList.includes(habs)) prev.habsList.push(habs);
             if (indicadoresCol && !prev.indicadoresList.includes(indicadoresCol)) prev.indicadoresList.push(indicadoresCol);
             if (actitudesCol && !prev.actitudesList.includes(actitudesCol)) prev.actitudesList.push(actitudesCol);
