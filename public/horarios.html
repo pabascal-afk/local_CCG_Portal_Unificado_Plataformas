@@ -145,6 +145,14 @@
           <select id="selectAsignatura" class="form-select form-select-sm" onchange="renderizar()"><option value="">Todas las Asignaturas</option></select>
         </div>
         <button class="btn btn-sm btn-outline-secondary" onclick="resetFiltros()">Limpiar</button>
+        <div class="btn-group btn-group-sm" role="group" aria-label="Descargar horarios">
+          <button type="button" class="btn btn-outline-success" data-bs-toggle="tooltip" data-bs-placement="top" title="Descargar horarios en Excel (.xlsx)" onclick="descargarHorarios('xlsx')">
+            <i class="bi bi-file-earmark-excel"></i>
+          </button>
+          <button type="button" class="btn btn-outline-danger" data-bs-toggle="tooltip" data-bs-placement="top" title="Descargar horarios en PDF" onclick="descargarHorarios('pdf')">
+            <i class="bi bi-file-earmark-pdf"></i>
+          </button>
+        </div>
         <span class="badge bg-light text-secondary border" id="badgeBloquesCount">0 bloques</span>
       </div>
 
@@ -192,6 +200,14 @@
           <option value="">Todas las Asignaturas</option>
         </select>
         <button class="btn btn-sm btn-outline-secondary" onclick="limpiarFiltrosCarga()">Limpiar</button>
+        <div class="btn-group btn-group-sm" role="group" aria-label="Descargar carga docente">
+          <button type="button" class="btn btn-outline-success" data-bs-toggle="tooltip" data-bs-placement="top" title="Descargar carga docente en Excel (.xlsx)" onclick="descargarCargaDocente('xlsx')">
+            <i class="bi bi-file-earmark-excel"></i>
+          </button>
+          <button type="button" class="btn btn-outline-danger" data-bs-toggle="tooltip" data-bs-placement="top" title="Descargar carga docente en PDF" onclick="descargarCargaDocente('pdf')">
+            <i class="bi bi-file-earmark-pdf"></i>
+          </button>
+        </div>
       </div>
 
       <div class="bg-white rounded-3 shadow-sm border overflow-hidden">
@@ -481,6 +497,7 @@
       console.warn('Error cargando catálogo de años:', e);
     }
     actualizarTituloHeader();
+    document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => new bootstrap.Tooltip(el));
     cargarHorariosAnno(annoHorarioActivo);
     cargarCargaDocente(annoHorarioActivo);
   };
@@ -985,6 +1002,28 @@
     document.getElementById('selectProfesor').value = '';
     document.getElementById('selectAsignatura').value = '';
     renderizar();
+  }
+
+  function descargarHorarios(formato) {
+    const params = new URLSearchParams({
+      anno: annoHorarioActivo,
+      formato: formato || 'xlsx',
+      curso: document.getElementById('selectCurso').value || '',
+      profesor: document.getElementById('selectProfesor').value || '',
+      asignatura: document.getElementById('selectAsignatura').value || ''
+    });
+    window.location.href = `/api/horarios-carga/horarios/exportar?${params.toString()}`;
+  }
+
+  function descargarCargaDocente(formato) {
+    const params = new URLSearchParams({
+      anno: annoHorarioActivo,
+      formato: formato || 'xlsx',
+      q: document.getElementById('filtroCargaTexto').value || '',
+      curso: document.getElementById('filtroCargaCurso').value || '',
+      asignatura: document.getElementById('filtroCargaAsig').value || ''
+    });
+    window.location.href = `/api/horarios-carga/carga/exportar?${params.toString()}`;
   }
 </script>
 

@@ -258,5 +258,55 @@ router.delete('/reemplazos/:id', requireAdminEstricto, async (req, res) => {
     }
 });
 
+router.get('/horarios/exportar', requireAdminOCoord, async (req, res) => {
+    try {
+        const anno = parseInt(req.query.anno, 10) || 2026;
+        const formato = String(req.query.formato || 'xlsx').toLowerCase() === 'pdf' ? 'pdf' : 'xlsx';
+        const opts = {
+            anno,
+            curso: req.query.curso || '',
+            profesor: req.query.profesor || '',
+            asignatura: req.query.asignatura || ''
+        };
+        if (formato === 'pdf') {
+            const buf = await cargaService.generarHorariosPDF(opts);
+            res.setHeader('Content-Disposition', `attachment; filename="Horarios_${anno}.pdf"`);
+            res.setHeader('Content-Type', 'application/pdf');
+            return res.send(buf);
+        }
+        const buf = await cargaService.generarHorariosExcel(opts);
+        res.setHeader('Content-Disposition', `attachment; filename="Horarios_${anno}.xlsx"`);
+        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        res.send(buf);
+    } catch (e) {
+        res.status(500).json({ error: e.message });
+    }
+});
+
+router.get('/carga/exportar', requireAdminOCoord, async (req, res) => {
+    try {
+        const anno = parseInt(req.query.anno, 10) || 2026;
+        const formato = String(req.query.formato || 'xlsx').toLowerCase() === 'pdf' ? 'pdf' : 'xlsx';
+        const opts = {
+            anno,
+            q: req.query.q || '',
+            curso: req.query.curso || '',
+            asignatura: req.query.asignatura || ''
+        };
+        if (formato === 'pdf') {
+            const buf = await cargaService.generarCargaPDF(opts);
+            res.setHeader('Content-Disposition', `attachment; filename="Carga_Docente_${anno}.pdf"`);
+            res.setHeader('Content-Type', 'application/pdf');
+            return res.send(buf);
+        }
+        const buf = await cargaService.generarCargaExcel(opts);
+        res.setHeader('Content-Disposition', `attachment; filename="Carga_Docente_${anno}.xlsx"`);
+        res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        res.send(buf);
+    } catch (e) {
+        res.status(500).json({ error: e.message });
+    }
+});
+
 router._helpers = { esAdminActivoEstricto, esAdminOCoordinacion };
 module.exports = router;

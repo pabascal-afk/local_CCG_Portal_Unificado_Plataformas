@@ -1678,6 +1678,127 @@
     </div>
   </div>
 
+  <!-- MODAL: AGREGAR OAs DE OTRO NIVEL / AÑO -->
+  <div class="modal fade" id="modalOAExtraNivel" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header bg-dark text-white">
+          <h6 class="modal-title fw-bold"><i class="bi bi-layers me-2"></i>Agregar OAs de otro nivel / año</h6>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body p-3">
+          <div class="row g-2 mb-3 align-items-end">
+            <div class="col-md-3">
+              <label class="form-label small fw-semibold mb-1">Nivel / Año</label>
+              <select id="extraNivelSelect" class="form-select form-select-sm" onchange="buscarOAsOtroNivel()">
+                <option value="Pre-Kinder">Pre-Kinder</option>
+                <option value="Kinder">Kinder</option>
+                <option value="1° Básico">1° Básico</option>
+                <option value="2° Básico">2° Básico</option>
+                <option value="3° Básico">3° Básico</option>
+                <option value="4° Básico">4° Básico</option>
+                <option value="5° Básico">5° Básico</option>
+                <option value="6° Básico">6° Básico</option>
+                <option value="7° Básico">7° Básico</option>
+                <option value="8° Básico">8° Básico</option>
+                <option value="I° Medio">I° Medio</option>
+                <option value="II° Medio">II° Medio</option>
+                <option value="III° Medio">III° Medio</option>
+                <option value="IV° Medio">IV° Medio</option>
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold mb-1">Asignatura</label>
+              <input type="text" id="extraAsignaturaInput" class="form-control form-control-sm" placeholder="Ej: Matemática">
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small fw-semibold mb-1">Unidad</label>
+              <select id="extraUnidadSelect" class="form-select form-select-sm" onchange="buscarOAsOtroNivel()">
+                <option value="todas">Todas</option>
+                <option value="Unidad 1">Unidad 1</option>
+                <option value="Unidad 2">Unidad 2</option>
+                <option value="Unidad 3">Unidad 3</option>
+                <option value="Unidad 4">Unidad 4</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <button type="button" class="btn btn-sm btn-primary w-100" onclick="buscarOAsOtroNivel()">
+                <i class="bi bi-search me-1"></i> Buscar OAs
+              </button>
+            </div>
+          </div>
+          <div class="mb-2">
+            <input type="text" id="extraBuscarInput" class="form-control form-control-sm" placeholder="Filtrar resultados por código o palabra clave..." oninput="renderizarListaOAsOtroNivel()">
+          </div>
+          <div id="listaOAsOtroNivelContainer" style="max-height: 380px; overflow-y: auto;">
+            <div class="text-center text-muted py-4 small">Selecciona un nivel y asignatura para buscar OAs.</div>
+          </div>
+        </div>
+        <div class="modal-footer d-flex justify-content-between align-items-center">
+          <div class="form-check form-switch mb-0">
+            <input class="form-check-input" type="checkbox" id="chkExtraAutoImportar" checked>
+            <label class="form-check-label small" for="chkExtraAutoImportar">Importar indicadores y habilidades</label>
+          </div>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+            <button type="button" class="btn btn-sm btn-primary" onclick="confirmarOAsOtroNivel()">
+              <i class="bi bi-plus-lg me-1"></i> Agregar Seleccionados
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: AGREGAR OA PERSONALIZADO -->
+  <div class="modal fade" id="modalOAPersonalizado" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header bg-secondary text-white">
+          <h6 class="modal-title fw-bold"><i class="bi bi-pencil-square me-2"></i>Agregar OA Personalizado</h6>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <form onsubmit="guardarOAPersonalizado(event)">
+          <div class="modal-body p-3">
+            <div class="row g-2 mb-2">
+              <div class="col-6">
+                <label class="form-label small fw-semibold mb-1">Código *</label>
+                <input type="text" id="customOACodigo" class="form-control form-control-sm" placeholder="Ej: OA-P1" required>
+              </div>
+              <div class="col-6">
+                <label class="form-label small fw-semibold mb-1">Categoría</label>
+                <select id="customOACategoria" class="form-select form-select-sm">
+                  <option value="Basal">Basal</option>
+                  <option value="Complementario">Complementario</option>
+                </select>
+              </div>
+            </div>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold mb-1">Descripción del Objetivo *</label>
+              <textarea id="customOADescripcion" class="form-control form-control-sm" rows="3" placeholder="Redacta el objetivo de aprendizaje..." required></textarea>
+            </div>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold mb-1">Indicadores de evaluación (opcional, 1 por línea)</label>
+              <textarea id="customOAIndicadores" class="form-control form-control-sm" rows="2" placeholder="Ej: Resuelve problemas simples de..."></textarea>
+            </div>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold mb-1">Habilidades asociadas (opcional, 1 por línea: Nombre: detalle)</label>
+              <textarea id="customOAHabilidades" class="form-control form-control-sm" rows="2" placeholder="Ej: Resolver problemas: Aplica estrategias..."></textarea>
+            </div>
+            <div class="form-check form-switch mt-2">
+              <input class="form-check-input" type="checkbox" id="chkCustomAutoImportar" checked>
+              <label class="form-check-label small" for="chkCustomAutoImportar">Agregar indicadores/habilidades al texto de la unidad</label>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+            <button type="submit" class="btn btn-sm btn-primary"><i class="bi bi-check-lg me-1"></i> Agregar OA</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
   <!-- ============================================================== -->
   <!-- MODAL: CALENDARIO INTERACTIVO DE FECHAS DE UNIDADES            -->
   <!-- ============================================================== -->
@@ -6873,6 +6994,12 @@
                             <button class="btn btn-sm btn-outline-primary" onclick="abrirModalSelectorOAs(${idx})">
                               <i class="bi bi-plus-circle me-1"></i> Seleccionar OAs MINEDUC
                             </button>
+                            <button class="btn btn-sm btn-outline-dark" onclick="abrirModalOAExtraNivel(${idx})" title="Buscar y agregar OAs de otro nivel o año (ideal para Unidad 0)">
+                              <i class="bi bi-layers"></i>
+                            </button>
+                            <button class="btn btn-sm btn-outline-secondary" onclick="abrirModalOAPersonalizado(${idx})" title="Crear un OA personalizado para esta unidad">
+                              <i class="bi bi-pencil-square"></i>
+                            </button>
                           </div>
                         </div>
                         <div class="d-flex flex-wrap gap-2" id="chipsOAsUnidad${idx}">
@@ -6880,12 +7007,17 @@
                             const cod = (typeof o === 'object') ? o.codigo : o;
                             const cat = (typeof o === 'object' && o.categoria) ? o.categoria : 'Basal';
                             const oaId = (typeof o === 'object' && o.id) ? o.id : cod;
+                            const origen = (typeof o === 'object' && o.origen) ? o.origen : '';
+                            const nivOrigen = (typeof o === 'object' && o.nivel_origen) ? o.nivel_origen : '';
                             let desc = (typeof o === 'object' && o.descripcion) ? o.descripcion : '';
-                            if (!desc && planActivo && Array.isArray(planActivo.oas_disponibles)) {
-                              const match = planActivo.oas_disponibles.find(x => (o.id && x.id === o.id) || x.codigo === cod);
+                            if (!desc && origen !== 'personalizado' && origen !== 'otro_nivel' && planActivo && Array.isArray(planActivo.oas_disponibles)) {
+                              const match = planActivo.oas_disponibles.find(x => (o.id && Number(x.id) === Number(o.id)) || (!o.id && x.codigo === cod));
                               if (match) desc = match.descripcion;
                             }
-                            const safeTooltip = escapeHtml(`[${cod} • ${cat}]: ${desc || 'Objetivo de Aprendizaje curricular'}`);
+                            const etiquetaExtra = origen === 'personalizado'
+                              ? ' <span class="badge bg-secondary-subtle text-dark border" style="font-size:0.62rem;">Personalizado</span>'
+                              : (origen === 'otro_nivel' ? ` <span class="badge bg-dark-subtle text-dark border" style="font-size:0.62rem;">${escapeHtml(nivOrigen || 'Otro nivel')}</span>` : '');
+                            const safeTooltip = escapeHtml(`[${cod} • ${cat}${nivOrigen ? ' • ' + nivOrigen : (origen === 'personalizado' ? ' • Personalizado' : '')}]: ${desc || 'Objetivo de Aprendizaje curricular'}`);
 
                             return `
                               <span class="badge ${cat === 'Basal' ? 'badge-oa-basal' : 'badge-oa-comp'} p-2 d-flex align-items-center gap-2 cursor-grab" 
@@ -6895,7 +7027,7 @@
                                     data-bs-placement="top" 
                                     title="${safeTooltip}">
                                 <i class="bi bi-grip-vertical drag-handle-oa text-muted"></i>
-                                <span>${cod} (${cat})</span>
+                                <span>${cod} (${cat})${etiquetaExtra}</span>
                                 <i class="bi bi-x-circle cursor-pointer text-danger" onclick="quitarOAUnidad(${idx}, '${oaId}')" title="Quitar este OA"></i>
                               </span>
                             `;
@@ -9842,14 +9974,23 @@
       return oasSel.map(o => {
         const cod = (typeof o === 'object') ? o.codigo : String(o);
         const id = (typeof o === 'object' && o.id) ? o.id : null;
-        const match = catalogo.find(x => (id && Number(x.id) === Number(id)) || x.codigo === cod);
+        const esExterno = (typeof o === 'object' && (o.origen === 'personalizado' || o.origen === 'otro_nivel'));
+        const match = esExterno
+          ? null
+          : catalogo.find(x => (id && Number(x.id) === Number(id)) || (!id && x.codigo === cod)) || catalogo.find(x => x.codigo === cod && !id);
         return {
           id: id || (match ? match.id : cod),
           codigo: cod,
+          origen: (typeof o === 'object' && o.origen) ? o.origen : '',
+          nivel_origen: (typeof o === 'object' && o.nivel_origen) ? o.nivel_origen : '',
           categoria: (typeof o === 'object' && o.categoria) ? o.categoria : (match && match.categoria ? match.categoria : 'Basal'),
           descripcion: (typeof o === 'object' && o.descripcion) ? o.descripcion : (match && match.descripcion ? match.descripcion : ''),
-          indicadores_sugeridos: (match && Array.isArray(match.indicadores_sugeridos)) ? match.indicadores_sugeridos : ((typeof o === 'object' && Array.isArray(o.indicadores_sugeridos)) ? o.indicadores_sugeridos : []),
-          habilidades_sugeridas: (match && Array.isArray(match.habilidades_sugeridas)) ? match.habilidades_sugeridas : ((typeof o === 'object' && Array.isArray(o.habilidades_sugeridas)) ? o.habilidades_sugeridas : [])
+          indicadores_sugeridos: (match && Array.isArray(match.indicadores_sugeridos) && match.indicadores_sugeridos.length > 0)
+            ? match.indicadores_sugeridos
+            : ((typeof o === 'object' && Array.isArray(o.indicadores_sugeridos)) ? o.indicadores_sugeridos : []),
+          habilidades_sugeridas: (match && Array.isArray(match.habilidades_sugeridas) && match.habilidades_sugeridas.length > 0)
+            ? match.habilidades_sugeridas
+            : ((typeof o === 'object' && Array.isArray(o.habilidades_sugeridas)) ? o.habilidades_sugeridas : [])
         };
       });
     }
@@ -10633,7 +10774,11 @@
     function confirmarSeleccionOAs() {
       if (unidadEditandoIndex !== null && planActivo.unidades[unidadEditandoIndex]) {
         const u = planActivo.unidades[unidadEditandoIndex];
-        const nuevosOAs = [];
+        const idsCatalogo = new Set(oasDisponiblesModal.map(x => Number(x.id)));
+        const oasPreservados = (u.oas_seleccionados || []).filter(o =>
+          o && typeof o === 'object' && (o.origen === 'personalizado' || o.origen === 'otro_nivel' || (o.id && !idsCatalogo.has(Number(o.id))))
+        );
+        const nuevosOAs = [...oasPreservados];
         const indicadoresAImportar = [];
         const habilidadesMapImportar = new Map();
 
@@ -10645,7 +10790,9 @@
               categoria: o.categoria,
               descripcion: o.descripcion,
               unidad_sugerida: o.unidad_sugerida,
-              eje: o.eje_unidad
+              eje: o.eje_unidad,
+              indicadores_sugeridos: Array.isArray(o.indicadores_sugeridos) ? o.indicadores_sugeridos : [],
+              habilidades_sugeridas: Array.isArray(o.habilidades_sugeridas) ? o.habilidades_sugeridas : []
             });
             if (Array.isArray(o.indicadores_sugeridos)) {
               o.indicadores_sugeridos.forEach(ind => {
@@ -10666,15 +10813,15 @@
         });
         u.oas_seleccionados = nuevosOAs;
 
-        // Si la casilla de auto-importar indicadores está activada, sincronizar también habilidades si están vacías
+        // Si la casilla de auto-importar indicadores está activada, sincronizar sin duplicar
         const chkAuto = document.getElementById('chkAutoImportarIndicadores');
         if (chkAuto && chkAuto.checked) {
           if (indicadoresAImportar.length > 0) {
-            const textoIndics = indicadoresAImportar.map(i => `• ${i}`).join('\n');
-            if (!u.indicadores_evaluacion || u.indicadores_evaluacion.trim() === '') {
-              u.indicadores_evaluacion = textoIndics;
-            } else {
-              u.indicadores_evaluacion += `\n\n${textoIndics}`;
+            const actualInd = u.indicadores_evaluacion || '';
+            const nuevosInd = indicadoresAImportar.filter(i => !actualInd.includes(i));
+            if (nuevosInd.length > 0) {
+              const textoIndics = nuevosInd.map(i => `• ${i}`).join('\n');
+              u.indicadores_evaluacion = actualInd.trim() === '' ? textoIndics : `${actualInd}\n${textoIndics}`;
             }
           }
           if (habilidadesMapImportar.size > 0 && (!u.habilidades || u.habilidades.trim() === '')) {
@@ -10911,23 +11058,25 @@
       });
     }
 
-    // Precarga de indicadores sugeridos a partir de los OAs asignados a la unidad
+    // Precarga de indicadores sugeridos a partir de TODOS los OAs asignados a la unidad
+    // (incluyendo OAs de otras unidades, otros niveles/años y personalizados)
     function precargarIndicadoresOAs(uIdx) {
-      const u = planActivo.unidades[uIdx];
-      const oasArray = u.oas_seleccionados || [];
-      if (oasArray.length === 0) {
-        Swal.fire('Aviso', 'Primero debe seleccionar al menos un OA MINEDUC para esta unidad.', 'warning');
+      const oasUnidad = obtenerOAsDeUnidad(uIdx);
+      if (oasUnidad.length === 0) {
+        Swal.fire('Aviso', 'Primero debe seleccionar al menos un OA para esta unidad.', 'warning');
         return;
       }
-      const oasIds = new Set(oasArray.map(o => (typeof o === 'object' && o.id) ? Number(o.id) : null).filter(Boolean));
-      const oasCodigos = new Set(oasArray.map(o => (typeof o === 'object') ? o.codigo : o));
-
+      const u = planActivo.unidades[uIdx];
       const indicadores = [];
-      (planActivo.oas_disponibles || []).forEach(o => {
-        const matches = (oasIds.size > 0 && oasIds.has(Number(o.id))) || (oasIds.size === 0 && oasCodigos.has(o.codigo));
-        if (matches && Array.isArray(o.indicadores_sugeridos)) {
-          o.indicadores_sugeridos.forEach(ind => {
-            indicadores.push(`• [${o.codigo}] ${ind}`);
+      const vistos = new Set();
+      oasUnidad.forEach(oa => {
+        if (Array.isArray(oa.indicadores_sugeridos)) {
+          oa.indicadores_sugeridos.forEach(ind => {
+            const item = `• [${oa.codigo}] ${ind}`;
+            if (!vistos.has(item)) {
+              vistos.add(item);
+              indicadores.push(item);
+            }
           });
         }
       });
@@ -10950,6 +11099,219 @@
         showConfirmButton: false,
         timer: 2000
       });
+    }
+
+    // -------------------------------------------------------------
+    // OAs DE OTRO NIVEL / AÑO Y OAs PERSONALIZADOS
+    // -------------------------------------------------------------
+    let modalOAExtraNivelObj = null;
+    let modalOAPersonalizadoObj = null;
+    let oasExtraResultados = [];
+    let oasExtraSeleccionados = new Set();
+    let uIdxOAExtra = null;
+    let uIdxOAPers = null;
+
+    function abrirModalOAExtraNivel(uIdx) {
+      uIdxOAExtra = uIdx;
+      oasExtraResultados = [];
+      oasExtraSeleccionados = new Set();
+      const selNiv = document.getElementById('extraNivelSelect');
+      const inpAsig = document.getElementById('extraAsignaturaInput');
+      const inpBusq = document.getElementById('extraBuscarInput');
+      const selU = document.getElementById('extraUnidadSelect');
+      if (inpBusq) inpBusq.value = '';
+      if (selU) selU.value = 'todas';
+      if (inpAsig && planActivo) inpAsig.value = planActivo.asignatura || '';
+      if (selNiv && planActivo && planActivo.plan_curricular && planActivo.plan_curricular.nivel) {
+        const idxAct = Array.from(selNiv.options).findIndex(op => op.value === planActivo.plan_curricular.nivel);
+        if (idxAct > 0) selNiv.selectedIndex = idxAct - 1;
+        else if (idxAct === 0) selNiv.selectedIndex = 0;
+      }
+      if (!modalOAExtraNivelObj) {
+        const el = document.getElementById('modalOAExtraNivel');
+        if (el) modalOAExtraNivelObj = new bootstrap.Modal(el);
+      }
+      if (modalOAExtraNivelObj) modalOAExtraNivelObj.show();
+      buscarOAsOtroNivel();
+    }
+
+    async function buscarOAsOtroNivel() {
+      const cont = document.getElementById('listaOAsOtroNivelContainer');
+      const nivel = document.getElementById('extraNivelSelect').value;
+      const asignatura = document.getElementById('extraAsignaturaInput').value.trim();
+      const unidad = document.getElementById('extraUnidadSelect').value;
+      const anio = (planActivo && planActivo.anio) ? planActivo.anio : 2026;
+      if (!nivel) return;
+      cont.innerHTML = '<div class="text-center py-4"><div class="spinner-border spinner-border-sm text-primary"></div></div>';
+      try {
+        const params = new URLSearchParams({ nivel, anio });
+        if (asignatura) params.set('asignatura', asignatura);
+        if (unidad && unidad !== 'todas') params.set('unidad', unidad);
+        const res = await fetch(`/api/planificacion/curriculo/objetivos?${params.toString()}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Error buscando OAs');
+        oasExtraResultados = Array.isArray(data) ? data : [];
+        renderizarListaOAsOtroNivel();
+      } catch (e) {
+        cont.innerHTML = `<div class="alert alert-danger small">${escapeHtml(e.message)}</div>`;
+      }
+    }
+
+    function renderizarListaOAsOtroNivel() {
+      const cont = document.getElementById('listaOAsOtroNivelContainer');
+      const q = (document.getElementById('extraBuscarInput').value || '').toLowerCase().trim();
+      const filtrados = oasExtraResultados.filter(o =>
+        !q || (o.codigo || '').toLowerCase().includes(q) || (o.descripcion || '').toLowerCase().includes(q) || (o.eje_unidad || '').toLowerCase().includes(q)
+      );
+      if (filtrados.length === 0) {
+        cont.innerHTML = '<div class="text-center text-muted py-4 small">No se encontraron OAs para ese nivel y asignatura.</div>';
+        return;
+      }
+      cont.innerHTML = filtrados.map(o => {
+        const oId = Number(o.id);
+        const chk = oasExtraSeleccionados.has(oId);
+        return `
+          <div class="card mb-2 border ${chk ? 'border-primary bg-primary-subtle' : 'bg-white'}">
+            <div class="card-body p-2">
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="chkExtraOA_${oId}" ${chk ? 'checked' : ''} onchange="if(this.checked) oasExtraSeleccionados.add(${oId}); else oasExtraSeleccionados.delete(${oId});">
+                <label class="form-check-label w-100 cursor-pointer small" for="chkExtraOA_${oId}">
+                  <div class="d-flex justify-content-between align-items-center flex-wrap gap-1">
+                    <span class="fw-bold text-primary">${escapeHtml(o.codigo)}</span>
+                    <div class="d-flex gap-1">
+                      <span class="badge bg-dark-subtle text-dark border">${escapeHtml(o.nivel || '')}</span>
+                      <span class="badge bg-secondary-subtle text-secondary border">${escapeHtml(o.unidad_sugerida || '')}</span>
+                    </div>
+                  </div>
+                  <div class="text-dark mt-1">${escapeHtml(o.descripcion || '')}</div>
+                </label>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function confirmarOAsOtroNivel() {
+      if (uIdxOAExtra === null || !planActivo?.unidades?.[uIdxOAExtra]) return;
+      if (oasExtraSeleccionados.size === 0) {
+        Swal.fire('Aviso', 'Selecciona al menos un OA para agregar.', 'info');
+        return;
+      }
+      const u = planActivo.unidades[uIdxOAExtra];
+      if (!Array.isArray(u.oas_seleccionados)) u.oas_seleccionados = [];
+      const idsExist = new Set(u.oas_seleccionados.map(o => (typeof o === 'object' && o.id) ? Number(o.id) : null).filter(Boolean));
+      const chkAuto = document.getElementById('chkExtraAutoImportar')?.checked;
+      const indNuevos = [];
+      const habMap = new Map();
+      let agregados = 0;
+
+      oasExtraResultados.forEach(o => {
+        const oId = Number(o.id);
+        if (!oasExtraSeleccionados.has(oId) || idsExist.has(oId)) return;
+        const inds = Array.isArray(o.indicadores_sugeridos) ? o.indicadores_sugeridos : [];
+        const habs = Array.isArray(o.habilidades_sugeridas) ? o.habilidades_sugeridas : [];
+        u.oas_seleccionados.push({
+          id: o.id,
+          codigo: o.codigo,
+          categoria: o.categoria || 'Basal',
+          descripcion: o.descripcion || '',
+          unidad_sugerida: o.unidad_sugerida || '',
+          eje: o.eje_unidad || '',
+          origen: 'otro_nivel',
+          nivel_origen: o.nivel || document.getElementById('extraNivelSelect').value,
+          asignatura_origen: o.asignatura || document.getElementById('extraAsignaturaInput').value.trim(),
+          indicadores_sugeridos: inds,
+          habilidades_sugeridas: habs
+        });
+        inds.forEach(ind => indNuevos.push(`[${o.codigo}] ${ind}`));
+        habs.forEach(h => {
+          if (h && h.nombre && !habMap.has(h.nombre.trim().toLowerCase())) {
+            habMap.set(h.nombre.trim().toLowerCase(), `• ${h.nombre.trim()}: ${(h.descripcion || '').trim()}`);
+          }
+        });
+        agregados++;
+      });
+
+      if (chkAuto) {
+        if (indNuevos.length > 0) {
+          const actual = u.indicadores_evaluacion || '';
+          const unicos = indNuevos.filter(i => !actual.includes(i));
+          if (unicos.length > 0) {
+            const txt = unicos.map(i => `• ${i}`).join('\n');
+            u.indicadores_evaluacion = actual.trim() ? `${actual}\n${txt}` : txt;
+          }
+        }
+        if (habMap.size > 0 && (!u.habilidades || !u.habilidades.trim())) {
+          u.habilidades = Array.from(habMap.values()).join('\n\n');
+        }
+      }
+
+      renderizarUnidadesAcordeon();
+      guardarBorradorActual(false);
+      if (modalOAExtraNivelObj) modalOAExtraNivelObj.hide();
+      Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: `${agregados} OA(s) de otro nivel agregados`, showConfirmButton: false, timer: 2000 });
+    }
+
+    function abrirModalOAPersonalizado(uIdx) {
+      uIdxOAPers = uIdx;
+      document.getElementById('customOACodigo').value = '';
+      document.getElementById('customOACategoria').value = 'Basal';
+      document.getElementById('customOADescripcion').value = '';
+      document.getElementById('customOAIndicadores').value = '';
+      document.getElementById('customOAHabilidades').value = '';
+      if (!modalOAPersonalizadoObj) {
+        const el = document.getElementById('modalOAPersonalizado');
+        if (el) modalOAPersonalizadoObj = new bootstrap.Modal(el);
+      }
+      if (modalOAPersonalizadoObj) modalOAPersonalizadoObj.show();
+    }
+
+    function guardarOAPersonalizado(e) {
+      e.preventDefault();
+      if (uIdxOAPers === null || !planActivo?.unidades?.[uIdxOAPers]) return;
+      const codigo = document.getElementById('customOACodigo').value.trim().toUpperCase();
+      const categoria = document.getElementById('customOACategoria').value || 'Basal';
+      const descripcion = document.getElementById('customOADescripcion').value.trim();
+      if (!codigo || !descripcion) return;
+
+      const indicadores = (document.getElementById('customOAIndicadores').value || '')
+        .split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      const habilidades = (document.getElementById('customOAHabilidades').value || '')
+        .split(/\r?\n/).map(s => s.trim()).filter(Boolean).map(line => {
+          const i = line.indexOf(':');
+          return i > 0 ? { nombre: line.slice(0, i).trim(), descripcion: line.slice(i + 1).trim() } : { nombre: line, descripcion: '' };
+        });
+
+      const u = planActivo.unidades[uIdxOAPers];
+      if (!Array.isArray(u.oas_seleccionados)) u.oas_seleccionados = [];
+      u.oas_seleccionados.push({
+        id: null,
+        codigo,
+        categoria,
+        descripcion,
+        origen: 'personalizado',
+        indicadores_sugeridos: indicadores,
+        habilidades_sugeridas: habilidades
+      });
+
+      if (document.getElementById('chkCustomAutoImportar')?.checked) {
+        if (indicadores.length > 0) {
+          const actual = u.indicadores_evaluacion || '';
+          const txt = indicadores.map(i => `• [${codigo}] ${i}`).join('\n');
+          u.indicadores_evaluacion = actual.trim() ? `${actual}\n${txt}` : txt;
+        }
+        if (habilidades.length > 0) {
+          const actualH = u.habilidades || '';
+          const txtH = habilidades.map(h => `• ${h.nombre}${h.descripcion ? ': ' + h.descripcion : ''}`).join('\n\n');
+          u.habilidades = actualH.trim() ? `${actualH}\n\n${txtH}` : txtH;
+        }
+      }
+
+      renderizarUnidadesAcordeon();
+      guardarBorradorActual(false);
+      if (modalOAPersonalizadoObj) modalOAPersonalizadoObj.hide();
+      Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: `OA personalizado "${codigo}" agregado`, showConfirmButton: false, timer: 2000 });
     }
 
     function quitarOAUnidad(uIdx, idOCodigo) {

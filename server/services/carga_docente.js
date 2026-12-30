@@ -1,6 +1,7 @@
 const sqlite3 = require('sqlite3').verbose();
 const path = require('path');
 const xlsx = require('xlsx');
+const PDFDocument = require('pdfkit');
 const { CURSOS_CANONICOS, normalizarToken, stripAccents } = require('./calendario_normalizer');
 
 const dbPath = path.join(__dirname, '..', 'db', 'colegio.db');
@@ -1098,6 +1099,399 @@ async function eliminarReemplazoDocente(id) {
     return { success: true, eliminados: res.changes || 0 };
 }
 
+async function obtenerHorariosFiltrados({ anno = 2026, curso = '', profesor = '', asignatura = '' } = {}) {
+    const annoNum = parseInt(anno, 10) || 2026;
+    const rows = await queryAll(
+        'SELECT * FROM horarios WHERE (anno = ? OR (anno IS NULL AND ? = 2026)) ORDER BY curso ASC, dia ASC, CAST(bloque AS INTEGER) ASC',
+        [annoNum, annoNum]
+    );
+    const fCurso = String(curso || '').trim();
+    const fProf = String(profesor || '').trim();
+    const fAsig = String(asignatura || '').trim();
+    return rows.filter(h =>
+        (!fCurso || h.curso === fCurso) &&
+        (!fProf || h.profesor === fProf) &&
+        (!fAsig || h.asignatura === fAsig)
+    );
+}
+
+function agruparPorDiaBloque(rows) {
+    const dias = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes'];
+    const diasPref = dias.map(d => stripAccents(d).toLowerCase().slice(0, 2));
+    const maxBloque = Math.max(10, ...rows.map(r => parseInt(r.bloque, 10) || 0));
+    const bloques = Array.from({ length: maxBloque }, (_, i) => i + 1);
+    const grid = {};
+    bloques.forEach(b => {
+        grid[b] = {};
+        dias.forEach(d => { grid[b][d] = []; });
+    });
+    rows.forEach(h => {
+        const b = parseInt(h.bloque, 10);
+        if (!b || !grid[b]) return;
+        const dNorm = stripAccents(h.dia || '').toLowerCase().trim();
+        const idx = diasPref.findIndex(p => dNorm.startsWith(p));
+        if (idx >= 0) {
+            grid[b][dias[idx]].push(h);
+        }
+    });
+    return { dias, bloques, grid };
+}
+
+async function generarHorariosExcel({ anno = 2026, curso = '', profesor = '', asignatura = '' } = {}) {
+    const annoNum = parseInt(anno, 10) || 2026;
+    const rows = await obtenerHorariosFiltrados({ anno: annoNum, curso, profesor, asignatura });
+    const { dias, bloques, grid } = agruparPorDiaBloque(rows);
+
+    const wb = xlsx.utils.book_new();
+
+    const matriz = [['Bloque', ...dias]];
+    bloques.forEach(b => {
+        const fila = [b];
+        dias.forEach(d => {
+            const clases = grid[b][d] || [];
+            fila.push(clases.map(c => `${c.asignatura || ''} (${c.curso || ''}) - ${c.profesor || ''}`.trim()).join('\n'));
+        });
+        matriz.push(fila);
+    });
+    const wsMatriz = xlsx.utils.aoa_to_sheet(matriz);
+    wsMatriz['!cols'] = [{ wch: 10 }, ...dias.map(() => ({ wch: 30 }))];
+    xlsx.utils.book_append_sheet(wb, wsMatriz, 'Malla Horaria');
+
+    const detalle = rows.map(h => ({
+        Año: h.anno || annoNum,
+        Curso: h.curso || '',
+        Día: h.dia || '',
+        Bloque: parseInt(h.bloque, 10) || h.bloque || '',
+        Asignatura: h.asignatura || '',
+        Profesor: h.profesor || ''
+    }));
+    const wsDet = xlsx.utils.json_to_sheet(detalle.length ? detalle : [{ Año: annoNum, Curso: '', Día: '', Bloque: '', Asignatura: '', Profesor: '' }]);
+    wsDet['!cols'] = [{ wch: 8 }, { wch: 18 }, { wch: 13 }, { wch: 9 }, { wch: 28 }, { wch: 26 }];
+    xlsx.utils.book_append_sheet(wb, wsDet, 'Detalle Bloques');
+
+    return xlsx.write(wb, { type: 'buffer', bookType: 'xlsx' });
+}
+
+async function generarHorariosPDF({ anno = 2026, curso = '', profesor = '', asignatura = '' } = {}) {
+    const annoNum = parseInt(anno, 10) || 2026;
+    const rows = await obtenerHorariosFiltrados({ anno: annoNum, curso, profesor, asignatura });
+    const { dias, bloques, grid } = agruparPorDiaBloque(rows);
+
+    return new Promise((resolve, reject) => {
+        const doc = new PDFDocument({ layout: 'landscape', size: 'LETTER', margin: 28, bufferPages: true });
+        const chunks = [];
+        doc.on('data', c => chunks.push(c));
+        doc.on('end', () => resolve(Buffer.concat(chunks)));
+        doc.on('error', reject);
+
+        const pageW = doc.page.width - doc.page.margins.left - doc.page.margins.right;
+        const pageH = doc.page.height;
+        const left = doc.page.margins.left;
+        const bottomLimit = pageH - doc.page.margins.bottom - 14;
+        const colBloqueW = 44;
+        const colDiaW = (pageW - colBloqueW) / dias.length;
+
+        const filtros = [];
+        if (curso) filtros.push(`Curso: ${curso}`);
+        if (profesor) filtros.push(`Profesor: ${profesor}`);
+        if (asignatura) filtros.push(`Asignatura: ${asignatura}`);
+        const subtitulo = filtros.length ? filtros.join('  |  ') : 'Todos los cursos, profesores y asignaturas';
+
+        const drawHeader = () => {
+            doc.rect(left, doc.y, pageW, 44).fill('#1e293b');
+            const topY = doc.y;
+            doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(14)
+                .text(`Malla de Horarios — Año Escolar ${annoNum}`, left + 12, topY + 8, { width: pageW - 140 });
+            doc.fillColor('#cbd5e1').font('Helvetica').fontSize(8.5)
+                .text(`${subtitulo}   (${rows.length} bloques)`, left + 12, topY + 26, { width: pageW - 140 });
+            doc.fillColor('#94a3b8').font('Helvetica').fontSize(7.5)
+                .text(`Generado: ${new Date().toLocaleDateString('es-CL')}`, left + pageW - 125, topY + 16, { width: 115, align: 'right' });
+            doc.y = topY + 52;
+        };
+
+        const drawTableHead = () => {
+            const y = doc.y;
+            const hHead = 20;
+            doc.rect(left, y, colBloqueW, hHead).fill('#0f172a');
+            doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(8.5)
+                .text('Bloque', left, y + 6, { width: colBloqueW, align: 'center' });
+            dias.forEach((d, i) => {
+                const x = left + colBloqueW + i * colDiaW;
+                doc.rect(x, y, colDiaW, hHead).fill('#0f172a');
+                doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(8.5)
+                    .text(d, x, y + 6, { width: colDiaW, align: 'center' });
+            });
+            doc.y = y + hHead;
+        };
+
+        drawHeader();
+        drawTableHead();
+
+        if (rows.length === 0) {
+            doc.moveDown(1);
+            doc.fillColor('#64748b').font('Helvetica').fontSize(10)
+                .text('No hay bloques horarios registrados para los filtros seleccionados.', { align: 'center' });
+        } else {
+            const compacto = rows.length > 80;
+            const fontSize = compacto ? 5.8 : 6.8;
+            bloques.forEach(b => {
+                const textos = dias.map(d => {
+                    const clases = grid[b][d] || [];
+                    return clases.map(c => {
+                        const extra = curso ? '' : ` (${c.curso || ''})`;
+                        const profTxt = profesor ? '' : `\n${c.profesor || ''}`;
+                        return `${c.asignatura || ''}${extra}${profTxt}`.trim();
+                    }).join('\n---\n');
+                });
+
+                doc.font('Helvetica').fontSize(fontSize);
+                let maxH = 26;
+                textos.forEach(t => {
+                    if (!t) return;
+                    const th = doc.heightOfString(t, { width: colDiaW - 6, lineGap: 0.8 }) + 8;
+                    if (th > maxH) maxH = th;
+                });
+
+                if (doc.y + maxH > bottomLimit) {
+                    doc.addPage();
+                    drawTableHead();
+                }
+
+                const y = doc.y;
+                doc.rect(left, y, colBloqueW, maxH).fillAndStroke('#f1f5f9', '#cbd5e1');
+                doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(8.5)
+                    .text(String(b), left, y + (maxH - 10) / 2, { width: colBloqueW, align: 'center' });
+
+                dias.forEach((d, i) => {
+                    const x = left + colBloqueW + i * colDiaW;
+                    const txt = textos[i];
+                    doc.rect(x, y, colDiaW, maxH).fillAndStroke(txt ? '#ffffff' : '#f8fafc', '#cbd5e1');
+                    if (txt) {
+                        doc.fillColor('#1e293b').font('Helvetica').fontSize(fontSize)
+                            .text(txt, x + 3, y + 4, { width: colDiaW - 6, lineGap: 0.8 });
+                    }
+                });
+                doc.y = y + maxH;
+            });
+        }
+
+        doc.end();
+    });
+}
+
+async function obtenerCargaFiltrada({ anno = 2026, q = '', curso = '', asignatura = '' } = {}) {
+    const data = await listarCargaDocente(anno);
+    const qNorm = stripAccents(String(q || '')).toLowerCase().trim();
+    const fCurso = String(curso || '').trim();
+    const fAsig = String(asignatura || '').trim();
+    const docentes = (data.docentes || []).filter(d => {
+        const asigs = d.asignaciones || [];
+        if (fCurso && !asigs.some(a => a.curso === fCurso)) return false;
+        if (fAsig && !asigs.some(a => a.asignatura === fAsig)) return false;
+        if (qNorm) {
+            const hayDoc = stripAccents(d.docente_nombre || '').toLowerCase().includes(qNorm)
+                || stripAccents(d.docente_email || '').toLowerCase().includes(qNorm);
+            const hayAsig = asigs.some(a =>
+                stripAccents(a.curso || '').toLowerCase().includes(qNorm)
+                || stripAccents(a.asignatura || '').toLowerCase().includes(qNorm)
+            );
+            if (!hayDoc && !hayAsig) return false;
+        }
+        return true;
+    });
+    return { anno: parseInt(anno, 10) || 2026, docentes, kpis: data.kpis || {} };
+}
+
+async function generarCargaExcel({ anno = 2026, q = '', curso = '', asignatura = '' } = {}) {
+    const { anno: annoNum, docentes } = await obtenerCargaFiltrada({ anno, q, curso, asignatura });
+    const wb = xlsx.utils.book_new();
+
+    const resumenRows = docentes.map(d => ({
+        Docente: d.docente_nombre || '',
+        Email: d.docente_email || '',
+        'Horas Contrato': Number(d.horas_contrato) || 0,
+        'Clases / Sem': Number(d.total_clases_semanales) || 0,
+        'Cant. Cursos/Asig': (d.asignaciones || []).length,
+        'Cursos y Asignaturas': (d.asignaciones || []).map(a => `${a.curso} - ${a.asignatura} (${a.clases_semanales} cl.)`).join('; '),
+        'Reemplazo Activo': d.reemplazo_activo ? `${d.reemplazo_activo.reemplazante_nombre} (${d.reemplazo_activo.motivo || 'Licencia'})` : '',
+        Observaciones: d.observaciones || ''
+    }));
+    if (resumenRows.length > 0) {
+        resumenRows.push({
+            Docente: 'TOTAL',
+            Email: `${docentes.length} docentes`,
+            'Horas Contrato': docentes.reduce((s, d) => s + (Number(d.horas_contrato) || 0), 0),
+            'Clases / Sem': docentes.reduce((s, d) => s + (Number(d.total_clases_semanales) || 0), 0),
+            'Cant. Cursos/Asig': docentes.reduce((s, d) => s + (d.asignaciones || []).length, 0),
+            'Cursos y Asignaturas': '',
+            'Reemplazo Activo': '',
+            Observaciones: ''
+        });
+    }
+    const wsRes = xlsx.utils.json_to_sheet(resumenRows.length ? resumenRows : [{ Docente: '', Email: '', 'Horas Contrato': 0, 'Clases / Sem': 0 }]);
+    wsRes['!cols'] = [{ wch: 28 }, { wch: 30 }, { wch: 15 }, { wch: 13 }, { wch: 16 }, { wch: 52 }, { wch: 26 }, { wch: 24 }];
+    xlsx.utils.book_append_sheet(wb, wsRes, 'Resumen Docentes');
+
+    const detRows = [];
+    docentes.forEach(d => {
+        (d.asignaciones || []).forEach(a => {
+            detRows.push({
+                Año: annoNum,
+                Docente: d.docente_nombre || '',
+                Email: d.docente_email || '',
+                'Horas Contrato': Number(d.horas_contrato) || 0,
+                Curso: a.curso || '',
+                Asignatura: a.asignatura || '',
+                'Clases / Sem': Number(a.clases_semanales) || 0,
+                'Estado Planificación': a.estado_plan || (a.planificacion_id ? 'En edición' : 'Sin planificación')
+            });
+        });
+    });
+    const wsDet = xlsx.utils.json_to_sheet(detRows.length ? detRows : [{ Año: annoNum, Docente: '', Curso: '', Asignatura: '', 'Clases / Sem': 0 }]);
+    wsDet['!cols'] = [{ wch: 8 }, { wch: 28 }, { wch: 30 }, { wch: 15 }, { wch: 18 }, { wch: 28 }, { wch: 13 }, { wch: 20 }];
+    xlsx.utils.book_append_sheet(wb, wsDet, 'Detalle Asignaciones');
+
+    return xlsx.write(wb, { type: 'buffer', bookType: 'xlsx' });
+}
+
+async function generarCargaPDF({ anno = 2026, q = '', curso = '', asignatura = '' } = {}) {
+    const { anno: annoNum, docentes } = await obtenerCargaFiltrada({ anno, q, curso, asignatura });
+
+    const totalHoras = docentes.reduce((s, d) => s + (Number(d.horas_contrato) || 0), 0);
+    const totalClases = docentes.reduce((s, d) => s + (Number(d.total_clases_semanales) || 0), 0);
+    const totalAsigs = docentes.reduce((s, d) => s + (d.asignaciones || []).length, 0);
+
+    return new Promise((resolve, reject) => {
+        const doc = new PDFDocument({ layout: 'landscape', size: 'LETTER', margin: 28, bufferPages: true });
+        const chunks = [];
+        doc.on('data', c => chunks.push(c));
+        doc.on('end', () => resolve(Buffer.concat(chunks)));
+        doc.on('error', reject);
+
+        const pageW = doc.page.width - doc.page.margins.left - doc.page.margins.right;
+        const pageH = doc.page.height;
+        const left = doc.page.margins.left;
+        const bottomLimit = pageH - doc.page.margins.bottom - 14;
+
+        const wDoc = 195;
+        const wHoras = 72;
+        const wClases = 68;
+        const wAsig = pageW - wDoc - wHoras - wClases;
+
+        const filtros = [];
+        if (curso) filtros.push(`Curso: ${curso}`);
+        if (asignatura) filtros.push(`Asignatura: ${asignatura}`);
+        if (q) filtros.push(`Búsqueda: "${q}"`);
+        const subtitulo = filtros.length ? filtros.join('  |  ') : 'Dotación completa con carga asignada';
+
+        const drawHeader = () => {
+            const topY = doc.y;
+            doc.rect(left, topY, pageW, 46).fill('#1e293b');
+            doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(14)
+                .text(`Carga Docente — Año Escolar ${annoNum}`, left + 12, topY + 8, { width: pageW - 140 });
+            doc.fillColor('#cbd5e1').font('Helvetica').fontSize(8.5)
+                .text(subtitulo, left + 12, topY + 27, { width: pageW - 140 });
+            doc.fillColor('#94a3b8').font('Helvetica').fontSize(7.5)
+                .text(`Generado: ${new Date().toLocaleDateString('es-CL')}`, left + pageW - 125, topY + 17, { width: 115, align: 'right' });
+
+            const ky = topY + 52;
+            const kW = pageW / 4;
+            const kpis = [
+                { lbl: 'Docentes', val: String(docentes.length), color: '#2563eb' },
+                { lbl: 'Horas Contrato', val: `${totalHoras}h`, color: '#16a34a' },
+                { lbl: 'Clases Semanales', val: String(totalClases), color: '#0891b2' },
+                { lbl: 'Cursos / Asignaturas', val: String(totalAsigs), color: '#334155' }
+            ];
+            kpis.forEach((k, idx) => {
+                const x = left + idx * kW;
+                doc.rect(x + (idx > 0 ? 3 : 0), ky, kW - (idx > 0 ? 3 : 0), 30).fillAndStroke('#f8fafc', '#e2e8f0');
+                doc.fillColor(k.color).font('Helvetica-Bold').fontSize(11)
+                    .text(k.val, x + 10, ky + 4, { width: kW - 16 });
+                doc.fillColor('#64748b').font('Helvetica').fontSize(7)
+                    .text(k.lbl.toUpperCase(), x + 10, ky + 18, { width: kW - 16 });
+            });
+            doc.y = ky + 38;
+        };
+
+        const drawTableHead = () => {
+            const y = doc.y;
+            const hHead = 20;
+            const cols = [
+                { x: left, w: wDoc, t: 'Docente', a: 'left' },
+                { x: left + wDoc, w: wHoras, t: 'Horas Contr.', a: 'center' },
+                { x: left + wDoc + wHoras, w: wClases, t: 'Clases / Sem', a: 'center' },
+                { x: left + wDoc + wHoras + wClases, w: wAsig, t: 'Cursos y Asignaturas Asignadas', a: 'left' }
+            ];
+            cols.forEach(c => {
+                doc.rect(c.x, y, c.w, hHead).fill('#0f172a');
+                doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(8)
+                    .text(c.t, c.x + 6, y + 6, { width: c.w - 12, align: c.a });
+            });
+            doc.y = y + hHead;
+        };
+
+        drawHeader();
+        drawTableHead();
+
+        if (docentes.length === 0) {
+            doc.moveDown(1);
+            doc.fillColor('#64748b').font('Helvetica').fontSize(10)
+                .text('No se encontraron docentes con carga asignada para los filtros seleccionados.', { align: 'center' });
+        } else {
+            docentes.forEach((d, idx) => {
+                const infoDoc = [
+                    d.docente_nombre || '',
+                    d.docente_email || 'Sin correo vinculado',
+                    d.reemplazo_activo ? `Reemplazo: ${d.reemplazo_activo.reemplazante_nombre}` : '',
+                    d.observaciones || ''
+                ].filter(Boolean).join('\n');
+
+                const asigTxt = (d.asignaciones || []).length
+                    ? (d.asignaciones || []).map(a => `${a.curso} · ${a.asignatura} (${a.clases_semanales} cl.)`).join('   |   ')
+                    : 'Sin cursos asignados';
+
+                doc.font('Helvetica').fontSize(7.3);
+                const h1 = doc.heightOfString(infoDoc, { width: wDoc - 12, lineGap: 1 });
+                const h2 = doc.heightOfString(asigTxt, { width: wAsig - 12, lineGap: 1.2 });
+                const rowH = Math.max(26, Math.max(h1, h2) + 10);
+
+                if (doc.y + rowH > bottomLimit) {
+                    doc.addPage();
+                    drawTableHead();
+                }
+
+                const y = doc.y;
+                const bg = idx % 2 === 0 ? '#ffffff' : '#f8fafc';
+                doc.rect(left, y, wDoc, rowH).fillAndStroke(bg, '#cbd5e1');
+                doc.rect(left + wDoc, y, wHoras, rowH).fillAndStroke(bg, '#cbd5e1');
+                doc.rect(left + wDoc + wHoras, y, wClases, rowH).fillAndStroke(bg, '#cbd5e1');
+                doc.rect(left + wDoc + wHoras + wClases, y, wAsig, rowH).fillAndStroke(bg, '#cbd5e1');
+
+                doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(7.6)
+                    .text(d.docente_nombre || '', left + 6, y + 5, { width: wDoc - 12 });
+                const subDoc = [
+                    d.docente_email || 'Sin correo vinculado',
+                    d.reemplazo_activo ? `Reemplazo: ${d.reemplazo_activo.reemplazante_nombre}` : '',
+                    d.observaciones || ''
+                ].filter(Boolean).join('\n');
+                doc.fillColor('#64748b').font('Helvetica').fontSize(6.6)
+                    .text(subDoc, left + 6, y + 15, { width: wDoc - 12, lineGap: 0.8 });
+
+                doc.fillColor('#15803d').font('Helvetica-Bold').fontSize(8.2)
+                    .text(`${d.horas_contrato || 0}h`, left + wDoc, y + (rowH - 9) / 2, { width: wHoras, align: 'center' });
+                doc.fillColor('#2563eb').font('Helvetica-Bold').fontSize(8.2)
+                    .text(String(d.total_clases_semanales || 0), left + wDoc + wHoras, y + (rowH - 9) / 2, { width: wClases, align: 'center' });
+                doc.fillColor('#1e293b').font('Helvetica').fontSize(7.1)
+                    .text(asigTxt, left + wDoc + wHoras + wClases + 6, y + 5, { width: wAsig - 12, lineGap: 1.2 });
+
+                doc.y = y + rowH;
+            });
+        }
+
+        doc.end();
+    });
+}
+
 module.exports = {
     initCargaDocenteTables,
     stripAccentsUpper,
@@ -1118,5 +1512,9 @@ module.exports = {
     listarReemplazos,
     crearReemplazoDocente,
     finalizarReemplazoDocente,
-    eliminarReemplazoDocente
+    eliminarReemplazoDocente,
+    generarHorariosExcel,
+    generarHorariosPDF,
+    generarCargaExcel,
+    generarCargaPDF
 };

@@ -1627,17 +1627,47 @@ async function obtenerPlanificacionDetalle(id) {
 
     // Detectar si alguna unidad estándar (1..4) conserva OAs con ID perteneciente a otro programa curricular
     const idsOasDisponibles = new Set(oasDisponibles.map(o => Number(o.id)).filter(Boolean));
+    const idsExternosSet = new Set();
+    unidades.forEach(u => {
+        (Array.isArray(u.oas_seleccionados) ? u.oas_seleccionados : []).forEach(o => {
+            if (o && typeof o === 'object' && o.origen !== 'personalizado' && o.id) {
+                const nId = Number(o.id);
+                if (Number.isFinite(nId) && nId > 0 && !idsOasDisponibles.has(nId)) {
+                    idsExternosSet.add(nId);
+                }
+            }
+        });
+    });
+    const mapaOasExternos = new Map();
+    if (idsExternosSet.size > 0) {
+        const idsExtArr = Array.from(idsExternosSet);
+        const phExt = idsExtArr.map(() => '?').join(', ');
+        const rowsExt = await queryAll(`
+            SELECT o.id, o.plan_id, o.tipo_objetivo, o.eje_unidad, o.unidad_sugerida, o.nombre_unidad_oficial,
+                   o.codigo, o.descripcion, o.categoria, o.indicadores_sugeridos, o.habilidades_sugeridas,
+                   cp.nivel as nivel_origen, cp.asignatura as asignatura_origen
+            FROM curriculo_objetivos o
+            JOIN curriculo_planes cp ON cp.id = o.plan_id
+            WHERE o.id IN (${phExt}) AND o.activo = 1
+        `, idsExtArr);
+        rowsExt.forEach(r => {
+            try { r.indicadores_sugeridos = JSON.parse(r.indicadores_sugeridos || '[]'); } catch (e) { r.indicadores_sugeridos = []; }
+            try { r.habilidades_sugeridas = JSON.parse(r.habilidades_sugeridas || '[]'); } catch (e) { r.habilidades_sugeridas = []; }
+            mapaOasExternos.set(Number(r.id), r);
+        });
+    }
+
     plan.unidades_desalineadas_con_curriculo = Boolean(
         planCurr && idsOasDisponibles.size > 0 &&
         unidades.some(u => {
             const numU = parseNumeroUnidad(u.numero_unidad, 1);
             if (numU < 1 || numU > 4) return false;
             const oasU = Array.isArray(u.oas_seleccionados) ? u.oas_seleccionados : [];
-            return oasU.some(o => o && typeof o === 'object' && o.id && !idsOasDisponibles.has(Number(o.id)));
+            return oasU.some(o => o && typeof o === 'object' && o.origen !== 'otro_nivel' && o.origen !== 'personalizado' && o.id && !idsOasDisponibles.has(Number(o.id)));
         })
     );
 
-    // Enriquecer oas_seleccionados en cada unidad con su descripción para tooltips y precisión
+    // Enriquecer oas_seleccionados en cada unidad con su descripción, habilidades e indicadores
     unidades.forEach(u => {
         u.oas_seleccionados = (u.oas_seleccionados || []).map(o => {
             if (typeof o === 'string') {
@@ -1648,17 +1678,46 @@ async function obtenerPlanificacionDetalle(id) {
                     codigo: o,
                     descripcion: fallbackMatch ? fallbackMatch.descripcion : '',
                     categoria: fallbackMatch ? fallbackMatch.categoria : 'Basal',
-                    unidad_sugerida: fallbackMatch ? fallbackMatch.unidad_sugerida : `Unidad ${parseNumeroUnidad(u.numero_unidad, 1)}`
+                    unidad_sugerida: fallbackMatch ? fallbackMatch.unidad_sugerida : `Unidad ${parseNumeroUnidad(u.numero_unidad, 1)}`,
+                    indicadores_sugeridos: fallbackMatch && Array.isArray(fallbackMatch.indicadores_sugeridos) ? fallbackMatch.indicadores_sugeridos : [],
+                    habilidades_sugeridas: fallbackMatch && Array.isArray(fallbackMatch.habilidades_sugeridas) ? fallbackMatch.habilidades_sugeridas : []
                 };
-            } else if (typeof o === 'object') {
-                if (!o.descripcion || !o.id) {
-                    const match = oasDisponibles.find(x => (o.id && x.id === o.id) || (x.codigo === o.codigo && (!o.unidad_sugerida || x.unidad_sugerida === o.unidad_sugerida)));
-                    const fallbackMatch = match || oasDisponibles.find(x => x.codigo === o.codigo);
-                    if (fallbackMatch) {
-                        o.id = o.id || fallbackMatch.id;
-                        o.descripcion = o.descripcion || fallbackMatch.descripcion;
-                        o.categoria = o.categoria || fallbackMatch.categoria;
-                        o.unidad_sugerida = o.unidad_sugerida || fallbackMatch.unidad_sugerida;
+            } else if (typeof o === 'object' && o) {
+                if (o.origen === 'personalizado') {
+                    o.indicadores_sugeridos = Array.isArray(o.indicadores_sugeridos) ? o.indicadores_sugeridos : [];
+                    o.habilidades_sugeridas = Array.isArray(o.habilidades_sugeridas) ? o.habilidades_sugeridas : [];
+                    return o;
+                }
+                const extMatch = (o.id && mapaOasExternos.has(Number(o.id))) ? mapaOasExternos.get(Number(o.id)) : null;
+                if (extMatch) {
+                    o.descripcion = o.descripcion || extMatch.descripcion;
+                    o.categoria = o.categoria || extMatch.categoria;
+                    o.unidad_sugerida = o.unidad_sugerida || extMatch.unidad_sugerida;
+                    o.eje = o.eje || extMatch.eje_unidad;
+                    o.origen = o.origen || 'otro_nivel';
+                    o.nivel_origen = o.nivel_origen || extMatch.nivel_origen;
+                    o.asignatura_origen = o.asignatura_origen || extMatch.asignatura_origen;
+                    if (!Array.isArray(o.indicadores_sugeridos) || o.indicadores_sugeridos.length === 0) {
+                        o.indicadores_sugeridos = extMatch.indicadores_sugeridos || [];
+                    }
+                    if (!Array.isArray(o.habilidades_sugeridas) || o.habilidades_sugeridas.length === 0) {
+                        o.habilidades_sugeridas = extMatch.habilidades_sugeridas || [];
+                    }
+                    return o;
+                }
+                const match = oasDisponibles.find(x => (o.id && Number(x.id) === Number(o.id)) || (!o.id && x.codigo === o.codigo && (!o.unidad_sugerida || x.unidad_sugerida === o.unidad_sugerida)));
+                const fallbackMatch = match || (!o.id ? oasDisponibles.find(x => x.codigo === o.codigo) : null) || oasDisponibles.find(x => x.codigo === o.codigo && !o.origen);
+                if (fallbackMatch) {
+                    o.id = o.id || fallbackMatch.id;
+                    o.descripcion = o.descripcion || fallbackMatch.descripcion;
+                    o.categoria = o.categoria || fallbackMatch.categoria;
+                    o.unidad_sugerida = o.unidad_sugerida || fallbackMatch.unidad_sugerida;
+                    o.eje = o.eje || fallbackMatch.eje_unidad;
+                    if (!Array.isArray(o.indicadores_sugeridos) || o.indicadores_sugeridos.length === 0) {
+                        o.indicadores_sugeridos = Array.isArray(fallbackMatch.indicadores_sugeridos) ? fallbackMatch.indicadores_sugeridos : [];
+                    }
+                    if (!Array.isArray(o.habilidades_sugeridas) || o.habilidades_sugeridas.length === 0) {
+                        o.habilidades_sugeridas = Array.isArray(fallbackMatch.habilidades_sugeridas) ? fallbackMatch.habilidades_sugeridas : [];
                     }
                 }
                 return o;
