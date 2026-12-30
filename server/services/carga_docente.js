@@ -1215,14 +1215,22 @@ async function crearReemplazoDocente(payload = {}, usuarioActor = {}) {
         }
 
         if (pinTemp) {
+            await queryRun('ALTER TABLE usuarios ADD COLUMN acceso_sin_google INTEGER DEFAULT 0').catch(() => {});
+            await queryRun('ALTER TABLE usuarios ADD COLUMN pase_inicio DATETIME').catch(() => {});
+            await queryRun('ALTER TABLE usuarios ADD COLUMN pase_expira_en DATETIME').catch(() => {});
+            const fFin = String(payload.fecha_fin || '').trim();
+            const expIso = /^\d{4}-\d{2}-\d{2}$/.test(fFin) ? new Date(`${fFin}T23:59:59`).toISOString() : null;
             await queryRun(`
-                INSERT INTO usuarios (email, nombre, rol, activo, pin)
-                VALUES (?, ?, 'Profesor', 1, ?)
+                INSERT INTO usuarios (email, nombre, rol, activo, pin, acceso_sin_google, pase_inicio, pase_expira_en)
+                VALUES (?, ?, 'Profesor', 1, ?, 1, ?, ?)
                 ON CONFLICT(email) DO UPDATE SET
                     nombre = excluded.nombre,
                     activo = 1,
-                    pin = excluded.pin
-            `, [emailTemp, nomTemp, pinTemp]);
+                    pin = excluded.pin,
+                    acceso_sin_google = 1,
+                    pase_inicio = excluded.pase_inicio,
+                    pase_expira_en = COALESCE(excluded.pase_expira_en, usuarios.pase_expira_en)
+            `, [emailTemp, nomTemp, pinTemp, new Date().toISOString(), expIso]);
         } else {
             await queryRun(`
                 INSERT INTO usuarios (email, nombre, rol, activo)

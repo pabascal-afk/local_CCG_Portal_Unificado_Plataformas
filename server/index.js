@@ -104,6 +104,10 @@ db.serialize(() => {
   db.run("ALTER TABLE usuarios ADD COLUMN activo INTEGER DEFAULT 1", () => {});
   db.run("ALTER TABLE usuarios ADD COLUMN archivado INTEGER DEFAULT 0", () => {});
   db.run("ALTER TABLE usuarios ADD COLUMN archivado_en DATETIME", () => {});
+  db.run("ALTER TABLE usuarios ADD COLUMN acceso_sin_google INTEGER DEFAULT 0", () => {});
+  db.run("ALTER TABLE usuarios ADD COLUMN pase_inicio DATETIME", () => {});
+  db.run("ALTER TABLE usuarios ADD COLUMN pase_expira_en DATETIME", () => {});
+  db.run("ALTER TABLE usuarios ADD COLUMN pase_semanas INTEGER", () => {});
   db.run(`CREATE TABLE IF NOT EXISTS launcher_keys (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     key_code TEXT UNIQUE NOT NULL,
@@ -378,7 +382,13 @@ passport.deserializeUser((idOrUser, done) => {
   db.get("SELECT * FROM usuarios WHERE id = ?", [id], (err, row) => {
     if (err) return done(err);
     if (row) {
-      if (row.activo === 0) return done(null, false);
+      if (row.activo === 0 || row.archivado === 1) return done(null, false);
+      if (row.pase_expira_en) {
+        const expMs = new Date(row.pase_expira_en).getTime();
+        if (Number.isFinite(expMs) && expMs <= Date.now()) {
+          return done(null, false);
+        }
+      }
       return done(null, row);
     }
     if (typeof idOrUser === 'object') return done(null, idOrUser);
@@ -471,7 +481,9 @@ app.get('/api/auth/me', (req, res) => {
       esAdminBase: !!req.user.esAdminBase,
       puedeCambiarRol: !!req.user.puedeCambiarRol,
       rolesDisponibles: req.user.rolesDisponibles || [req.user.rol],
-      esVisitanteInstitucional: !!req.user.esVisitanteInstitucional
+      esVisitanteInstitucional: !!req.user.esVisitanteInstitucional,
+      acceso_sin_google: !!req.user.acceso_sin_google,
+      pase_expira_en: req.user.pase_expira_en || null
     });
   } else {
     // Para modo desarrollo sin Google OAuth (solo si no hay client ID)
@@ -544,51 +556,135 @@ app.get('/api/auth/logout', (req, res) => {
 });
 
 
-app.post('/api/auth/local', (req, res) => {
-    // 1. Verify Local Origin
-    const ip = req.ip || req.connection.remoteAddress;
-    const isLocal = ip === '::1' || ip === '127.0.0.1' || ip.includes('::ffff:127.0.0.1') || 
-                    ip.includes('192.168.') || ip.includes('10.');
-                    
-    if (!isLocal) {
-        return res.status(403).json({ error: 'Acceso denegado. Este método solo está permitido dentro de la red local física del colegio.' });
+const intentosFallidosPin = new Map();
+const MAX_INTENTOS_PIN = 6;
+const VENTANA_BLOQUEO_PIN_MS = 10 * 60 * 1000;
+
+function verificarBloqueoPin(clave) {
+    const rec = intentosFallidosPin.get(clave);
+    if (!rec) return null;
+    if (Date.now() - rec.ultimo > VENTANA_BLOQUEO_PIN_MS) {
+        intentosFallidosPin.delete(clave);
+        return null;
     }
-    
-    // 2. Validate and Authenticate User
-    const { email, pin } = req.body;
-    db.get("SELECT * FROM usuarios WHERE email = ?", [email.toLowerCase()], (err, row) => {
-        if (err || !row) return res.status(404).json({ error: 'No se encontró un usuario con ese correo en la base de datos local.' });
-        if (row.activo === 0) return res.status(403).json({ error: 'Esta cuenta de usuario está deshabilitada.' });
-        
-        if (!row.pin) {
-            return res.status(401).json({ error: 'Este usuario no tiene un PIN configurado. Ingresa primero con Google para configurarlo.' });
-        }
-        
-        if (row.pin !== pin) {
-            auditoria.registrarAuditoria({
-                req,
-                usuario: { email: email.toLowerCase(), nombre: row.nombre, rol: row.rol },
-                modulo: 'Seguridad',
-                accion: 'Fallo de Autenticación PIN',
-                nivel: 'warning',
-                descripcion: `Intento de acceso local fallido con PIN incorrecto para ${email}`
+    if (rec.conteo >= MAX_INTENTOS_PIN) {
+        const minRest = Math.max(1, Math.ceil((VENTANA_BLOQUEO_PIN_MS - (Date.now() - rec.ultimo)) / 60000));
+        return `Demasiados intentos fallidos. Intenta nuevamente en ${minRest} minuto(s).`;
+    }
+    return null;
+}
+
+function registrarFalloPin(clave) {
+    const rec = intentosFallidosPin.get(clave) || { conteo: 0, ultimo: 0 };
+    if (Date.now() - rec.ultimo > VENTANA_BLOQUEO_PIN_MS) rec.conteo = 0;
+    rec.conteo += 1;
+    rec.ultimo = Date.now();
+    intentosFallidosPin.set(clave, rec);
+}
+
+app.post('/api/auth/local', (req, res) => {
+    const ip = String(req.ip || (req.connection && req.connection.remoteAddress) || '');
+    const isLocal = ip === '::1' || ip === '127.0.0.1' || ip.includes('::ffff:127.0.0.1') ||
+                    ip.includes('192.168.') || ip.includes('10.');
+
+    const identificadorRaw = String(req.body.email || req.body.identificador || '').trim();
+    const pin = String(req.body.pin || '').trim();
+    if (!identificadorRaw || !pin) {
+        return res.status(400).json({ error: 'Ingresa tu usuario/correo y tu PIN de acceso.' });
+    }
+
+    const identLower = identificadorRaw.toLowerCase();
+    const claveRate = `${ip}|${identLower}`;
+    const msgBloq = verificarBloqueoPin(claveRate);
+    if (msgBloq) {
+        return res.status(429).json({ error: msgBloq });
+    }
+
+    db.all(
+        `SELECT * FROM usuarios
+         WHERE LOWER(TRIM(email)) = ?
+            OR LOWER(TRIM(email)) = ?
+            OR LOWER(SUBSTR(TRIM(email), 1, CASE WHEN INSTR(TRIM(email), '@') > 0 THEN INSTR(TRIM(email), '@') - 1 ELSE LENGTH(TRIM(email)) END)) = ?
+            OR LOWER(TRIM(nombre)) = ?`,
+        [identLower, `${identLower}@acceso.local`, identLower, identLower],
+        (err, rows) => {
+            if (err || !rows || rows.length === 0) {
+                registrarFalloPin(claveRate);
+                return res.status(404).json({ error: 'No se encontró un usuario registrado con ese correo o identificador.' });
+            }
+            // Priorizar coincidencia exacta de email o @acceso.local; si fue por nombre y hay ambiguos, exigir correo/usuario
+            let row = rows.find(r => String(r.email || '').trim().toLowerCase() === identLower)
+                || rows.find(r => String(r.email || '').trim().toLowerCase() === `${identLower}@acceso.local`);
+            if (!row) {
+                if (rows.length > 1) {
+                    return res.status(400).json({ error: 'Hay más de un usuario con ese identificador. Ingresa tu correo o usuario completo.' });
+                }
+                row = rows[0];
+            }
+
+            if (row.activo === 0 || row.archivado === 1) {
+                return res.status(403).json({ error: 'Esta cuenta de usuario se encuentra deshabilitada.' });
+            }
+
+            const tienePaseConfigurado = Boolean(row.pase_expira_en);
+            let paseVigente = false;
+            if (tienePaseConfigurado) {
+                const expMs = new Date(row.pase_expira_en).getTime();
+                if (Number.isFinite(expMs) && expMs <= Date.now()) {
+                    const fechaFmt = new Date(expMs).toLocaleDateString('es-CL');
+                    auditoria.registrarAuditoria({
+                        req,
+                        usuario: { email: row.email, nombre: row.nombre, rol: row.rol },
+                        modulo: 'Seguridad',
+                        accion: 'Intento con Pase Temporal Expirado',
+                        nivel: 'warning',
+                        descripcion: `Intento de acceso con pase temporal expirado (${fechaFmt}) para ${row.nombre} (${row.email})`
+                    });
+                    return res.status(403).json({ error: `Tu pase temporal expiró el ${fechaFmt}. Solicita su renovación al administrador.` });
+                }
+                paseVigente = true;
+            }
+
+            const habilitadoRemotoSinGoogle = paseVigente || Number(row.acceso_sin_google) === 1;
+            if (!habilitadoRemotoSinGoogle && !isLocal) {
+                return res.status(403).json({ error: 'Acceso denegado. Para ingresar con PIN fuera de la red del colegio debes contar con un Pase Temporal o acceso sin Google habilitado.' });
+            }
+
+            if (!row.pin) {
+                return res.status(401).json({ error: 'Este usuario no tiene un PIN configurado. Solicítalo al administrador.' });
+            }
+
+            if (String(row.pin).trim() !== pin) {
+                registrarFalloPin(claveRate);
+                auditoria.registrarAuditoria({
+                    req,
+                    usuario: { email: row.email, nombre: row.nombre, rol: row.rol },
+                    modulo: 'Seguridad',
+                    accion: 'Fallo de Autenticación PIN',
+                    nivel: 'warning',
+                    descripcion: `Intento de acceso fallido con PIN incorrecto para ${row.email}`
+                });
+                return res.status(401).json({ error: 'PIN de acceso incorrecto.' });
+            }
+
+            intentosFallidosPin.delete(claveRate);
+            req.login(row, (errLog) => {
+                if (errLog) return res.status(500).json({ error: 'Error interno de sesión.' });
+                const modoDesc = paseVigente
+                    ? `Pase Temporal vigente hasta ${new Date(row.pase_expira_en).toLocaleDateString('es-CL')}`
+                    : (Number(row.acceso_sin_google) === 1 ? 'Acceso sin Google (PIN)' : 'PIN local de emergencia');
+                auditoria.registrarAuditoria({
+                    req,
+                    usuario: row,
+                    modulo: 'Seguridad',
+                    accion: 'Inicio de Sesión PIN',
+                    nivel: 'info',
+                    descripcion: `Inicio de sesión exitoso por ${modoDesc} (${row.nombre} - ${row.email})`
+                });
+                return res.json({ success: true, redirect: obtenerRedirectSeguro(req, '/') });
             });
-            return res.status(401).json({ error: 'PIN local incorrecto.' });
         }
-        
-        req.login(row, (err) => {
-            if (err) return res.status(500).json({ error: 'Error interno de sesión.' });
-            auditoria.registrarAuditoria({
-                req,
-                usuario: row,
-                modulo: 'Seguridad',
-                accion: 'Inicio de Sesión PIN',
-                nivel: 'info',
-                descripcion: `Inicio de sesión exitoso por PIN local de emergencia (${row.nombre} - ${row.email})`
-            });
-            return res.json({ success: true, redirect: obtenerRedirectSeguro(req, '/') });
-        });
-    });
+    );
 });
 
 const crypto = require('crypto');
@@ -694,7 +790,7 @@ app.get('/api/usuarios', requireGestionUsuarios, (req, res) => {
   obtenerAnnoActivoDb(async (annoActivo) => {
     try {
       const usuarios = await new Promise((resolve, reject) => {
-        db.all("SELECT id, email, nombre, rol, activo, archivado, archivado_en, pin FROM usuarios ORDER BY nombre ASC", (err, rows) => {
+        db.all("SELECT id, email, nombre, rol, activo, archivado, archivado_en, pin, acceso_sin_google, pase_inicio, pase_expira_en, pase_semanas FROM usuarios ORDER BY nombre ASC", (err, rows) => {
           if (err) reject(err); else resolve(rows || []);
         });
       });
@@ -716,15 +812,41 @@ app.get('/api/usuarios', requireGestionUsuarios, (req, res) => {
         const resCarga = cargaData.resumenes.find(r => cargaDocenteService.coincideFilaCargaConDocente(r, em, u.nombre));
         const dets = cargaData.detalles.filter(d => cargaDocenteService.coincideFilaCargaConDocente(d, em, u.nombre));
         const totalClases = dets.reduce((acc, d) => acc + (parseInt(d.clases_semanales, 10) || 0), 0);
+        const nowMs = Date.now();
+        const expMs = u.pase_expira_en ? new Date(u.pase_expira_en).getTime() : null;
+        let paseEstado = 'ninguno';
+        let paseDiasRestantes = null;
+        if (expMs && Number.isFinite(expMs)) {
+          if (expMs > nowMs) {
+            paseEstado = 'activo';
+            paseDiasRestantes = Math.max(1, Math.ceil((expMs - nowMs) / (24 * 60 * 60 * 1000)));
+          } else {
+            paseEstado = 'expirado';
+            paseDiasRestantes = 0;
+          }
+        } else if (Number(u.acceso_sin_google) === 1) {
+          paseEstado = 'permanente';
+        }
+        const esCorreoLocal = em.endsWith('@acceso.local') || em.endsWith('.local');
+        const usuarioLogin = esCorreoLocal ? em.split('@')[0] : u.email;
+
         return {
           id: u.id,
           email: u.email,
+          usuario_login: usuarioLogin,
+          es_sin_google_local: esCorreoLocal,
           nombre: u.nombre,
           rol: u.rol,
           activo: u.activo === 0 ? 0 : 1,
           archivado: u.archivado === 1 ? 1 : 0,
           archivado_en: u.archivado_en || null,
           tiene_pin: Boolean(u.pin && String(u.pin).trim()),
+          acceso_sin_google: Number(u.acceso_sin_google) === 1 ? 1 : 0,
+          pase_inicio: u.pase_inicio || null,
+          pase_expira_en: u.pase_expira_en || null,
+          pase_semanas: u.pase_semanas || null,
+          pase_estado: paseEstado,
+          pase_dias_restantes: paseDiasRestantes,
           keys_activas: keysMap.get(em) || 0,
           horas_contrato: resCarga ? (Number(resCarga.horas_contrato) || 0) : 0,
           total_clases: totalClases,
@@ -824,25 +946,48 @@ async function propagarCambioEmailUsuario(dbConn, viejoEmailRaw, nuevoEmailRaw, 
   }
 }
 
+function slugificarIdentificadorLocal(texto) {
+  return String(texto || '')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '.')
+    .replace(/^\.+|\.+$/g, '')
+    .slice(0, 32) || 'usuario';
+}
+
+async function generarEmailLocalUnico(dbGetFn, baseRaw, excludeId = null) {
+  const baseSlug = slugificarIdentificadorLocal(baseRaw);
+  let candidato = `${baseSlug}@acceso.local`;
+  let n = 2;
+  while (true) {
+    const col = excludeId
+      ? await dbGetFn("SELECT id FROM usuarios WHERE LOWER(email) = ? AND id != ?", [candidato, excludeId])
+      : await dbGetFn("SELECT id FROM usuarios WHERE LOWER(email) = ?", [candidato]);
+    if (!col) return candidato;
+    candidato = `${baseSlug}.${n}@acceso.local`;
+    n++;
+  }
+}
+
 async function guardarOActualizarUsuarioHandler(req, res) {
   try {
     const idParam = req.params.id ? parseInt(req.params.id, 10) : (req.body.id ? parseInt(req.body.id, 10) : null);
     const emailOriginal = String(req.body.email_original || '').trim().toLowerCase();
-    const emailClean = String(req.body.email || '').trim().toLowerCase();
+    let emailClean = String(req.body.email || '').trim().toLowerCase();
     const nombreClean = String(req.body.nombre || '').trim();
     const rolClean = String(req.body.rol || 'Profesor').trim();
     const activoVal = (req.body.activo === 0 || req.body.activo === false || req.body.activo === '0') ? 0 : 1;
     const pinAccion = String(req.body.pin_accion || 'mantener').trim();
     const pinNuevo = String(req.body.pin_nuevo || '').trim();
+    const sinCuentaGoogle = Boolean(req.body.sin_cuenta_google === true || req.body.sin_cuenta_google === 1 || req.body.sin_cuenta_google === '1');
+    const paseModo = String(req.body.pase_modo || 'mantener').trim(); // 'mantener' | 'semanas' | 'permanente' | 'revocar'
+    const paseSemanas = parseFloat(req.body.pase_semanas) || 0;
 
-    if (!emailClean || !nombreClean) {
-      return res.status(400).json({ error: 'Email y nombre son obligatorios.' });
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailClean)) {
-      return res.status(400).json({ error: 'Formato de correo electrónico inválido.' });
+    if (!nombreClean) {
+      return res.status(400).json({ error: 'El nombre es obligatorio.' });
     }
     if (pinAccion === 'actualizar' && (pinNuevo.length < 4 || pinNuevo.length > 8)) {
-      return res.status(400).json({ error: 'El PIN local debe tener entre 4 y 8 caracteres.' });
+      return res.status(400).json({ error: 'El PIN debe tener entre 4 y 8 caracteres.' });
     }
 
     const dbGet = (sql, params = []) => new Promise((resolve, reject) => {
@@ -851,6 +996,14 @@ async function guardarOActualizarUsuarioHandler(req, res) {
     const dbRun = (sql, params = []) => new Promise((resolve, reject) => {
       db.run(sql, params, function(err) { err ? reject(err) : resolve(this); });
     });
+
+    if (sinCuentaGoogle && (!emailClean || !emailClean.includes('@'))) {
+      emailClean = await generarEmailLocalUnico(dbGet, emailClean || nombreClean, idParam);
+    }
+
+    if (!emailClean || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailClean)) {
+      return res.status(400).json({ error: 'Ingresa un correo electrónico válido o marca "Usuario sin cuenta Google".' });
+    }
 
     // Determinar si estamos editando un usuario existente (por id o por email_original)
     let usuarioExistente = null;
@@ -891,6 +1044,21 @@ async function guardarOActualizarUsuarioHandler(req, res) {
         await dbRun("UPDATE usuarios SET pin = ? WHERE id = ?", [pinNuevo, usuarioExistente.id]);
       } else if (pinAccion === 'limpiar') {
         await dbRun("UPDATE usuarios SET pin = NULL WHERE id = ?", [usuarioExistente.id]);
+      }
+
+      if (paseModo === 'semanas' && paseSemanas > 0) {
+        const inicioIso = new Date().toISOString();
+        const expIso = new Date(Date.now() + paseSemanas * 7 * 24 * 60 * 60 * 1000).toISOString();
+        await dbRun("UPDATE usuarios SET acceso_sin_google = 1, pase_inicio = ?, pase_expira_en = ?, pase_semanas = ? WHERE id = ?",
+          [inicioIso, expIso, paseSemanas, usuarioExistente.id]);
+      } else if (paseModo === 'permanente') {
+        await dbRun("UPDATE usuarios SET acceso_sin_google = 1, pase_inicio = COALESCE(pase_inicio, ?), pase_expira_en = NULL, pase_semanas = NULL WHERE id = ?",
+          [new Date().toISOString(), usuarioExistente.id]);
+      } else if (paseModo === 'revocar') {
+        await dbRun("UPDATE usuarios SET acceso_sin_google = 0, pase_inicio = NULL, pase_expira_en = NULL, pase_semanas = NULL WHERE id = ?",
+          [usuarioExistente.id]);
+      } else if (sinCuentaGoogle && !usuarioExistente.acceso_sin_google) {
+        await dbRun("UPDATE usuarios SET acceso_sin_google = 1 WHERE id = ?", [usuarioExistente.id]);
       }
 
       if (emailCambiado) {
@@ -938,6 +1106,16 @@ async function guardarOActualizarUsuarioHandler(req, res) {
       await dbRun("UPDATE usuarios SET pin = NULL WHERE LOWER(email) = ?", [emailClean]);
     }
 
+    if (paseModo === 'semanas' && paseSemanas > 0) {
+      const inicioIso = new Date().toISOString();
+      const expIso = new Date(Date.now() + paseSemanas * 7 * 24 * 60 * 60 * 1000).toISOString();
+      await dbRun("UPDATE usuarios SET acceso_sin_google = 1, pase_inicio = ?, pase_expira_en = ?, pase_semanas = ? WHERE LOWER(email) = ?",
+        [inicioIso, expIso, paseSemanas, emailClean]);
+    } else if (paseModo === 'permanente' || sinCuentaGoogle) {
+      await dbRun("UPDATE usuarios SET acceso_sin_google = 1, pase_inicio = ?, pase_expira_en = NULL, pase_semanas = NULL WHERE LOWER(email) = ?",
+        [new Date().toISOString(), emailClean]);
+    }
+
     auditoria.registrarAuditoria({
       req,
       modulo: 'Usuarios',
@@ -956,6 +1134,107 @@ async function guardarOActualizarUsuarioHandler(req, res) {
 
 app.post('/api/usuarios', requireGestionUsuarios, guardarOActualizarUsuarioHandler);
 app.put('/api/usuarios/:id', requireGestionUsuarios, guardarOActualizarUsuarioHandler);
+
+app.post('/api/usuarios/:id/pase-temporal', requireGestionUsuarios, async (req, res) => {
+  try {
+    const idNum = parseInt(req.params.id, 10);
+    if (!idNum) return res.status(400).json({ error: 'ID de usuario inválido.' });
+
+    const dbGet = (sql, params = []) => new Promise((resolve, reject) => {
+      db.get(sql, params, (err, row) => err ? reject(err) : resolve(row || null));
+    });
+    const dbRun = (sql, params = []) => new Promise((resolve, reject) => {
+      db.run(sql, params, function(err) { err ? reject(err) : resolve(this); });
+    });
+
+    const userRow = await dbGet("SELECT * FROM usuarios WHERE id = ?", [idNum]);
+    if (!userRow) return res.status(404).json({ error: 'Usuario no encontrado.' });
+
+    const accion = String(req.body.accion || 'otorgar').trim(); // 'otorgar' | 'permanente' | 'revocar'
+    if (accion === 'revocar') {
+      await dbRun(
+        "UPDATE usuarios SET acceso_sin_google = 0, pase_inicio = NULL, pase_expira_en = NULL, pase_semanas = NULL WHERE id = ?",
+        [idNum]
+      );
+      auditoria.registrarAuditoria({
+        req,
+        modulo: 'Usuarios',
+        accion: 'Revocar Pase Temporal',
+        nivel: 'warning',
+        entidad: 'usuarios',
+        entidad_id: userRow.email,
+        descripcion: `Pase temporal / acceso sin Google revocado para "${userRow.nombre}" (${userRow.email})`
+      });
+      return res.json({ success: true, revocado: true, message: 'Pase temporal revocado.' });
+    }
+
+    const pinInput = String(req.body.pin || '').trim();
+    let pinFinal = String(userRow.pin || '').trim();
+    if (pinInput) {
+      if (pinInput.length < 4 || pinInput.length > 8) {
+        return res.status(400).json({ error: 'El PIN debe tener entre 4 y 8 caracteres.' });
+      }
+      pinFinal = pinInput;
+    }
+    if (!pinFinal) {
+      return res.status(400).json({ error: 'Debes asignar un PIN (4 a 8 dígitos/caracteres) para habilitar el pase.' });
+    }
+
+    const inicioIso = new Date().toISOString();
+    let expIso = null;
+    let semanasVal = null;
+
+    if (accion === 'otorgar') {
+      const semNum = parseFloat(req.body.semanas);
+      if (!Number.isFinite(semNum) || semNum <= 0 || semNum > 52) {
+        return res.status(400).json({ error: 'Selecciona una duración válida (entre 1 y 52 semanas).' });
+      }
+      semanasVal = semNum;
+      expIso = new Date(Date.now() + semNum * 7 * 24 * 60 * 60 * 1000).toISOString();
+    }
+
+    await dbRun(
+      `UPDATE usuarios
+       SET pin = ?, acceso_sin_google = 1, pase_inicio = ?, pase_expira_en = ?, pase_semanas = ?, activo = 1, archivado = 0, archivado_en = NULL
+       WHERE id = ?`,
+      [pinFinal, inicioIso, expIso, semanasVal, idNum]
+    );
+
+    const emLower = String(userRow.email || '').trim().toLowerCase();
+    const usuarioLogin = (emLower.endsWith('@acceso.local') || emLower.endsWith('.local'))
+      ? emLower.split('@')[0]
+      : userRow.email;
+
+    auditoria.registrarAuditoria({
+      req,
+      modulo: 'Usuarios',
+      accion: accion === 'permanente' ? 'Habilitar Acceso PIN sin Google' : 'Otorgar Pase Temporal',
+      nivel: 'info',
+      entidad: 'usuarios',
+      entidad_id: userRow.email,
+      descripcion: accion === 'permanente'
+        ? `Acceso permanente con PIN (sin Google) habilitado para "${userRow.nombre}" (${usuarioLogin})`
+        : `Pase temporal otorgado a "${userRow.nombre}" (${usuarioLogin}) por ${semanasVal} semana(s), vigente hasta ${new Date(expIso).toLocaleDateString('es-CL')}`
+    });
+
+    return res.json({
+      success: true,
+      nombre: userRow.nombre,
+      email: userRow.email,
+      usuario_login: usuarioLogin,
+      pin_asignado: pinInput || null,
+      tiene_pin_previo: !pinInput && Boolean(userRow.pin),
+      pase_inicio: inicioIso,
+      pase_expira_en: expIso,
+      pase_semanas: semanasVal,
+      message: accion === 'permanente'
+        ? 'Acceso con PIN sin cuenta Google habilitado.'
+        : `Pase temporal activado por ${semanasVal} semana(s).`
+    });
+  } catch (e) {
+    return res.status(500).json({ error: e.message });
+  }
+});
 
 app.patch('/api/usuarios/:email/estado', requireGestionUsuarios, (req, res) => {
   const emailObj = String(req.params.email || '').trim().toLowerCase();

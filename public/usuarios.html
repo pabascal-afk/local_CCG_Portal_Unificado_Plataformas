@@ -140,9 +140,12 @@
           <label class="form-label small fw-semibold text-muted mb-1">Atributo</label>
           <select id="filtroExtraUsuarios" class="form-select form-select-sm" onchange="paginaActual = 1; renderizarUsuarios()">
             <option value="todos">Todos</option>
+            <option value="pase_activo">Con pase temporal activo</option>
+            <option value="pase_expirado">Pase temporal vencido</option>
+            <option value="sin_google">Acceso sin Google (PIN)</option>
             <option value="con_carga">Con carga docente</option>
             <option value="sin_carga">Sin carga docente</option>
-            <option value="con_pin">Con PIN local</option>
+            <option value="con_pin">Con PIN configurado</option>
             <option value="con_keys">Con Keys activas</option>
           </select>
         </div>
@@ -259,11 +262,21 @@
           <div class="modal-body">
             <input type="hidden" id="inUsuarioId">
             <input type="hidden" id="inEmailOriginal">
+            <div class="form-check form-switch mb-3 p-2 ps-5 bg-warning-subtle rounded border border-warning-subtle">
+              <input class="form-check-input" type="checkbox" id="inSinCuentaGoogle" onchange="toggleModoSinGoogleModal()">
+              <label class="form-check-label fw-semibold small" for="inSinCuentaGoogle">
+                <i class="bi bi-person-badge me-1"></i>Usuario sin cuenta Google (acceso con PIN)
+              </label>
+              <div class="small text-muted" style="font-size:0.76rem;">Permite ingresar sin cuenta @colegiocerrogrande.cl usando usuario/correo y PIN.</div>
+            </div>
             <div class="mb-3">
-              <label class="form-label small fw-bold">Email Institucional *</label>
-              <input type="email" id="inEmail" class="form-control" oninput="verificarHintCambioEmail()" required>
+              <label class="form-label small fw-bold" id="lblEmailModalUsuario">Email Institucional *</label>
+              <input type="text" id="inEmail" class="form-control" oninput="verificarHintCambioEmail()" placeholder="usuario@colegiocerrogrande.cl" required>
+              <div class="form-text small text-muted d-none mt-1" id="hintSinGoogleIdent">
+                Puedes escribir un correo personal o un nombre de usuario simple (ej: <code>juan.perez</code>), o dejarlo vacío para autogenerarlo desde el nombre.
+              </div>
               <div class="form-text small text-primary d-none mt-1" id="hintCambioEmail">
-                <i class="bi bi-arrow-repeat me-1"></i>Se actualizará el correo y se migrarán sus referencias (planificaciones, carga docente, reservas, evaluaciones y keys).
+                <i class="bi bi-arrow-repeat me-1"></i>Se actualizará el identificador y se migrarán sus referencias.
               </div>
             </div>
             <div class="mb-3">
@@ -280,13 +293,34 @@
               <div class="small text-muted">Si está desactivada, el usuario no podrá iniciar sesión.</div>
             </div>
             <div class="p-3 bg-light rounded border">
-              <label class="form-label small fw-bold mb-1"><i class="bi bi-shield-lock me-1"></i>PIN de Emergencia Local</label>
+              <label class="form-label small fw-bold mb-1"><i class="bi bi-shield-lock me-1"></i>PIN de Acceso y Pase Temporal</label>
               <select id="inPinAccion" class="form-select form-select-sm mb-2" onchange="toggleInputPinNuevo()">
                 <option value="mantener">Mantener PIN actual</option>
                 <option value="actualizar">Asignar / cambiar PIN</option>
                 <option value="limpiar">Eliminar PIN configurado</option>
               </select>
-              <input type="text" id="inPinNuevo" class="form-control form-control-sm d-none" maxlength="8" placeholder="Nuevo PIN (4 a 8 caracteres)">
+              <div class="input-group input-group-sm d-none mb-2" id="grpPinNuevo">
+                <input type="text" id="inPinNuevo" class="form-control" maxlength="8" placeholder="PIN (4 a 8 dígitos)">
+                <button class="btn btn-outline-secondary" type="button" onclick="document.getElementById('inPinNuevo').value = generarPinAleatorio()">
+                  <i class="bi bi-shuffle me-1"></i>Generar
+                </button>
+              </div>
+              <div class="row g-2 align-items-center mt-1">
+                <div class="col-7">
+                  <select id="inPaseModo" class="form-select form-select-sm" onchange="togglePaseSemanasModalUser()">
+                    <option value="mantener">Mantener vigencia de pase actual</option>
+                    <option value="semanas">Pase temporal por semanas</option>
+                    <option value="permanente">Acceso con PIN sin vencimiento</option>
+                    <option value="revocar">Revocar acceso sin Google / pase</option>
+                  </select>
+                </div>
+                <div class="col-5 d-none" id="colPaseSemanasModalUser">
+                  <div class="input-group input-group-sm">
+                    <input type="number" id="inPaseSemanas" class="form-control text-center" min="1" max="52" value="4">
+                    <span class="input-group-text">sem.</span>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
           <div class="modal-footer border-0">
@@ -615,6 +649,9 @@
         if (fEst === 'activos' && (u.activo === 0 || u.archivado === 1)) return false;
         if (fEst === 'inactivos' && (u.activo !== 0 || u.archivado === 1)) return false;
         if (fEst === 'archivados' && u.archivado !== 1) return false;
+        if (fExtra === 'pase_activo' && u.pase_estado !== 'activo') return false;
+        if (fExtra === 'pase_expirado' && u.pase_estado !== 'expirado') return false;
+        if (fExtra === 'sin_google' && !(u.acceso_sin_google === 1 || u.es_sin_google_local)) return false;
         if (fExtra === 'con_carga' && !(u.horas_contrato > 0 || u.total_clases > 0)) return false;
         if (fExtra === 'sin_carga' && (u.horas_contrato > 0 || u.total_clases > 0)) return false;
         if (fExtra === 'con_pin' && !u.tiene_pin) return false;
@@ -662,9 +699,27 @@
              </span>`
           : '<span class="text-muted small">—</span>';
 
+        let paseBadge = '';
+        if (u.pase_estado === 'activo' && u.pase_expira_en) {
+          const fExp = new Date(u.pase_expira_en).toLocaleDateString('es-CL');
+          paseBadge = `<span class="badge bg-warning-subtle text-dark border border-warning cursor-pointer" onclick="abrirModalPaseTemporalIdx(${origIdx})" title="Pase temporal activo hasta ${escHtml(fExp)} (${u.pase_semanas ? u.pase_semanas + ' sem.' : ''})">
+            <i class="bi bi-hourglass-split"></i> Pase: ${u.pase_dias_restantes}d
+          </span>`;
+        } else if (u.pase_estado === 'expirado') {
+          const fExp = u.pase_expira_en ? new Date(u.pase_expira_en).toLocaleDateString('es-CL') : '';
+          paseBadge = `<span class="badge bg-danger-subtle text-danger border border-danger-subtle cursor-pointer" onclick="abrirModalPaseTemporalIdx(${origIdx})" title="Pase temporal vencido el ${escHtml(fExp)} — clic para renovar">
+            <i class="bi bi-clock-history"></i> Vencido
+          </span>`;
+        } else if (u.pase_estado === 'permanente') {
+          paseBadge = `<span class="badge bg-info-subtle text-dark border border-info-subtle cursor-pointer" onclick="abrirModalPaseTemporalIdx(${origIdx})" title="Acceso habilitado sin cuenta Google (PIN permanente)">
+            <i class="bi bi-person-badge"></i> Sin Google
+          </span>`;
+        }
+
         const segHtml = `
           <div class="d-inline-flex gap-1 align-items-center flex-wrap justify-content-center">
-            <span class="badge ${u.tiene_pin ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-light text-muted border'}" title="${u.tiene_pin ? 'PIN local configurado' : 'Sin PIN local'}">
+            ${paseBadge}
+            <span class="badge ${u.tiene_pin ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-light text-muted border'}" title="${u.tiene_pin ? 'PIN configurado' : 'Sin PIN'}">
               <i class="bi ${u.tiene_pin ? 'bi-shield-check' : 'bi-shield'}"></i> PIN
             </span>
             <span class="badge ${u.keys_activas > 0 ? 'bg-dark text-white' : 'bg-light text-muted border'} cursor-pointer" onclick="abrirModalKeysIdx(${origIdx})" title="Gestionar Keys de lanzador">
@@ -672,13 +727,16 @@
             </span>
           </div>`;
 
+        const loginVisible = u.es_sin_google_local ? u.usuario_login : u.email;
+        const badgeLocal = u.es_sin_google_local ? ' <span class="badge bg-light text-secondary border" style="font-size:0.65rem;">usuario local</span>' : '';
+
         return `<tr class="${esActivo ? '' : 'user-inactivo'}">
           <td>
             <div class="d-flex align-items-center gap-2">
               <div class="avatar-circle" style="background:${avBg};">${escHtml(ini)}</div>
               <div>
-                <div class="fw-semibold text-dark">${escHtml(u.nombre)}</div>
-                <div class="small text-muted email-copy" onclick="copiarTexto(usuariosCache[${origIdx}].email, 'Correo copiado')" title="Clic para copiar">${escHtml(u.email)}</div>
+                <div class="fw-semibold text-dark">${escHtml(u.nombre)}${badgeLocal}</div>
+                <div class="small text-muted email-copy" onclick="copiarTexto('${escHtml(loginVisible)}', 'Usuario/correo copiado')" title="Clic para copiar usuario de acceso">${escHtml(loginVisible)}</div>
               </div>
             </div>
           </td>
@@ -694,6 +752,7 @@
                  </div>`}
           </td>
           <td class="text-end text-nowrap">
+            <button class="btn btn-sm btn-outline-warning text-dark me-1" title="Pase Temporal / Acceso con PIN sin Google" onclick="abrirModalPaseTemporalIdx(${origIdx})"><i class="bi bi-ticket-perforated"></i></button>
             <button class="btn btn-sm btn-outline-dark me-1" title="Keys y Dispositivos" onclick="abrirModalKeysIdx(${origIdx})"><i class="bi bi-key"></i></button>
             <button class="btn btn-sm btn-outline-primary me-1" title="Editar usuario" onclick="editarUsuarioIdx(${origIdx})"><i class="bi bi-pencil"></i></button>
             ${esArchivado
@@ -710,16 +769,55 @@
       renderizarUsuarios();
     }
 
+    function generarPinAleatorio() {
+      return String(Math.floor(100000 + Math.random() * 900000));
+    }
+
     function toggleInputPinNuevo() {
       const acc = document.getElementById('inPinAccion').value;
+      const grp = document.getElementById('grpPinNuevo');
       const inp = document.getElementById('inPinNuevo');
       if (acc === 'actualizar') {
-        inp.classList.remove('d-none');
+        grp.classList.remove('d-none');
         inp.required = true;
       } else {
-        inp.classList.add('d-none');
+        grp.classList.add('d-none');
         inp.required = false;
         inp.value = '';
+      }
+    }
+
+    function togglePaseSemanasModalUser() {
+      const modo = document.getElementById('inPaseModo').value;
+      document.getElementById('colPaseSemanasModalUser').classList.toggle('d-none', modo !== 'semanas');
+    }
+
+    function toggleModoSinGoogleModal() {
+      const sinG = document.getElementById('inSinCuentaGoogle').checked;
+      const inpEmail = document.getElementById('inEmail');
+      const lbl = document.getElementById('lblEmailModalUsuario');
+      const hint = document.getElementById('hintSinGoogleIdent');
+      if (sinG) {
+        lbl.innerText = 'Usuario o Correo (opcional)';
+        inpEmail.required = false;
+        inpEmail.placeholder = 'Ej: juan.perez (se autogenera si lo dejas vacío)';
+        hint.classList.remove('d-none');
+        if (!document.getElementById('inUsuarioId').value) {
+          document.getElementById('inPinAccion').value = 'actualizar';
+          toggleInputPinNuevo();
+          if (!document.getElementById('inPinNuevo').value) {
+            document.getElementById('inPinNuevo').value = generarPinAleatorio();
+          }
+          if (document.getElementById('inPaseModo').value === 'mantener') {
+            document.getElementById('inPaseModo').value = 'semanas';
+            togglePaseSemanasModalUser();
+          }
+        }
+      } else {
+        lbl.innerText = 'Email Institucional *';
+        inpEmail.required = true;
+        inpEmail.placeholder = 'usuario@colegiocerrogrande.cl';
+        hint.classList.add('d-none');
       }
     }
 
@@ -756,14 +854,19 @@
       document.getElementById('tituloModalUsuario').innerText = 'Nuevo Usuario';
       document.getElementById('inUsuarioId').value = '';
       document.getElementById('inEmailOriginal').value = '';
+      document.getElementById('inSinCuentaGoogle').checked = false;
       document.getElementById('inEmail').value = '';
       document.getElementById('inEmail').disabled = false;
       document.getElementById('inNombre').value = '';
       asegurarOpcionRolEnSelect('Profesor');
       document.getElementById('inActivo').checked = true;
       document.getElementById('inPinAccion').value = 'mantener';
+      document.getElementById('inPaseModo').value = 'mantener';
+      document.getElementById('inPaseSemanas').value = 4;
+      toggleModoSinGoogleModal();
       verificarHintCambioEmail();
       toggleInputPinNuevo();
+      togglePaseSemanasModalUser();
       modalEl.show();
     }
 
@@ -773,14 +876,19 @@
       document.getElementById('tituloModalUsuario').innerText = 'Editar Usuario';
       document.getElementById('inUsuarioId').value = u.id || '';
       document.getElementById('inEmailOriginal').value = u.email || '';
-      document.getElementById('inEmail').value = u.email || '';
+      document.getElementById('inSinCuentaGoogle').checked = Boolean(u.acceso_sin_google === 1 || u.es_sin_google_local);
+      document.getElementById('inEmail').value = u.es_sin_google_local ? u.usuario_login : (u.email || '');
       document.getElementById('inEmail').disabled = false;
       document.getElementById('inNombre').value = u.nombre || '';
       asegurarOpcionRolEnSelect(u.rol);
       document.getElementById('inActivo').checked = u.activo !== 0;
       document.getElementById('inPinAccion').value = 'mantener';
+      document.getElementById('inPaseModo').value = 'mantener';
+      document.getElementById('inPaseSemanas').value = u.pase_semanas || 4;
+      toggleModoSinGoogleModal();
       verificarHintCambioEmail();
       toggleInputPinNuevo();
+      togglePaseSemanasModalUser();
       modalEl.show();
     }
 
@@ -791,15 +899,23 @@
       btn.innerText = 'Guardando...';
       try {
         const idRaw = document.getElementById('inUsuarioId').value;
+        const sinG = document.getElementById('inSinCuentaGoogle').checked;
+        let emailVal = document.getElementById('inEmail').value.trim();
+        if (sinG && emailVal && !emailVal.includes('@')) {
+          emailVal = `${emailVal}@acceso.local`;
+        }
         const payload = {
           id: idRaw ? parseInt(idRaw, 10) : null,
           email_original: document.getElementById('inEmailOriginal').value.trim(),
-          email: document.getElementById('inEmail').value.trim(),
+          email: emailVal,
           nombre: document.getElementById('inNombre').value.trim(),
           rol: document.getElementById('inRol').value,
           activo: document.getElementById('inActivo').checked ? 1 : 0,
+          sin_cuenta_google: sinG,
           pin_accion: document.getElementById('inPinAccion').value,
-          pin_nuevo: document.getElementById('inPinNuevo').value.trim()
+          pin_nuevo: document.getElementById('inPinNuevo').value.trim(),
+          pase_modo: document.getElementById('inPaseModo').value,
+          pase_semanas: parseFloat(document.getElementById('inPaseSemanas').value) || 0
         };
         const res = await fetch('/api/usuarios', {
           method: 'POST',
@@ -809,8 +925,14 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'No se pudo guardar');
         modalEl.hide();
-        Swal.fire('Éxito', data.message || 'Guardado', 'success');
         await cargarUsuarios();
+        if (payload.pin_accion === 'actualizar' && payload.pin_nuevo && (sinG || payload.pase_modo === 'semanas' || payload.pase_modo === 'permanente')) {
+          const uSaved = usuariosCache.find(x => x.email.toLowerCase() === String(data.email || '').toLowerCase());
+          const loginId = uSaved ? (uSaved.es_sin_google_local ? uSaved.usuario_login : uSaved.email) : (data.email || emailVal);
+          mostrarCredencialesCompartir(payload.nombre, loginId, payload.pin_nuevo, uSaved ? uSaved.pase_expira_en : null);
+        } else {
+          Swal.fire('Éxito', data.message || 'Guardado', 'success');
+        }
       } catch (err) {
         Swal.fire('Error', err.message, 'error');
       } finally {
@@ -1150,6 +1272,216 @@
       await cargarLauncherKeys(filtroEmailKeys);
       await cargarUsuarios();
     }
+
+    // =========================================================
+    // PASE TEMPORAL Y ACCESO CON PIN SIN CUENTA GOOGLE
+    // =========================================================
+    let modalPaseEl = null;
+    let usuarioPaseActivo = null;
+
+    function abrirModalPaseTemporalIdx(idx) {
+      const u = usuariosCache[idx];
+      if (!u) return;
+      usuarioPaseActivo = u;
+      if (!modalPaseEl) modalPaseEl = new bootstrap.Modal(document.getElementById('modalPaseTemporal'));
+
+      const loginId = u.es_sin_google_local ? u.usuario_login : u.email;
+      document.getElementById('paseNombreUsuario').innerText = u.nombre || '';
+      document.getElementById('paseLoginUsuario').innerText = loginId || '';
+
+      const banner = document.getElementById('paseEstadoBanner');
+      const btnRevocar = document.getElementById('btnRevocarPase');
+      if (u.pase_estado === 'activo' && u.pase_expira_en) {
+        const fExp = new Date(u.pase_expira_en).toLocaleString('es-CL', { dateStyle: 'medium', timeStyle: 'short' });
+        banner.className = 'alert alert-success py-2 px-3 small mb-3';
+        banner.innerHTML = `<i class="bi bi-check-circle-fill me-1"></i><strong>Pase activo:</strong> vence el <strong>${escHtml(fExp)}</strong> (${u.pase_dias_restantes} día(s) restantes).`;
+        btnRevocar.classList.remove('d-none');
+      } else if (u.pase_estado === 'expirado') {
+        const fExp = u.pase_expira_en ? new Date(u.pase_expira_en).toLocaleDateString('es-CL') : '';
+        banner.className = 'alert alert-danger py-2 px-3 small mb-3';
+        banner.innerHTML = `<i class="bi bi-exclamation-triangle-fill me-1"></i><strong>Pase vencido</strong> el ${escHtml(fExp)}. Selecciona semanas para renovarlo.`;
+        btnRevocar.classList.remove('d-none');
+      } else if (u.pase_estado === 'permanente') {
+        banner.className = 'alert alert-info py-2 px-3 small mb-3';
+        banner.innerHTML = `<i class="bi bi-person-badge-fill me-1"></i><strong>Acceso con PIN sin vencimiento</strong> activo.`;
+        btnRevocar.classList.remove('d-none');
+      } else {
+        banner.className = 'alert alert-light border py-2 px-3 small mb-3 text-muted';
+        banner.innerHTML = `<i class="bi bi-info-circle me-1"></i>Sin pase temporal activo. Configura las semanas y un PIN para habilitar el ingreso sin cuenta Google.`;
+        btnRevocar.classList.add('d-none');
+      }
+
+      document.getElementById('paseTipoTemporal').checked = u.pase_estado !== 'permanente';
+      document.getElementById('paseTipoPermanente').checked = u.pase_estado === 'permanente';
+      document.getElementById('paseSemanasInput').value = u.pase_semanas || 4;
+      document.getElementById('pasePinInput').value = u.tiene_pin ? '' : generarPinAleatorio();
+      document.getElementById('pasePinHint').innerText = u.tiene_pin
+        ? 'Ya tiene un PIN configurado. Déjalo en blanco para mantenerlo o escribe/genera uno nuevo.'
+        : 'Se generó un PIN de 6 dígitos (puedes editarlo entre 4 y 8 caracteres).';
+
+      actualizarVistaDuracionPase();
+      modalPaseEl.show();
+    }
+
+    function seleccionarPresetSemanas(n) {
+      document.getElementById('paseTipoTemporal').checked = true;
+      document.getElementById('paseSemanasInput').value = n;
+      actualizarVistaDuracionPase();
+    }
+
+    function actualizarVistaDuracionPase() {
+      const esTemp = document.getElementById('paseTipoTemporal').checked;
+      document.getElementById('bloqueSemanasPase').classList.toggle('d-none', !esTemp);
+      if (esTemp) {
+        const sem = Math.max(1, Math.min(52, parseFloat(document.getElementById('paseSemanasInput').value) || 1));
+        const fechaFin = new Date(Date.now() + sem * 7 * 24 * 60 * 60 * 1000);
+        document.getElementById('pasePreviewVencimiento').innerText =
+          `Vigente hasta el ${fechaFin.toLocaleDateString('es-CL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} (${Math.round(sem * 7)} días).`;
+      }
+    }
+
+    async function guardarPaseTemporal(e) {
+      e.preventDefault();
+      if (!usuarioPaseActivo) return;
+      const esTemp = document.getElementById('paseTipoTemporal').checked;
+      const semanas = parseFloat(document.getElementById('paseSemanasInput').value) || 1;
+      const pin = document.getElementById('pasePinInput').value.trim();
+
+      const res = await fetch(`/api/usuarios/${usuarioPaseActivo.id}/pase-temporal`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          accion: esTemp ? 'otorgar' : 'permanente',
+          semanas,
+          pin
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) return Swal.fire('Error', data.error || 'No se pudo guardar el pase', 'error');
+
+      modalPaseEl.hide();
+      await cargarUsuarios();
+      mostrarCredencialesCompartir(data.nombre, data.usuario_login, data.pin_asignado, data.pase_expira_en);
+    }
+
+    async function revocarPaseTemporalActual() {
+      if (!usuarioPaseActivo) return;
+      const conf = await Swal.fire({
+        title: '¿Revocar pase / acceso sin Google?',
+        text: `${usuarioPaseActivo.nombre} ya no podrá ingresar con PIN fuera de la red local.`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#dc3545',
+        confirmButtonText: 'Sí, revocar',
+        cancelButtonText: 'Cancelar'
+      });
+      if (!conf.isConfirmed) return;
+      const res = await fetch(`/api/usuarios/${usuarioPaseActivo.id}/pase-temporal`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ accion: 'revocar' })
+      });
+      const data = await res.json();
+      if (!res.ok) return Swal.fire('Error', data.error || 'No se pudo revocar', 'error');
+      modalPaseEl.hide();
+      await cargarUsuarios();
+      Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'Pase revocado', showConfirmButton: false, timer: 1800 });
+    }
+
+    function mostrarCredencialesCompartir(nombre, usuarioLogin, pinMostrado, paseExpiraEn) {
+      const linkAcceso = `${window.location.origin}/login.html?modo=pin&user=${encodeURIComponent(usuarioLogin)}`;
+      const vigTxt = paseExpiraEn
+        ? `Vigente hasta: ${new Date(paseExpiraEn).toLocaleDateString('es-CL')}`
+        : 'Vigencia: Permanente';
+      const resumenTexto = [
+        `Acceso Plataforma — ${nombre}`,
+        `Enlace: ${linkAcceso}`,
+        `Usuario: ${usuarioLogin}`,
+        pinMostrado ? `PIN: ${pinMostrado}` : 'PIN: (se mantiene tu PIN actual)',
+        vigTxt
+      ].join('\n');
+
+      Swal.fire({
+        icon: 'success',
+        title: 'Pase Habilitado',
+        html: `
+          <div class="text-start bg-light border rounded p-3 small font-monospace" style="white-space: pre-wrap;">${escHtml(resumenTexto)}</div>
+        `,
+        showCancelButton: true,
+        confirmButtonText: '<i class="bi bi-clipboard-check me-1"></i> Copiar datos de acceso',
+        cancelButtonText: 'Cerrar'
+      }).then(r => {
+        if (r.isConfirmed) copiarTexto(resumenTexto, 'Datos de acceso copiados');
+      });
+    }
   </script>
+
+  <!-- Modal Pase Temporal / Acceso con PIN sin Google -->
+  <div class="modal fade" id="modalPaseTemporal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content shadow">
+        <div class="modal-header bg-warning text-dark border-0">
+          <h5 class="modal-title fw-bold"><i class="bi bi-ticket-perforated me-2"></i>Pase Temporal con PIN</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <form onsubmit="guardarPaseTemporal(event)">
+          <div class="modal-body">
+            <div class="mb-2">
+              <div class="fw-bold text-dark" id="paseNombreUsuario"></div>
+              <div class="small text-muted">Usuario de ingreso: <code id="paseLoginUsuario" class="fw-bold"></code></div>
+            </div>
+
+            <div id="paseEstadoBanner"></div>
+
+            <label class="form-label small fw-bold mb-1">Tipo de vigencia</label>
+            <div class="btn-group btn-group-sm w-100 mb-3" role="group">
+              <input type="radio" class="btn-check" name="paseTipo" id="paseTipoTemporal" checked onchange="actualizarVistaDuracionPase()">
+              <label class="btn btn-outline-dark fw-semibold" for="paseTipoTemporal"><i class="bi bi-calendar-week me-1"></i>Por cantidad de semanas</label>
+              <input type="radio" class="btn-check" name="paseTipo" id="paseTipoPermanente" onchange="actualizarVistaDuracionPase()">
+              <label class="btn btn-outline-dark fw-semibold" for="paseTipoPermanente"><i class="bi bi-infinity me-1"></i>Sin vencimiento</label>
+            </div>
+
+            <div id="bloqueSemanasPase" class="mb-3 p-3 bg-light rounded border">
+              <label class="form-label small fw-bold mb-2">Duración del pase (semanas)</label>
+              <div class="d-flex flex-wrap gap-1 mb-2">
+                <button type="button" class="btn btn-xs btn-outline-secondary btn-sm py-0 px-2" onclick="seleccionarPresetSemanas(1)">1 sem.</button>
+                <button type="button" class="btn btn-xs btn-outline-secondary btn-sm py-0 px-2" onclick="seleccionarPresetSemanas(2)">2 sem.</button>
+                <button type="button" class="btn btn-xs btn-outline-secondary btn-sm py-0 px-2" onclick="seleccionarPresetSemanas(4)">4 sem.</button>
+                <button type="button" class="btn btn-xs btn-outline-secondary btn-sm py-0 px-2" onclick="seleccionarPresetSemanas(8)">8 sem.</button>
+                <button type="button" class="btn btn-xs btn-outline-secondary btn-sm py-0 px-2" onclick="seleccionarPresetSemanas(12)">12 sem.</button>
+              </div>
+              <div class="input-group input-group-sm mb-2" style="max-width: 200px;">
+                <input type="number" id="paseSemanasInput" class="form-control fw-bold text-center" min="1" max="52" step="1" value="4" oninput="actualizarVistaDuracionPase()">
+                <span class="input-group-text">semana(s)</span>
+              </div>
+              <div class="small text-primary fw-semibold" id="pasePreviewVencimiento"></div>
+            </div>
+
+            <div class="mb-1">
+              <label class="form-label small fw-bold mb-1"><i class="bi bi-key-fill me-1"></i>PIN de Acceso (4 a 8 caracteres)</label>
+              <div class="input-group input-group-sm">
+                <input type="text" id="pasePinInput" class="form-control font-monospace fw-bold" maxlength="8" placeholder="Ej: 482915">
+                <button class="btn btn-outline-secondary" type="button" onclick="document.getElementById('pasePinInput').value = generarPinAleatorio()">
+                  <i class="bi bi-shuffle me-1"></i>Generar PIN
+                </button>
+              </div>
+              <div class="form-text small" id="pasePinHint"></div>
+            </div>
+          </div>
+          <div class="modal-footer d-flex justify-content-between border-0">
+            <button type="button" class="btn btn-sm btn-outline-danger d-none" id="btnRevocarPase" onclick="revocarPaseTemporalActual()">
+              <i class="bi bi-x-circle me-1"></i>Revocar Pase
+            </button>
+            <div class="d-flex gap-2 ms-auto">
+              <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+              <button type="submit" class="btn btn-warning text-dark fw-bold px-3">
+                <i class="bi bi-check-lg me-1"></i>Activar Pase
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
 </body>
 </html>

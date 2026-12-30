@@ -573,6 +573,9 @@ function encolarCorreo({ destinatario, asunto, cuerpo_html, cuerpo_texto, adjunt
         if (!destinatario) {
             return reject(new Error("Destinatario de correo requerido."));
         }
+        if (String(destinatario).trim().toLowerCase().endsWith('.local')) {
+            return resolve(null);
+        }
 
         const database = getDb();
         const adjuntosStr = typeof adjuntos === 'string' ? adjuntos : JSON.stringify(adjuntos);

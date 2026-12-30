@@ -2,40 +2,67 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Acceso - Plataforma</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 </head>
-<body class="bg-light d-flex align-items-center justify-content-center" style="height: 100vh;">
-    <div class="card shadow" style="width: 100%; max-width: 400px;">
-        <div class="card-body p-5 text-center">
-            <h4 class="fw-bold mb-4">Plataforma Unificada</h4>
-            
-            <button onclick="loginGoogle()" class="btn btn-outline-dark w-100 mb-4 py-2 d-flex align-items-center justify-content-center gap-2">
+<body class="bg-light d-flex align-items-center justify-content-center p-3" style="min-height: 100vh;">
+    <div class="card shadow border-0 rounded-4" style="width: 100%; max-width: 410px;">
+        <div class="card-body p-4 p-sm-5 text-center">
+            <h4 class="fw-bold mb-1">Plataforma Unificada</h4>
+            <p class="text-muted small mb-4">Inicia sesión con tu cuenta institucional o tu Pase con PIN</p>
+
+            <button onclick="loginGoogle()" class="btn btn-outline-dark w-100 mb-3 py-2 d-flex align-items-center justify-content-center gap-2 fw-semibold">
                 <img src="https://upload.wikimedia.org/wikipedia/commons/c/c1/Google_%22G%22_logo.svg" width="20" alt="Google">
                 Ingresar con cuenta Google
             </button>
 
-            <hr class="text-secondary">
+            <div class="d-flex align-items-center my-3">
+                <hr class="flex-grow-1 text-secondary m-0">
+                <span class="px-2 small text-muted">o acceso con PIN</span>
+                <hr class="flex-grow-1 text-secondary m-0">
+            </div>
 
-            <button class="btn btn-link text-muted text-decoration-none small w-100" onclick="document.getElementById('local-form').classList.toggle('d-none')">
-                ¿Sin conexión a internet? Acceso Local
+            <button type="button" id="btnTogglePin" class="btn btn-outline-primary btn-sm w-100 fw-semibold" onclick="mostrarFormularioPin()">
+                <i class="bi bi-ticket-perforated me-1"></i> Ingresar con Pase Temporal / PIN
             </button>
 
             <form id="local-form" class="d-none mt-3 text-start">
-                <div class="mb-3">
-                    <label class="form-label small fw-bold">Correo Institucional</label>
-                    <input type="email" id="email" class="form-control" placeholder="usuario@colegio.edu" required>
+                <div class="mb-2">
+                    <label class="form-label small fw-bold mb-1">Usuario o Correo</label>
+                    <input type="text" id="email" class="form-control" placeholder="ej: juan.perez o correo@..." autocomplete="username" required>
                 </div>
                 <div class="mb-3">
-                    <label class="form-label small fw-bold">PIN Maestro</label>
-                    <input type="password" id="pin" class="form-control" required>
+                    <label class="form-label small fw-bold mb-1">PIN de Acceso</label>
+                    <input type="password" id="pin" class="form-control" placeholder="••••••" autocomplete="current-password" required>
                 </div>
-                <button type="submit" class="btn btn-secondary w-100">Ingreso de Emergencia</button>
+                <button type="submit" id="btnSubmitPin" class="btn btn-primary w-100 fw-semibold">
+                    <i class="bi bi-box-arrow-in-right me-1"></i> Ingresar con PIN
+                </button>
             </form>
         </div>
     </div>
     <script>
+        function mostrarFormularioPin() {
+            const f = document.getElementById('local-form');
+            f.classList.toggle('d-none');
+            if (!f.classList.contains('d-none')) {
+                document.getElementById('email').focus();
+            }
+        }
+
+        (function initModoPin() {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('modo') === 'pin' || params.get('user')) {
+                document.getElementById('local-form').classList.remove('d-none');
+                if (params.get('user')) {
+                    document.getElementById('email').value = params.get('user');
+                    document.getElementById('pin').focus();
+                }
+            }
+        })();
 
         async function loginGoogle() {
             try {
@@ -48,19 +75,31 @@
                 const currentUrl = window.location.origin;
                 window.location.href = data.url + "?returnUrl=" + encodeURIComponent(currentUrl);
             } catch(e) {
-                Swal.fire('Error', 'No se pudo conectar al servidor local', 'error');
+                Swal.fire('Error', 'No se pudo conectar al servidor', 'error');
             }
         }
+
         document.getElementById('local-form').onsubmit = async function(e) {
             e.preventDefault();
-            const res = await fetch('/api/auth/local', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({ email: document.getElementById('email').value, pin: document.getElementById('pin').value })
-            });
-            const data = await res.json();
-            if (data.error) Swal.fire('Error', data.error, 'error');
-            else window.location.href = data.redirect;
+            const btn = document.getElementById('btnSubmitPin');
+            btn.disabled = true;
+            try {
+                const res = await fetch('/api/auth/local', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        email: document.getElementById('email').value.trim(),
+                        pin: document.getElementById('pin').value.trim()
+                    })
+                });
+                const data = await res.json();
+                if (data.error) Swal.fire('Acceso no autorizado', data.error, 'error');
+                else window.location.href = data.redirect || '/';
+            } catch (err) {
+                Swal.fire('Error', 'No se pudo conectar con el servidor.', 'error');
+            } finally {
+                btn.disabled = false;
+            }
         };
     </script>
 </body>

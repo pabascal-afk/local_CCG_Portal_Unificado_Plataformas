@@ -8,7 +8,7 @@
 const path = require('path');
 const xlsx = require('xlsx');
 
-const CURRICULO_SEED_VERSION = '2026.14-MINEDUC-PARVULARIA-BCEP';
+const CURRICULO_SEED_VERSION = '2026.15-MINEDUC-LE2M-OFICIAL';
 
 const {
   obtenerHabilidadesOficiales: obtenerHabilidadesMapper,
