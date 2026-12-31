@@ -8,7 +8,7 @@
 const path = require('path');
 const xlsx = require('xlsx');
 
-const CURRICULO_SEED_VERSION = '2026.18-MINEDUC-CHPR-3Y4M';
+const CURRICULO_SEED_VERSION = '2026.19-PLAN-PROPIO-ED-FISICA-3Y4M';
 
 const {
   obtenerHabilidadesOficiales: obtenerHabilidadesMapper,
@@ -33,6 +33,7 @@ const DIFERENCIADOS_HUM_ARTES = extraerArregloCurriculo(require('./curriculo_dat
 const parvulariaMod = require('./curriculo_data/educacion_parvularia');
 const EDUCACION_PARVULARIA_CURRICULO = extraerArregloCurriculo(parvulariaMod, 'EDUCACION_PARVULARIA_CURRICULO');
 const OATS_TRANSVERSALES_BCEP_KINDER = Array.isArray(parvulariaMod.OATS_TRANSVERSALES_BCEP_KINDER) ? parvulariaMod.OATS_TRANSVERSALES_BCEP_KINDER : [];
+const PLANES_PROPIOS_INSTITUCIONALES = extraerArregloCurriculo(require('./curriculo_data/planes_propios_institucionales'), 'PLANES_PROPIOS_INSTITUCIONALES');
 
 // -------------------------------------------------------------
 // HABILIDADES OFICIALES MINEDUC POR ASIGNATURA, NIVEL Y OA
@@ -112,6 +113,7 @@ function obtenerCatalogoMineducCompleto() {
   delete require.cache[require.resolve('./curriculo_data/diferenciados_mat_cien')];
   delete require.cache[require.resolve('./curriculo_data/diferenciados_hum_artes')];
   delete require.cache[require.resolve('./curriculo_data/educacion_parvularia')];
+  delete require.cache[require.resolve('./curriculo_data/planes_propios_institucionales')];
 
   const L = extraerArregloCurriculo(require('./curriculo_data/lenguaje'), 'LENGUAJE_CURRICULO');
   const M = extraerArregloCurriculo(require('./curriculo_data/matematica'), 'MATEMATICA_CURRICULO');
@@ -122,8 +124,9 @@ function obtenerCatalogoMineducCompleto() {
   const DMC = extraerArregloCurriculo(require('./curriculo_data/diferenciados_mat_cien'), 'DIFERENCIADOS_MAT_CIEN');
   const DHA = extraerArregloCurriculo(require('./curriculo_data/diferenciados_hum_artes'), 'DIFERENCIADOS_HUM_ARTES');
   const EP = extraerArregloCurriculo(require('./curriculo_data/educacion_parvularia'), 'EDUCACION_PARVULARIA_CURRICULO');
+  const PPI = extraerArregloCurriculo(require('./curriculo_data/planes_propios_institucionales'), 'PLANES_PROPIOS_INSTITUCIONALES');
 
-  return [...EP, ...L, ...M, ...C, ...H, ...I, ...E, ...DMC, ...DHA];
+  return [...EP, ...L, ...M, ...C, ...H, ...I, ...E, ...DMC, ...DHA, ...PPI];
 }
 
 // Catálogo inicial exportado
@@ -136,7 +139,8 @@ const CATALOGO_MINEDUC_COMPLETO = [
   ...INGLES_CURRICULO,
   ...ESPECIALIDADES_CURRICULO,
   ...DIFERENCIADOS_MAT_CIEN,
-  ...DIFERENCIADOS_HUM_ARTES
+  ...DIFERENCIADOS_HUM_ARTES,
+  ...PLANES_PROPIOS_INSTITUCIONALES
 ];
 
 function esNivelParvularia(nivelOCurso) {
@@ -342,7 +346,11 @@ function normalizarNombreAsignatura(asig, nivel = '') {
   // Artes, Música, Educación Física
   if (clean === 'ARTES MUSICALES' || clean === 'EDUCACION MUSICAL' || clean === 'MUSICA') return 'MUSICA';
   if (clean === 'ARTES' || clean === 'ARTES PLASTICAS' || clean === 'ARTES VISUALES') return 'ARTES VISUALES';
-  if (clean === 'EDUCACION FISICA' || clean === 'EDUCACION FISICA Y SALUD') return 'EDUCACION FISICA Y SALUD';
+  if (clean === 'EDUCACION FISICA' || clean === 'EDUCACION FISICA Y SALUD' ||
+      clean === 'ED. FISICA' || clean === 'ED FISICA' ||
+      clean === 'ED. FISICA Y SALUD' || clean === 'ED FISICA Y SALUD') {
+    return 'EDUCACION FISICA Y SALUD';
+  }
 
   return clean;
 }
@@ -394,6 +402,7 @@ function inicializarCurriculo(db, callback, { forzarActualizacion = false, ignor
     // 1. Asegurar columnas en las tablas
     db.run("ALTER TABLE curriculo_planes ADD COLUMN habilidades_sugeridas TEXT DEFAULT '[]'", () => {});
     db.run("ALTER TABLE curriculo_planes ADD COLUMN unidades_oficiales TEXT DEFAULT '[]'", () => {});
+    db.run("ALTER TABLE curriculo_planes ADD COLUMN excluir_oas_mineduc INTEGER DEFAULT 0", () => {});
     db.run("ALTER TABLE curriculo_objetivos ADD COLUMN unidad_sugerida TEXT DEFAULT 'Unidad 1'", () => {});
     db.run("ALTER TABLE curriculo_objetivos ADD COLUMN nombre_unidad_oficial TEXT DEFAULT ''", () => {});
     db.run("ALTER TABLE curriculo_objetivos ADD COLUMN habilidades_sugeridas TEXT DEFAULT '[]'", () => {});
@@ -424,20 +433,25 @@ function inicializarCurriculo(db, callback, { forzarActualizacion = false, ignor
 
         console.log(`[CURRICULO] Actualizando catálogo oficial MINEDUC ${anioActual} (v${CURRICULO_SEED_VERSION}, ${catalogoActual.length} OAs)...`);
 
-        // Agrupar catálogo por (nivel, asignatura) normalizados
+        // Agrupar catálogo por (nivel, asignatura, tipo) normalizados
         const planesAgrupados = {};
         for (const item of catalogoActual) {
           const nivNorm = normalizarNivel(item.nivel);
-          const asigNorm = normalizarNombreAsignatura(item.asignatura);
-          const key = `${nivNorm}___${asigNorm}`;
+          const asigNorm = normalizarNombreAsignatura(item.asignatura, nivNorm);
+          const tipoPlanItem = item.tipo_plan === 'PROPIO' ? 'PROPIO' : 'MINEDUC';
+          const key = `${nivNorm}___${asigNorm}___${tipoPlanItem}`;
           if (!planesAgrupados[key]) {
             planesAgrupados[key] = {
               nivel: nivNorm,
               asignatura: asigNorm,
-              tipo: 'MINEDUC',
+              tipo: tipoPlanItem,
+              excluir_oas_mineduc: item.excluir_oas_mineduc ? 1 : 0,
+              descripcion_plan: item.descripcion_plan || '',
               habilidades: [],
               objetivos: []
             };
+          } else if (item.excluir_oas_mineduc) {
+            planesAgrupados[key].excluir_oas_mineduc = 1;
           }
           planesAgrupados[key].objetivos.push(item);
         }
@@ -456,23 +470,27 @@ function inicializarCurriculo(db, callback, { forzarActualizacion = false, ignor
         function procesarSiguientePlan(idx) {
           if (idx >= keys.length) {
             db.run("INSERT OR REPLACE INTO config_global (clave, valor) VALUES ('curriculo_seed_version', ?)", [CURRICULO_SEED_VERSION], () => {
-              console.log(`[CURRICULO] Sincronización completada: ${planesProcesados} planes y ${oasProcesados} OAs oficiales con nombres de Unidad, Habilidades e Indicadores.`);
+              console.log(`[CURRICULO] Sincronización completada: ${planesProcesados} planes y ${oasProcesados} OAs oficiales/propios con nombres de Unidad, Habilidades e Indicadores.`);
               if (callback) callback(null);
             });
             return;
           }
 
           const planData = planesAgrupados[keys[idx]];
+          const tipoPlan = planData.tipo || 'MINEDUC';
+          const excluyeVal = planData.excluir_oas_mineduc ? 1 : 0;
           const habsJson = JSON.stringify(planData.habilidades || []);
           const unidadesOficialesArr = construirUnidadesOficialesPlan(planData.objetivos);
           const unidadesJson = JSON.stringify(unidadesOficialesArr);
-          const desc = `Programa de Estudio Oficial MINEDUC ${planData.asignatura} - ${planData.nivel}`;
+          const desc = planData.descripcion_plan || (tipoPlan === 'PROPIO'
+            ? `Plan Propio ${planData.asignatura} - ${planData.nivel}`
+            : `Programa de Estudio Oficial MINEDUC ${planData.asignatura} - ${planData.nivel}`);
 
           // Buscar si el plan ya existe (incluyendo variantes sin tilde) para preservar su ID
           const nivSinTilde = planData.nivel.toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
           db.all(
-            `SELECT id, nivel FROM curriculo_planes WHERE anio = ? AND tipo = 'MINEDUC' AND (nivel = ? OR nivel = ?) AND asignatura = ? ORDER BY id ASC`,
-            [anioActual, planData.nivel, nivSinTilde, planData.asignatura],
+            `SELECT id, nivel FROM curriculo_planes WHERE anio = ? AND tipo = ? AND (nivel = ? OR nivel = ?) AND asignatura = ? ORDER BY id ASC`,
+            [anioActual, tipoPlan, planData.nivel, nivSinTilde, planData.asignatura],
             (errFind, existingPlans) => {
               if (errFind) {
                 console.error("[CURRICULO] Error buscando plan:", errFind);
@@ -491,8 +509,8 @@ function inicializarCurriculo(db, callback, { forzarActualizacion = false, ignor
                   });
                 }
                 db.run(
-                  `UPDATE curriculo_planes SET nivel = ?, asignatura = ?, descripcion = ?, habilidades_sugeridas = ?, unidades_oficiales = ?, activo = 1, actualizado_en = CURRENT_TIMESTAMP WHERE id = ?`,
-                  [planData.nivel, planData.asignatura, desc, habsJson, unidadesJson, planId],
+                  `UPDATE curriculo_planes SET nivel = ?, asignatura = ?, descripcion = ?, habilidades_sugeridas = ?, unidades_oficiales = ?, excluir_oas_mineduc = ?, activo = 1, actualizado_en = CURRENT_TIMESTAMP WHERE id = ?`,
+                  [planData.nivel, planData.asignatura, desc, habsJson, unidadesJson, excluyeVal, planId],
                   () => {
                     planesProcesados++;
                     sincronizarObjetivosPlan(planId, planData.objetivos, () => procesarSiguientePlan(idx + 1));
@@ -500,8 +518,8 @@ function inicializarCurriculo(db, callback, { forzarActualizacion = false, ignor
                 );
               } else {
                 db.run(
-                  `INSERT INTO curriculo_planes (anio, tipo, nivel, asignatura, descripcion, habilidades_sugeridas, unidades_oficiales, activo) VALUES (?, 'MINEDUC', ?, ?, ?, ?, ?, 1)`,
-                  [anioActual, planData.nivel, planData.asignatura, desc, habsJson, unidadesJson],
+                  `INSERT INTO curriculo_planes (anio, tipo, nivel, asignatura, descripcion, habilidades_sugeridas, unidades_oficiales, excluir_oas_mineduc, activo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+                  [anioActual, tipoPlan, planData.nivel, planData.asignatura, desc, habsJson, unidadesJson, excluyeVal],
                   function (errIns) {
                     if (errIns) {
                       console.error("[CURRICULO] Error insertando plan:", errIns);
