@@ -4313,10 +4313,14 @@
                       if (!av.total_semanas) return '';
                       const pct = av.avance_semanal_pct || 0;
                       const barCls = pct >= 100 ? 'bg-success' : (pct >= 50 ? 'bg-primary' : 'bg-warning');
+                      const esAvanceCompartido = Boolean(a.es_vinculado || (Array.isArray(a.cursos_vinculados) && a.cursos_vinculados.length > 0));
                       return `
                         <div class="mb-2 p-2 rounded bg-light border" style="font-size: 0.72rem;">
-                          <div class="d-flex justify-content-between mb-1">
-                            <span class="fw-semibold text-secondary">Avance semanal (${av.semanas_completas || 0}/${av.total_semanas} sem.)</span>
+                          <div class="d-flex justify-content-between align-items-center mb-1">
+                            <span class="fw-semibold text-secondary">
+                              Avance semanal (${av.semanas_completas || 0}/${av.total_semanas} sem.)
+                              ${esAvanceCompartido ? '<i class="bi bi-link-45deg text-info ms-1" title="Porcentaje de avance compartido entre cursos vinculados"></i>' : ''}
+                            </span>
                             <span class="fw-bold ${pct >= 100 ? 'text-success' : 'text-dark'}">${pct}%</span>
                           </div>
                           <div class="progress mb-1" style="height: 5px;">
@@ -5807,25 +5811,31 @@
       let semanasCompletas = 0;
 
       const semanasDetalle = semanas.map((s, sIdx) => {
-        const clases = (s && Array.isArray(s.clases)) ? s.clases : [];
+        const clases = [];
+        if (s && Array.isArray(s.clases)) s.clases.forEach(cl => { if (cl) clases.push(cl); });
+        if (s && s.clases_por_curso && typeof s.clases_por_curso === 'object') {
+          Object.values(s.clases_por_curso).forEach(arr => {
+            if (Array.isArray(arr)) arr.forEach(cl => { if (cl) clases.push(cl); });
+          });
+        }
         const okTema = Boolean(
           s && (
             (s.tema && String(s.tema).trim()) ||
-            (s.dividir_clases && clases.some(cl => cl && cl.actividades && String(cl.actividades).trim()))
+            clases.some(cl => cl && cl.actividades && String(cl.actividades).trim())
           )
         );
         const okOas = Boolean(
           s && (
             (Array.isArray(s.oas_semana) && s.oas_semana.length > 0) ||
-            (s.actividades_formativas && /OA\s*\d+/i.test(String(s.actividades_formativas))) ||
-            (s.dividir_clases && clases.some(cl => cl && Array.isArray(cl.oas_tags) && cl.oas_tags.length > 0))
+            (s.actividades_formativas && /\bOA\s*(?:\d+|[a-z])\b/i.test(String(s.actividades_formativas))) ||
+            clases.some(cl => cl && Array.isArray(cl.oas_tags) && cl.oas_tags.length > 0)
           )
         );
         const okDua = Boolean(
           s && (
             (Array.isArray(s.tags) && s.tags.length > 0) ||
             (s.dua_adecuaciones && String(s.dua_adecuaciones).trim()) ||
-            (s.dividir_clases && clases.some(cl => cl && ((Array.isArray(cl.dua_tags) && cl.dua_tags.length > 0) || (cl.dua && String(cl.dua).trim()))))
+            clases.some(cl => cl && ((Array.isArray(cl.dua_tags) && cl.dua_tags.length > 0) || (cl.dua && String(cl.dua).trim())))
           )
         );
         if (okTema) temaOk++;
@@ -11672,9 +11682,18 @@
         `).join('');
       }
 
-      // 2. Llenar opciones de cursos disponibles para vincular y clonar
+      // 2. Llenar opciones de cursos disponibles para vincular y clonar (comparación normalizada)
+      const normCursoCmp = (txt) => String(txt || '').trim().toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[°º]/g, '').replace(/\s+/g, ' ');
+      const cursoBaseNorm = normCursoCmp(curso);
+      const vincsNormSet = new Set(vinculados.map(normCursoCmp));
+      const vistosDisp = new Set();
       const todos = datosDocente.todosLosCursos || [];
-      const disponibles = todos.filter(c => c !== curso && !vinculados.includes(c));
+      const disponibles = todos.filter(c => {
+        const cn = normCursoCmp(c);
+        if (!cn || cn === cursoBaseNorm || vincsNormSet.has(cn) || vistosDisp.has(cn)) return false;
+        vistosDisp.add(cn);
+        return true;
+      });
 
       // Ordenar sugiriendo primero los del mismo nivel
       const nivelBase = curso.split(' ')[0] || '';

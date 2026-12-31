@@ -528,24 +528,57 @@ function parseNumeroPositivo(val, fallback = 0) {
 
 async function listarCargaDocente(anno = 2026) {
     const annoNum = parseInt(anno, 10) || 2026;
-    const [resumenes, detalles, usuarios, planes, asigsHor, asigsCurr] = await Promise.all([
+    const [resumenes, detalles, usuarios, planes, unidadesRows, asigsHor, asigsCurr] = await Promise.all([
         queryAll('SELECT * FROM carga_docente_resumen WHERE anno = ? ORDER BY docente_nombre ASC', [annoNum]),
         queryAll('SELECT * FROM carga_docente_detalle WHERE anno = ? ORDER BY docente_nombre ASC, curso ASC, asignatura ASC', [annoNum]),
         queryAll('SELECT id, email, nombre, rol, activo FROM usuarios ORDER BY nombre ASC'),
         queryAll('SELECT id, curso, asignatura, cursos_vinculados, estado FROM planificaciones WHERE anio = ?', [annoNum]),
+        queryAll('SELECT u.planificacion_id, u.fecha_inicio, u.fecha_fin, u.desglose_semanal FROM planificaciones_unidades u INNER JOIN planificaciones p ON p.id = u.planificacion_id WHERE p.anio = ?', [annoNum]).catch(() => []),
         queryAll('SELECT DISTINCT asignatura FROM horarios WHERE asignatura IS NOT NULL AND TRIM(asignatura) != ""'),
         queryAll('SELECT DISTINCT asignatura FROM curriculo_planes WHERE asignatura IS NOT NULL AND TRIM(asignatura) != ""')
     ]);
 
+    const unidadesPorPlan = new Map();
+    (unidadesRows || []).forEach(u => {
+        if (!unidadesPorPlan.has(u.planificacion_id)) unidadesPorPlan.set(u.planificacion_id, []);
+        unidadesPorPlan.get(u.planificacion_id).push(u);
+    });
+    const calcPctPlan = (planId) => {
+        const arr = unidadesPorPlan.get(planId) || [];
+        let tot = 0, tics = 0;
+        arr.forEach(u => {
+            let sems = [];
+            try { sems = JSON.parse(u.desglose_semanal || '[]'); } catch (e) { sems = []; }
+            if (!Array.isArray(sems)) sems = [];
+            tot += sems.length;
+            sems.forEach(s => {
+                if (!s) return;
+                const cls = [...(Array.isArray(s.clases) ? s.clases : []), ...Object.values(s.clases_por_curso || {}).flat()].filter(Boolean);
+                if ((s.tema && String(s.tema).trim()) || cls.some(c => c.actividades && String(c.actividades).trim())) tics++;
+                if ((Array.isArray(s.oas_semana) && s.oas_semana.length > 0) || (s.actividades_formativas && /\bOA\s*(?:\d+|[a-z])\b/i.test(String(s.actividades_formativas))) || cls.some(c => Array.isArray(c.oas_tags) && c.oas_tags.length > 0)) tics++;
+                if ((Array.isArray(s.tags) && s.tags.length > 0) || (s.dua_adecuaciones && String(s.dua_adecuaciones).trim()) || cls.some(c => (Array.isArray(c.dua_tags) && c.dua_tags.length > 0) || (c.dua && String(c.dua).trim()))) tics++;
+            });
+        });
+        return tot > 0 ? Math.round((tics / (tot * 3)) * 100) : 0;
+    };
+
+    const normKeyCurso = (c) => normalizarToken(c).replace(/[°º]/g, '').replace(/\s+/g, ' ').trim();
     const planMap = {};
     planes.forEach(p => {
         const asigKey = normalizarAsignaturaEntrada(p.asignatura);
-        const curKey = normalizarToken(p.curso);
-        planMap[`${curKey}___${asigKey}`] = p;
+        const pct = calcPctPlan(p.id);
+        const pEnriq = { ...p, avance_pct: pct };
+        const setSiMejor = (key, esVinc) => {
+            const prev = planMap[key];
+            if (!prev || pct > (prev.avance_pct || 0) || (pct === (prev.avance_pct || 0) && !esVinc)) {
+                planMap[key] = { ...pEnriq, es_vinculado: esVinc, curso_principal: p.curso };
+            }
+        };
+        setSiMejor(`${normKeyCurso(p.curso)}___${asigKey}`, false);
         let vincs = [];
         try { vincs = JSON.parse(p.cursos_vinculados || '[]'); } catch (e) { vincs = []; }
         vincs.forEach(vc => {
-            planMap[`${normalizarToken(vc)}___${asigKey}`] = p;
+            setSiMejor(`${normKeyCurso(vc)}___${asigKey}`, true);
         });
     });
 
@@ -588,14 +621,17 @@ async function listarCargaDocente(anno = 2026) {
             });
         }
         const entry = mapDoc.get(d.docente_norm);
-        const plan = planMap[`${normalizarToken(d.curso)}___${normalizarAsignaturaEntrada(d.asignatura)}`] || null;
+        const plan = planMap[`${normKeyCurso(d.curso)}___${normalizarAsignaturaEntrada(d.asignatura)}`] || null;
         entry.asignaciones.push({
             id: d.id,
             curso: d.curso,
             asignatura: d.asignatura,
             clases_semanales: parseInt(d.clases_semanales, 10) || 1,
             planificacion_id: plan ? plan.id : null,
-            estado_plan: plan ? plan.estado : 'Sin iniciar'
+            estado_plan: plan ? plan.estado : 'Sin iniciar',
+            avance_plan_pct: plan ? (plan.avance_pct || 0) : 0,
+            es_vinculado: plan ? Boolean(plan.es_vinculado) : false,
+            curso_principal: plan ? (plan.curso_principal || null) : null
         });
     });
 

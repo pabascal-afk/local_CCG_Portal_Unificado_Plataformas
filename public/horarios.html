@@ -607,10 +607,12 @@
       const origIdx = docentes.indexOf(d);
       const chips = (d.asignaciones || []).map(a => {
         const dotColor = a.estado_plan === 'Visada' ? '#16a34a' : (a.planificacion_id ? '#2563eb' : '#94a3b8');
-        const dotTitle = a.estado_plan === 'Visada' ? 'Planificación Visada' : (a.planificacion_id ? 'Planificación en edición' : 'Sin planificación aún');
+        const pctTxt = a.planificacion_id ? ` (${a.avance_plan_pct || 0}% avance${a.es_vinculado && a.curso_principal ? ' · vinculado a ' + a.curso_principal : ''})` : '';
+        const dotTitle = (a.estado_plan === 'Visada' ? 'Planificación Visada' : (a.planificacion_id ? 'Planificación en edición' : 'Sin planificación aún')) + pctTxt;
         return `<span class="chip-asig" title="${escHtml(dotTitle)}">
           <span class="chip-dot" style="background:${dotColor};"></span>
           <strong>${escHtml(a.curso)}</strong> · ${escHtml(a.asignatura)}
+          ${a.planificacion_id ? `<span class="badge bg-secondary-subtle text-secondary">${a.avance_plan_pct || 0}%</span>` : ''}
           <span class="badge bg-primary-subtle text-primary">${a.clases_semanales} cl.</span>
         </span>`;
       }).join('');

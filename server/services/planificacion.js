@@ -31,6 +31,22 @@ function calcularSemanasEscolaresRangoSrv(fIniStr, fFinStr) {
     }
 }
 
+function extraerTodasClasesSemana(s) {
+    if (!s || typeof s !== 'object') return [];
+    const lista = [];
+    if (Array.isArray(s.clases)) {
+        s.clases.forEach(cl => { if (cl) lista.push(cl); });
+    }
+    if (s.clases_por_curso && typeof s.clases_por_curso === 'object') {
+        Object.values(s.clases_por_curso).forEach(arr => {
+            if (Array.isArray(arr)) {
+                arr.forEach(cl => { if (cl) lista.push(cl); });
+            }
+        });
+    }
+    return lista;
+}
+
 function calcularAvanceSemanalUnidades(unidades = []) {
     const arr = Array.isArray(unidades) ? unidades : [];
     let totalSemanas = 0;
@@ -53,20 +69,20 @@ function calcularAvanceSemanalUnidades(unidades = []) {
 
         for (const s of semanas) {
             if (!s) continue;
-            const clases = Array.isArray(s.clases) ? s.clases : [];
+            const clases = extraerTodasClasesSemana(s);
             const okTema = Boolean(
                 (s.tema && String(s.tema).trim()) ||
-                (s.dividir_clases && clases.some(cl => cl && cl.actividades && String(cl.actividades).trim()))
+                clases.some(cl => cl && cl.actividades && String(cl.actividades).trim())
             );
             const okOas = Boolean(
                 (Array.isArray(s.oas_semana) && s.oas_semana.length > 0) ||
-                (s.actividades_formativas && /OA\s*\d+/i.test(String(s.actividades_formativas))) ||
-                (s.dividir_clases && clases.some(cl => cl && Array.isArray(cl.oas_tags) && cl.oas_tags.length > 0))
+                (s.actividades_formativas && /\bOA\s*(?:\d+|[a-z])\b/i.test(String(s.actividades_formativas))) ||
+                clases.some(cl => cl && Array.isArray(cl.oas_tags) && cl.oas_tags.length > 0)
             );
             const okDua = Boolean(
                 (Array.isArray(s.tags) && s.tags.length > 0) ||
                 (s.dua_adecuaciones && String(s.dua_adecuaciones).trim()) ||
-                (s.dividir_clases && clases.some(cl => cl && ((Array.isArray(cl.dua_tags) && cl.dua_tags.length > 0) || (cl.dua && String(cl.dua).trim()))))
+                clases.some(cl => cl && ((Array.isArray(cl.dua_tags) && cl.dua_tags.length > 0) || (cl.dua && String(cl.dua).trim())))
             );
             if (okTema) temaOk++;
             if (okOas) oasOk++;
@@ -507,6 +523,151 @@ function matchNivelCurricular(nivelPlan, nivelBuscado) {
 }
 
 /**
+ * Clave canónica de curso que unifica mayúsculas, tildes, signos °/º y equivalencias 1° Medio <-> I° Medio
+ */
+function claveCursoCanonica(curso) {
+    const s = normalizarClave(curso);
+    if (!s) return '';
+    const nivs = parseNivelesCanonicos(s);
+    const mLetra = s.match(/\b([A-F])$/);
+    if (nivs.length === 1 && nivs[0] !== 'ALL') {
+        return mLetra ? `${nivs[0]}_${mLetra[1]}` : nivs[0];
+    }
+    return s;
+}
+
+function claveParPlanificacion(curso, asignatura) {
+    const cKey = claveCursoCanonica(curso);
+    const nivel = inferirNivelDesdeCurso(curso);
+    const aKey = normalizarClave(normalizarAsignaturaMineduc(asignatura, nivel) || asignatura);
+    return `${cKey}:::${aKey}`;
+}
+
+/**
+ * Construye índice unificado de planificaciones y grupos de cursos vinculados para que todos los
+ * cursos vinculados compartan exactamente el mismo % de avance semanal y plan maestro efectivo.
+ */
+function construirIndicePlanesVinculados(planes = [], avancePorPlan = new Map()) {
+    const parent = new Map();
+    const find = (x) => {
+        if (!parent.has(x)) parent.set(x, x);
+        let r = parent.get(x);
+        if (r !== x) {
+            r = find(r);
+            parent.set(x, r);
+        }
+        return r;
+    };
+    const union = (a, b) => {
+        const ra = find(a);
+        const rb = find(b);
+        if (ra !== rb) parent.set(rb, ra);
+    };
+
+    const planesParseados = planes.map(p => {
+        let vincs = [];
+        if (Array.isArray(p.cursos_vinculados)) {
+            vincs = p.cursos_vinculados;
+        } else {
+            try { vincs = JSON.parse(p.cursos_vinculados || '[]'); } catch (e) { vincs = []; }
+        }
+        vincs = Array.isArray(vincs) ? vincs.filter(Boolean) : [];
+        return { ...p, cursos_vinculados_arr: vincs };
+    });
+
+    planesParseados.forEach(p => {
+        const kPri = claveParPlanificacion(p.curso, p.asignatura);
+        find(kPri);
+        p.cursos_vinculados_arr.forEach(cv => {
+            const kVinc = claveParPlanificacion(cv, p.asignatura);
+            union(kPri, kVinc);
+        });
+    });
+
+    const gruposPlanes = new Map();
+    const cursosPorGrupo = new Map();
+    planesParseados.forEach(p => {
+        const root = find(claveParPlanificacion(p.curso, p.asignatura));
+        if (!gruposPlanes.has(root)) gruposPlanes.set(root, []);
+        gruposPlanes.get(root).push(p);
+        if (!cursosPorGrupo.has(root)) cursosPorGrupo.set(root, new Map());
+        const cMap = cursosPorGrupo.get(root);
+        const kCPri = claveCursoCanonica(p.curso);
+        if (kCPri && !cMap.has(kCPri)) cMap.set(kCPri, p.curso);
+        p.cursos_vinculados_arr.forEach(cv => {
+            const kCV = claveCursoCanonica(cv);
+            if (kCV && !cMap.has(kCV)) cMap.set(kCV, cv);
+        });
+    });
+
+    const scorePlan = (p) => {
+        const av = avancePorPlan.get(p.id) || calcularAvanceSemanalUnidades([]);
+        return (
+            (av.avance_semanal_pct || 0) * 100000 +
+            (av.tics_completados || 0) * 1000 +
+            (p.cursos_vinculados_arr.length > 0 ? 500 : 0) +
+            (p.estado === 'Visada' ? 200 : 0) +
+            (av.total_semanas || 0)
+        );
+    };
+
+    const avanceCompartidoPorPlanId = new Map();
+    const planMaestroPorPlanId = new Map();
+    const mapaPorClavePar = new Map();
+
+    for (const [root, lista] of gruposPlanes.entries()) {
+        const ordenados = [...lista].sort((a, b) => scorePlan(b) - scorePlan(a));
+        const maestro = ordenados[0];
+        const avanceCompartido = avancePorPlan.get(maestro.id) || calcularAvanceSemanalUnidades([]);
+        const todosCursosMap = cursosPorGrupo.get(root) || new Map();
+        const kMaestroCurso = claveCursoCanonica(maestro.curso);
+        const vinculadosUnificados = Array.from(todosCursosMap.entries())
+            .filter(([kC]) => kC !== kMaestroCurso)
+            .map(([, label]) => label);
+
+        const maestroEnriquecido = {
+            ...maestro,
+            cursos_vinculados_arr: vinculadosUnificados,
+            avance_compartido: avanceCompartido
+        };
+
+        lista.forEach(p => {
+            avanceCompartidoPorPlanId.set(p.id, avanceCompartido);
+            planMaestroPorPlanId.set(p.id, maestroEnriquecido);
+        });
+
+        for (const [kCurso] of todosCursosMap.entries()) {
+            const esVinc = kCurso !== kMaestroCurso;
+            const entry = {
+                ...maestroEnriquecido,
+                es_vinculado: esVinc,
+                curso_principal: maestro.curso
+            };
+            // Indexar con la asignatura canónica del maestro y de todos los planes del grupo
+            lista.forEach(p => {
+                const aCanon = normalizarClave(normalizarAsignaturaMineduc(p.asignatura, inferirNivelDesdeCurso(p.curso)) || p.asignatura);
+                const aRaw = normalizarClave(p.asignatura);
+                mapaPorClavePar.set(`${kCurso}:::${aCanon}`, entry);
+                mapaPorClavePar.set(`${kCurso}:::${aRaw}`, entry);
+            });
+        }
+    }
+
+    const buscarPlanPorCursoAsignatura = (curso, asignatura) => {
+        const kCanon = claveParPlanificacion(curso, asignatura);
+        if (mapaPorClavePar.has(kCanon)) return mapaPorClavePar.get(kCanon);
+        const kRaw = `${claveCursoCanonica(curso)}:::${normalizarClave(asignatura)}`;
+        return mapaPorClavePar.get(kRaw) || null;
+    };
+
+    return {
+        avanceCompartidoPorPlanId,
+        planMaestroPorPlanId,
+        buscarPlanPorCursoAsignatura
+    };
+}
+
+/**
  * Compara dos cadenas de asignaturas con equivalencias oficiales MINEDUC sin falsos cruces entre FG, Ciencias y Electivos FDHC
  */
 function matchAsignaturaCurricular(asigPlan, asigBuscada, nivel = '') {
@@ -808,9 +969,15 @@ async function obtenerCursosDocente(usuarioEmail, usuarioNombre, anio = 2026) {
             ELSE 20
           END, curso ASC
     `, [anioNum, anioNum, anioNum, String(anioNum)]);
-    const cursosSetAll = new Set(CURSOS_CANONICOS);
-    todosCursosRows.forEach(r => { if (r.curso) cursosSetAll.add(r.curso); });
-    const todosLosCursos = Array.from(cursosSetAll);
+    const cursosCanonMap = new Map();
+    CURSOS_CANONICOS.forEach(c => cursosCanonMap.set(claveCursoCanonica(c), c));
+    todosCursosRows.forEach(r => {
+        if (r.curso) {
+            const kC = claveCursoCanonica(r.curso);
+            if (kC && !cursosCanonMap.has(kC)) cursosCanonMap.set(kC, r.curso);
+        }
+    });
+    const todosLosCursos = Array.from(cursosCanonMap.values());
 
     const todasAsignaturasRows = await queryAll(`
         SELECT DISTINCT asignatura FROM (
@@ -843,26 +1010,11 @@ async function obtenerCursosDocente(usuarioEmail, usuarioNombre, anio = 2026) {
 
     const cargaClasesMap = new Map();
     misDetallesCarga.forEach(d => {
-        const k = `${normalizar(d.curso)}___${normalizar(d.asignatura)}`;
+        const k = claveParPlanificacion(d.curso, d.asignatura);
         cargaClasesMap.set(k, parseInt(d.clases_semanales, 10) || 1);
     });
 
-    const planMap = {};
-    planificacionesExistentes.forEach(p => {
-        let vincs = [];
-        try { vincs = JSON.parse(p.cursos_vinculados || '[]'); } catch (e) { vincs = []; }
-        p.cursos_vinculados_arr = vincs;
-
-        // Registro del curso principal
-        const kPrincipal = `${p.curso}___${normalizar(p.asignatura)}`;
-        planMap[kPrincipal] = { ...p, es_vinculado: false, curso_principal: p.curso };
-
-        // Registro de cada curso vinculado
-        vincs.forEach(cVin => {
-            const kVinc = `${cVin}___${normalizar(p.asignatura)}`;
-            planMap[kVinc] = { ...p, es_vinculado: true, curso_principal: p.curso };
-        });
-    });
+    const indicePlanes = construirIndicePlanesVinculados(planificacionesExistentes, avancePorPlan);
 
     // 4. Planificaciones del año anterior (para sugerir promoción/importación con 1 clic)
     const annoAnterior = anioNum - 1;
@@ -872,9 +1024,9 @@ async function obtenerCursosDocente(usuarioEmail, usuarioNombre, anio = 2026) {
         FROM planificaciones p
         WHERE p.anio = ?
     `, [annoAnterior]);
-    const prevMap = {};
+    const prevMap = new Map();
     planesPrevios.forEach(p => {
-        prevMap[`${p.curso}___${normalizar(p.asignatura)}`] = p;
+        prevMap.set(claveParPlanificacion(p.curso, p.asignatura), p);
     });
 
     const uEmailNorm = (usuarioEmail || '').trim().toLowerCase();
@@ -901,20 +1053,19 @@ async function obtenerCursosDocente(usuarioEmail, usuarioNombre, anio = 2026) {
     const fuentesAsignacion = [];
     const fuentesKeys = new Set();
     [...misCursosHorario, ...misDetallesCarga.map(d => ({ curso: d.curso, asignatura: d.asignatura, profesor: d.docente_nombre }))].forEach(item => {
-        const kNorm = `${normalizar(item.curso)}___${normalizar(item.asignatura)}`;
-        if (!fuentesKeys.has(kNorm)) {
-            fuentesKeys.add(kNorm);
+        const kPar = claveParPlanificacion(item.curso, item.asignatura);
+        if (!fuentesKeys.has(kPar)) {
+            fuentesKeys.add(kPar);
             fuentesAsignacion.push(item);
         }
     });
 
-    // Enriquecer la carga horaria del docente con el estado de su planificación
+    // Enriquecer la carga horaria del docente con el estado y % de avance compartido de su planificación
     const misAsignaciones = fuentesAsignacion.map(c => {
-        const k = `${c.curso}___${normalizar(c.asignatura)}`;
-        const kNorm = `${normalizar(c.curso)}___${normalizar(c.asignatura)}`;
-        keysEnAsignaciones.add(k);
-        const plan = planMap[k] || null;
-        const prevPlan = prevMap[k] || null;
+        const kPar = claveParPlanificacion(c.curso, c.asignatura);
+        keysEnAsignaciones.add(kPar);
+        const plan = indicePlanes.buscarPlanPorCursoAsignatura(c.curso, c.asignatura);
+        const prevPlan = prevMap.get(kPar) || null;
 
         let colabs = [];
         if (plan && plan.docentes_colaboradores) {
@@ -930,12 +1081,12 @@ async function obtenerCursosDocente(usuarioEmail, usuarioNombre, anio = 2026) {
             curso: c.curso,
             asignatura: c.asignatura,
             nivel: inferirNivelDesdeCurso(c.curso),
-            clases_semanales: cargaClasesMap.has(kNorm) ? cargaClasesMap.get(kNorm) : null,
+            clases_semanales: cargaClasesMap.has(kPar) ? cargaClasesMap.get(kPar) : null,
             planificacion_id: plan ? plan.id : null,
             titulo: plan ? plan.titulo : null,
             estado: plan ? plan.estado : 'Sin iniciar',
             total_unidades: plan ? plan.total_unidades : 0,
-            avance_semanal: plan ? (avancePorPlan.get(plan.id) || calcularAvanceSemanalUnidades([])) : null,
+            avance_semanal: plan ? (plan.avance_compartido || indicePlanes.avanceCompartidoPorPlanId.get(plan.id) || calcularAvanceSemanalUnidades([])) : null,
             actualizado_en: plan ? plan.actualizado_en : null,
             es_vinculado: plan ? !!plan.es_vinculado : false,
             curso_principal: plan ? plan.curso_principal : null,
@@ -953,10 +1104,8 @@ async function obtenerCursosDocente(usuarioEmail, usuarioNombre, anio = 2026) {
         };
     });
 
-    // Agregar planificaciones donde el profesor es Co-Docente, Creador o Responsable aunque no tenga el curso en su horario
+    // Agregar planificaciones (y sus cursos vinculados) donde el profesor es Co-Docente, Creador o Responsable aunque no tenga el curso en su horario
     planificacionesExistentes.forEach(p => {
-        const k = `${p.curso}___${normalizar(p.asignatura)}`;
-        const kNorm = `${normalizar(p.curso)}___${normalizar(p.asignatura)}`;
         let colabs = [];
         try { 
             colabs = typeof p.docentes_colaboradores === 'string' ? JSON.parse(p.docentes_colaboradores || '[]') : p.docentes_colaboradores; 
@@ -965,26 +1114,36 @@ async function obtenerCursosDocente(usuarioEmail, usuarioNombre, anio = 2026) {
         const userEsCodoc = esColaborador(colabs);
         const userEsCreador = coincideUsuario(p.creado_por);
         const userEsResp = coincideUsuario(p.docente_responsable);
+        if (!userEsCodoc && !userEsCreador && !userEsResp) return;
 
-        if ((userEsCodoc || userEsCreador || userEsResp) && !keysEnAsignaciones.has(k)) {
-            keysEnAsignaciones.add(k);
+        let vincsP = [];
+        try { vincsP = JSON.parse(p.cursos_vinculados || '[]'); } catch (e) { vincsP = []; }
+        const maestro = indicePlanes.planMaestroPorPlanId.get(p.id) || p;
+        const avanceComp = indicePlanes.avanceCompartidoPorPlanId.get(p.id) || avancePorPlan.get(p.id) || calcularAvanceSemanalUnidades([]);
+        const listaCursosPlan = [p.curso, ...(Array.isArray(vincsP) ? vincsP : [])];
+
+        listaCursosPlan.forEach(cursoItem => {
+            const kPar = claveParPlanificacion(cursoItem, p.asignatura);
+            if (keysEnAsignaciones.has(kPar)) return;
+            keysEnAsignaciones.add(kPar);
+            const esVinc = claveCursoCanonica(cursoItem) !== claveCursoCanonica(maestro.curso);
             misAsignaciones.push({
-                curso: p.curso,
+                curso: cursoItem,
                 asignatura: p.asignatura,
-                nivel: inferirNivelDesdeCurso(p.curso),
-                clases_semanales: cargaClasesMap.has(kNorm) ? cargaClasesMap.get(kNorm) : null,
-                planificacion_id: p.id,
-                titulo: p.titulo,
-                estado: p.estado,
-                total_unidades: p.total_unidades,
-                avance_semanal: avancePorPlan.get(p.id) || calcularAvanceSemanalUnidades([]),
-                actualizado_en: p.actualizado_en,
-                es_vinculado: false,
-                curso_principal: p.curso,
-                cursos_vinculados: p.cursos_vinculados_arr || [],
+                nivel: inferirNivelDesdeCurso(cursoItem),
+                clases_semanales: cargaClasesMap.has(kPar) ? cargaClasesMap.get(kPar) : null,
+                planificacion_id: maestro.id,
+                titulo: maestro.titulo,
+                estado: maestro.estado,
+                total_unidades: maestro.total_unidades,
+                avance_semanal: avanceComp,
+                actualizado_en: maestro.actualizado_en,
+                es_vinculado: esVinc,
+                curso_principal: maestro.curso,
+                cursos_vinculados: maestro.cursos_vinculados_arr || vincsP || [],
                 es_codocente: userEsCodoc,
                 es_creador: userEsCreador || userEsResp,
-                docente_responsable: p.docente_responsable,
+                docente_responsable: maestro.docente_responsable,
                 docentes_colaboradores: colabs,
                 tiene_plan_anterior: false,
                 plan_anterior_id: null,
@@ -992,7 +1151,7 @@ async function obtenerCursosDocente(usuarioEmail, usuarioNombre, anio = 2026) {
                 plan_anterior_titulo: null,
                 plan_anterior_unidades: 0
             });
-        }
+        });
     });
 
     // 4b. Herencia de cursos por Reemplazos Docentes activos (licencias)
@@ -1025,8 +1184,8 @@ async function obtenerCursosDocente(usuarioEmail, usuarioNombre, anio = 2026) {
                 });
 
                 const agregarCursoReemp = (curso, asignatura, clasesSem = null) => {
-                    const kNorm = `${normalizar(curso)}___${normalizar(asignatura)}`;
-                    const existing = misAsignaciones.find(a => `${normalizar(a.curso)}___${normalizar(a.asignatura)}` === kNorm);
+                    const kPar = claveParPlanificacion(curso, asignatura);
+                    const existing = misAsignaciones.find(a => claveParPlanificacion(a.curso, a.asignatura) === kPar);
                     if (existing) {
                         existing.es_reemplazo = true;
                         existing.reemplazando_a = r.titular_nombre;
@@ -1035,13 +1194,12 @@ async function obtenerCursosDocente(usuarioEmail, usuarioNombre, anio = 2026) {
                         if (!existing.clases_semanales && clasesSem) existing.clases_semanales = clasesSem;
                         return;
                     }
-                    const kExact = `${curso}___${normalizar(asignatura)}`;
-                    const plan = planMap[kExact] || planMap[kNorm] || null;
+                    const plan = indicePlanes.buscarPlanPorCursoAsignatura(curso, asignatura);
                     let colabs = [];
                     if (plan && plan.docentes_colaboradores) {
                         try { colabs = typeof plan.docentes_colaboradores === 'string' ? JSON.parse(plan.docentes_colaboradores) : plan.docentes_colaboradores; } catch (e) { colabs = []; }
                     }
-                    keysEnAsignaciones.add(kExact);
+                    keysEnAsignaciones.add(kPar);
                     misAsignaciones.push({
                         curso,
                         asignatura,
@@ -1051,7 +1209,7 @@ async function obtenerCursosDocente(usuarioEmail, usuarioNombre, anio = 2026) {
                         titulo: plan ? plan.titulo : null,
                         estado: plan ? plan.estado : 'Sin iniciar',
                         total_unidades: plan ? plan.total_unidades : 0,
-                        avance_semanal: plan ? (avancePorPlan.get(plan.id) || calcularAvanceSemanalUnidades([])) : null,
+                        avance_semanal: plan ? (plan.avance_compartido || indicePlanes.avanceCompartidoPorPlanId.get(plan.id) || calcularAvanceSemanalUnidades([])) : null,
                         actualizado_en: plan ? plan.actualizado_en : null,
                         es_vinculado: plan ? !!plan.es_vinculado : false,
                         curso_principal: plan ? plan.curso_principal : null,
@@ -1337,10 +1495,7 @@ async function listarPlanificaciones({ anio = 2026, curso = '', asignatura = '',
     const where = ['p.anio = ?'];
     const params = [anioNum];
 
-    if (curso && curso !== 'todos') {
-        where.push('(p.curso = ? OR p.cursos_vinculados LIKE ?)');
-        params.push(curso, `%"${curso}"%`);
-    }
+    const filtroCursoCanon = (curso && curso !== 'todos') ? claveCursoCanonica(curso) : '';
     if (asignatura && asignatura !== 'todas') {
         where.push('p.asignatura LIKE ?');
         params.push(`%${asignatura}%`);
@@ -1368,7 +1523,12 @@ async function listarPlanificaciones({ anio = 2026, curso = '', asignatura = '',
         ORDER BY p.curso ASC, p.asignatura ASC
     `;
 
-    const planes = await queryAll(sql, params);
+    const planesRaw = await queryAll(sql, params);
+    const todosPlanesAnio = await queryAll(`
+        SELECT p.id, p.anio, p.curso, p.asignatura, p.cursos_vinculados, p.estado
+        FROM planificaciones p
+        WHERE p.anio = ?
+    `, [anioNum]);
     const unidadesAnio = await queryAll(`
         SELECT u.planificacion_id, u.fecha_inicio, u.fecha_fin, u.desglose_semanal
         FROM planificaciones_unidades u
@@ -1376,6 +1536,17 @@ async function listarPlanificaciones({ anio = 2026, curso = '', asignatura = '',
         WHERE p.anio = ?
     `, [anioNum]);
     const avancePorPlan = obtenerMapaAvancePorPlan(unidadesAnio);
+    const indicePlanes = construirIndicePlanesVinculados(todosPlanesAnio, avancePorPlan);
+
+    const planes = filtroCursoCanon
+        ? planesRaw.filter(p => {
+            if (claveCursoCanonica(p.curso) === filtroCursoCanon) return true;
+            let vincs = [];
+            try { vincs = JSON.parse(p.cursos_vinculados || '[]'); } catch (e) { vincs = []; }
+            return Array.isArray(vincs) && vincs.some(cv => claveCursoCanonica(cv) === filtroCursoCanon);
+        })
+        : planesRaw;
+
     const reemplazosActivos = await cargaDocenteService.obtenerReemplazosActivosAnno(anioNum).catch(() => []);
     const buscarReemplazoDeDocente = (docNombre) => {
         const dn = String(docNombre || '').trim();
@@ -1396,13 +1567,20 @@ async function listarPlanificaciones({ anio = 2026, curso = '', asignatura = '',
         } : null;
     };
 
-    // Enriquecer cada plan con la métrica de cobertura básica, avance semanal, reemplazo y parsing de vinculados
+    const coberturaCachePorMaestro = new Map();
+
+    // Enriquecer cada plan compartiendo % de avance semanal y cobertura con sus cursos vinculados
     for (const p of planes) {
         try { p.cursos_vinculados = JSON.parse(p.cursos_vinculados || '[]'); } catch (e) { p.cursos_vinculados = []; }
-        p.avance_semanal = avancePorPlan.get(p.id) || calcularAvanceSemanalUnidades([]);
+        const maestro = indicePlanes.planMaestroPorPlanId.get(p.id) || p;
+        p.avance_semanal = indicePlanes.avanceCompartidoPorPlanId.get(p.id) || avancePorPlan.get(p.id) || calcularAvanceSemanalUnidades([]);
         p.reemplazo_activo = buscarReemplazoDeDocente(p.docente_responsable);
         try {
-            const cob = await calcularCoberturaCurricular({ anio: p.anio, curso: p.curso, asignatura: p.asignatura, planId: p.id });
+            if (!coberturaCachePorMaestro.has(maestro.id)) {
+                const cobM = await calcularCoberturaCurricular({ anio: p.anio, curso: maestro.curso, asignatura: maestro.asignatura, planId: maestro.id });
+                coberturaCachePorMaestro.set(maestro.id, cobM);
+            }
+            const cob = coberturaCachePorMaestro.get(maestro.id);
             p.cobertura_oas_pct = cob.cobertura_oas_pct;
             p.cobertura_planificada_pct = cob.cobertura_planificada_pct;
             p.oas_cubiertos = cob.oas_cubiertos;
@@ -2456,21 +2634,36 @@ async function vincularCurso(planId, cursoVinculado, usuario) {
     const plan = await queryGet(`SELECT * FROM planificaciones WHERE id = ?`, [planId]);
     if (!plan) throw new Error("Planificación no encontrada.");
 
-    if (plan.curso === vinculadNorm) {
+    const kVincCanon = claveCursoCanonica(vinculadNorm);
+    if (claveCursoCanonica(plan.curso) === kVincCanon) {
         throw new Error("No puede vincular el curso consigo mismo.");
     }
 
     let arr = [];
     try { arr = JSON.parse(plan.cursos_vinculados || '[]'); } catch (e) { arr = []; }
 
-    if (arr.includes(vinculadNorm)) {
+    if (arr.some(c => claveCursoCanonica(c) === kVincCanon)) {
         throw new Error(`El curso ${vinculadNorm} ya está vinculado a esta planificación.`);
     }
 
-    // Verificar si ya tiene planificación propia
-    const existePropia = await queryGet(`SELECT id FROM planificaciones WHERE anio = ? AND curso = ? AND asignatura = ?`, [plan.anio, vinculadNorm, plan.asignatura]);
-    if (existePropia) {
-        throw new Error(`El curso ${vinculadNorm} ya tiene una planificación propia independiente. Debe eliminarla o desvincularla primero.`);
+    // Verificar si ya tiene planificación propia (comparación canónica tolerante a tildes/mayúsculas/alias)
+    const kParDestino = claveParPlanificacion(vinculadNorm, plan.asignatura);
+    const planesMismoAnio = await queryAll(`SELECT id, curso, asignatura, cursos_vinculados FROM planificaciones WHERE anio = ? AND id != ?`, [plan.anio, planId]);
+    const existentesPropios = planesMismoAnio.filter(p => claveParPlanificacion(p.curso, p.asignatura) === kParDestino);
+
+    for (const ex of existentesPropios) {
+        const udsEx = await queryAll(`SELECT fecha_inicio, fecha_fin, desglose_semanal FROM planificaciones_unidades WHERE planificacion_id = ?`, [ex.id]);
+        const avEx = calcularAvanceSemanalUnidades(udsEx);
+        let vincsEx = [];
+        try { vincsEx = JSON.parse(ex.cursos_vinculados || '[]'); } catch (e) { vincsEx = []; }
+        if ((avEx.tics_completados || 0) > 0 || (Array.isArray(vincsEx) && vincsEx.length > 0)) {
+            throw new Error(`El curso ${ex.curso} ya tiene una planificación independiente con avance (${avEx.avance_semanal_pct}%). Debe eliminarla o desvincularla primero.`);
+        }
+        // Si es una plantilla vacía (0% avance, p.ej. generada por asignación masiva), absorberla limpiamente al vincular
+        await queryRun(`DELETE FROM planificaciones_unidades WHERE planificacion_id = ?`, [ex.id]);
+        await queryRun(`DELETE FROM planificaciones_versiones WHERE planificacion_id = ?`, [ex.id]);
+        await queryRun(`DELETE FROM planificaciones_observaciones WHERE planificacion_id = ?`, [ex.id]);
+        await queryRun(`DELETE FROM planificaciones WHERE id = ?`, [ex.id]);
     }
 
     arr.push(vinculadNorm);
@@ -2819,15 +3012,23 @@ async function agregarObservacion(planificacionId, { seccion = 'general', coment
 // -------------------------------------------------------------
 async function calcularCoberturaCurricular({ anio = 2026, curso, asignatura, planId = null }) {
     const anioNum = parseInt(anio) || 2026;
-    const nivel = inferirNivelDesdeCurso(curso);
-
-    // 1. Obtener los OAs de la planificación activa
+    // 1. Obtener los OAs de la planificación activa (incluyendo cursos vinculados)
     let plan = null;
     if (planId) {
-        plan = await queryGet(`SELECT id, plan_curricular_id FROM planificaciones WHERE id = ?`, [planId]);
+        plan = await queryGet(`SELECT id, curso, asignatura, cursos_vinculados, plan_curricular_id FROM planificaciones WHERE id = ?`, [planId]);
     } else {
-        plan = await queryGet(`SELECT id, plan_curricular_id FROM planificaciones WHERE anio = ? AND curso = ? AND asignatura = ?`, [anioNum, curso, asignatura]);
+        const candidatos = await queryAll(`SELECT id, curso, asignatura, cursos_vinculados, plan_curricular_id FROM planificaciones WHERE anio = ?`, [anioNum]);
+        const kBuscado = claveParPlanificacion(curso, asignatura);
+        plan = candidatos.find(p => {
+            if (claveParPlanificacion(p.curso, p.asignatura) === kBuscado) return true;
+            let vincs = [];
+            try { vincs = JSON.parse(p.cursos_vinculados || '[]'); } catch (e) { vincs = []; }
+            return Array.isArray(vincs) && vincs.some(cv => claveParPlanificacion(cv, p.asignatura) === kBuscado);
+        }) || null;
     }
+    const cursoRef = (plan && plan.curso) ? plan.curso : curso;
+    const asigRef = (plan && plan.asignatura) ? plan.asignatura : asignatura;
+    const nivel = inferirNivelDesdeCurso(cursoRef);
 
     const oasCubiertosRawSet = new Set();
     const oasPlanificadosUnidadSet = new Set();
@@ -2877,7 +3078,7 @@ async function calcularCoberturaCurricular({ anio = 2026, curso, asignatura, pla
                         });
                     }
                 }
-                const clases = Array.isArray(s.clases) ? s.clases : [];
+                const clases = extraerTodasClasesSemana(s);
                 clases.forEach(cl => {
                     if (!cl) return;
                     const listaClase = Array.isArray(cl.oas_tags) ? cl.oas_tags
@@ -2965,12 +3166,23 @@ async function calcularCoberturaCurricular({ anio = 2026, curso, asignatura, pla
     const pctPlanificadoUnidad = totalPrograma > 0 ? Math.min(100, Math.round((totalPlanificadosUnidadPrograma / totalPrograma) * 100)) : 0;
     const pctBasales = basalesPrograma > 0 ? Math.min(100, Math.round((oasBasalesCubiertosSet.size / basalesPrograma) * 100)) : 0;
 
-    // 3. Cruce con Evaluaciones Calendarizadas (Dimensión Evaluativa)
-    const evals = await queryAll(`
-        SELECT id, fecha, tipo, temario, detalles FROM evaluaciones 
-        WHERE curso = ? AND asignatura = ? AND fecha LIKE ?
+    // 3. Cruce con Evaluaciones Calendarizadas (compartido entre curso principal y vinculados)
+    const cursosGrupoSet = new Set([claveCursoCanonica(curso), claveCursoCanonica(cursoRef)].filter(Boolean));
+    if (plan && plan.cursos_vinculados) {
+        try {
+            const vArr = JSON.parse(plan.cursos_vinculados || '[]');
+            if (Array.isArray(vArr)) vArr.forEach(cv => { const k = claveCursoCanonica(cv); if (k) cursosGrupoSet.add(k); });
+        } catch (e) {}
+    }
+    const evalsAnio = await queryAll(`
+        SELECT id, fecha, curso, asignatura, tipo, temario, detalles FROM evaluaciones 
+        WHERE fecha LIKE ?
         ORDER BY fecha ASC
-    `, [curso, asignatura, `${anioNum}%`]);
+    `, [`${anioNum}%`]);
+    const evals = evalsAnio.filter(ev =>
+        cursosGrupoSet.has(claveCursoCanonica(ev.curso)) &&
+        matchAsignaturaCurricular(ev.asignatura, asigRef, nivel)
+    );
 
     // 4. Semáforo y Avance Temporal
     // Determinar mes actual del año escolar (Marzo a Diciembre = mes 3 a 12)
@@ -3066,7 +3278,7 @@ async function obtenerDashboardCoberturaColegio(anio = 2026) {
     const paresMap = new Map();
 
     const registrarPar = (curso, asignatura) => {
-        const k = `${normalizar(curso)}___${normalizar(asignatura)}`;
+        const k = claveParPlanificacion(curso, asignatura);
         if (!paresMap.has(k)) {
             paresMap.set(k, { curso, asignatura });
         }
@@ -3086,17 +3298,12 @@ async function obtenerDashboardCoberturaColegio(anio = 2026) {
         }
     });
 
-    const planMap = {};
+    const indicePlanes = construirIndicePlanesVinculados(planes, avancePorPlan);
     planes.forEach(p => {
         let vincs = [];
         try { vincs = JSON.parse(p.cursos_vinculados || '[]'); } catch (e) { vincs = []; }
-        const kPrincipal = registrarPar(p.curso, p.asignatura);
-        planMap[kPrincipal] = { ...p, es_vinculado: false, curso_principal: p.curso };
-
-        vincs.forEach(cVin => {
-            const kVinc = registrarPar(cVin, p.asignatura);
-            planMap[kVinc] = { ...p, es_vinculado: true, curso_principal: p.curso };
-        });
+        registrarPar(p.curso, p.asignatura);
+        vincs.forEach(cVin => registrarPar(cVin, p.asignatura));
     });
 
     const pares = Array.from(paresMap.values()).sort((a, b) =>
@@ -3107,10 +3314,11 @@ async function obtenerDashboardCoberturaColegio(anio = 2026) {
     let totalConPlan = 0;
     let totalVisadas = 0;
     let sumaPctCobertura = 0;
+    const coberturaCachePorPlan = new Map();
 
     for (const item of pares) {
-        const k = `${normalizar(item.curso)}___${normalizar(item.asignatura)}`;
-        const p = planMap[k] || null;
+        const k = claveParPlanificacion(item.curso, item.asignatura);
+        const p = indicePlanes.buscarPlanPorCursoAsignatura(item.curso, item.asignatura);
 
         let cob = {
             cobertura_oas_pct: 0,
@@ -3125,17 +3333,21 @@ async function obtenerDashboardCoberturaColegio(anio = 2026) {
             totalConPlan++;
             if (p.estado === 'Visada') totalVisadas++;
             try {
-                cob = await calcularCoberturaCurricular({
-                    anio: anioNum,
-                    curso: item.curso,
-                    asignatura: item.asignatura,
-                    planId: p.id
-                });
+                if (!coberturaCachePorPlan.has(p.id)) {
+                    const cobMaster = await calcularCoberturaCurricular({
+                        anio: anioNum,
+                        curso: p.curso,
+                        asignatura: p.asignatura,
+                        planId: p.id
+                    });
+                    coberturaCachePorPlan.set(p.id, cobMaster);
+                }
+                cob = coberturaCachePorPlan.get(p.id);
                 sumaPctCobertura += cob.cobertura_oas_pct;
             } catch (e) { }
         }
 
-        const avanceSem = p ? (avancePorPlan.get(p.id) || calcularAvanceSemanalUnidades([])) : calcularAvanceSemanalUnidades([]);
+        const avanceSem = p ? (p.avance_compartido || indicePlanes.avanceCompartidoPorPlanId.get(p.id) || calcularAvanceSemanalUnidades([])) : calcularAvanceSemanalUnidades([]);
 
         const docenteRespFinal = p ? p.docente_responsable : (docenteEsperadoMap.get(k) || 'Sin asignar');
         resultados.push({

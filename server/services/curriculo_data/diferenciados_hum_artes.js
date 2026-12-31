@@ -12,19 +12,19 @@
 
 const DIFERENCIADOS_HUM_ARTES = [];
 
-function registrarElectivo3y4(asignatura, mapaOAs, unidades) {
+function registrarElectivo3y4(asignatura, mapaOAs, unidades, opciones = {}) {
   for (const nivel of ['III° MEDIO', 'IV° MEDIO']) {
     const sufijo = 'con autonomía crítica y proyección académica o ciudadana.';
     const usados = new Set();
     for (const [numUnidad, nombreUnidad, asignaciones] of unidades) {
-      for (const [codigo, indsBase] of asignaciones) {
+      for (const [codigo, indsBase, ejeUnidad] of asignaciones) {
         const def = mapaOAs[codigo];
         if (!def) {
           throw new Error(`[Curriculo FDHC] OA no definido: ${asignatura} ${nivel} ${codigo}`);
         }
         usados.add(codigo);
         const indicadores = indsBase.map((txt, idx) => {
-          if (nivel === 'III° MEDIO') return txt;
+          if (nivel === 'III° MEDIO' || opciones.mantenerIndicadoresExactos) return txt;
           if (idx === indsBase.length - 1) {
             return txt.replace(/\.$/, '') + `, ${sufijo}`;
           }
@@ -35,7 +35,7 @@ function registrarElectivo3y4(asignatura, mapaOAs, unidades) {
           asignatura,
           unidad: numUnidad,
           nombre_unidad: nombreUnidad,
-          eje: def.eje,
+          eje: ejeUnidad || def.eje,
           codigo,
           categoria: def.categoria || 'Basal',
           descripcion: def.descripcion,
@@ -349,65 +349,84 @@ registrarElectivo3y4('FILOSOFIA POLITICA', {
 // =========================================================================
 registrarElectivo3y4('COMPRENSION HISTORICA DEL PRESENTE', {
   'OA 01': {
-    eje: 'Historia Reciente y Sujetos Históricos',
+    eje: 'Historia reciente y comprensión del presente',
     categoria: 'Basal',
-    descripcion: 'Analizar diversas perspectivas historiográficas sobre cambios recientes en la sociedad chilena y su impacto a nivel local, considerando procesos de democratización como el fortalecimiento de la sociedad civil y el respeto a los derechos humanos, la búsqueda de la disminución de la desigualdad, y la inclusión creciente de nuevos grupos y movimientos sociales.'
+    descripcion: 'Analizar diversas perspectivas historiográficas sobre cambios recientes en la sociedad chilena y su impacto a nivel local considerando procesos de democratización tales como el fortalecimiento de la sociedad civil y el respeto a los derechos humanos, la búsqueda de la disminución de la desigualdad, y la inclusión creciente de nuevos grupos y movimientos sociales.'
   },
   'OA 02': {
-    eje: 'Historia Reciente y Sujetos Históricos',
+    eje: 'Historia reciente y comprensión del presente',
     categoria: 'Basal',
     descripcion: 'Analizar diversas perspectivas historiográficas sobre procesos de la historia reciente, considerando la importancia del conocimiento histórico en la sociedad y el protagonismo de individuos y grupos en cuanto sujetos históricos.'
   },
   'OA 03': {
-    eje: 'Problematización Histórica del Presente',
+    eje: 'Problematización histórica del presente',
     categoria: 'Basal',
     descripcion: 'Elaborar preguntas y explicaciones históricas a partir de problemas o tópicos del presente en el contexto local y nacional, considerando categorías y metodologías propias de la disciplina.'
   },
   'OA 04': {
-    eje: 'Memoria, Comunidad y Participación',
-    categoria: 'Complementario',
+    eje: 'Historia local y memoria comunitaria',
+    categoria: 'Basal',
     descripcion: 'Proponer iniciativas que contribuyan al mejoramiento de la sociedad en la que viven, considerando antecedentes y fundamentos históricos en el marco de una sociedad democrática e inclusiva.'
   },
   'OA 05': {
-    eje: 'Memoria, Comunidad y Participación',
+    eje: 'Historia local y memoria comunitaria',
     categoria: 'Basal',
     descripcion: 'Participar en el desarrollo de iniciativas de historia local, recogiendo relatos y fuentes propias de la comunidad cercana para relevar espacios de memoria.'
   }
 }, [
   [1, 'Unidad 1: Presente y conocimiento histórico: la historia reciente y sus principales procesos', [
+    ['OA 01', [
+      'Comparan dos interpretaciones históricas sobre un cambio reciente de la sociedad chilena, identificando en qué coinciden y en qué difieren.',
+      'Explican, con un ejemplo local, cómo un proceso de democratización incidió en los derechos, la participación o la inclusión de un grupo social.'
+    ], 'Historia reciente y comprensión del presente'],
     ['OA 02', [
-      'Explican las particularidades epistemológicas de la historia reciente, la relación entre historia y memoria social y el uso de testimonios vivos.',
-      'Contrastan interpretaciones historiográficas diversas sobre procesos globales y latinoamericanos de las últimas décadas.',
-      'Analizan el rol activo de colectivos ciudadanos, juventudes y actores cotidianos como sujetos históricos de transformación.'
-    ]]
+      'Distinguen cómo dos interpretaciones históricas explican un mismo proceso y qué protagonismo atribuyen a los individuos o grupos involucrados.',
+      'Explican cómo el estudio de un proceso de la historia reciente ayuda a comprender una situación del presente, apoyándose en las fuentes trabajadas.'
+    ], 'Historia reciente y comprensión del presente']
   ]],
   [2, 'Unidad 2: Sujetos históricos en la democratización de Chile durante su historia reciente', [
     ['OA 01', [
-      'Analizan debates historiográficos sobre la democratización en Chile reciente, la promoción de los derechos humanos y el fortalecimiento de la sociedad civil.',
-      'Evalúan continuidades y transformaciones en desigualdad socioeconómica, ampliación de derechos e irrupción de nuevos movimientos sociales.',
-      'Relacionan procesos políticos e institucionales nacionales con sus expresiones concretas en la historia reciente de su región y localidad.'
-    ]]
+      'Contrastan interpretaciones históricas sobre el aporte de una organización o movimiento social a la democratización de Chile.',
+      'Explican, con evidencias de un caso local, cómo las demandas de un grupo se vincularon con avances o tensiones en materia de participación, derechos o inclusión.'
+    ], 'Protagonismo de los sujetos históricos en el Chile reciente'],
+    ['OA 02', [
+      'Comparan cómo distintas interpretaciones valoran el protagonismo de los sujetos históricos en una transformación política, social, económica o cultural.',
+      'Explican cómo las acciones y demandas de dos actores influyeron en un mismo proceso de la historia reciente de Chile.'
+    ], 'Protagonismo de los sujetos históricos en el Chile reciente'],
+    ['OA 03', [
+      'Formulan una pregunta histórica sobre la participación de un actor en un asunto del presente, delimitando el lugar y el período que investigarán.',
+      'Responden la pregunta con evidencias, relacionando las acciones del actor estudiado con un proceso nacional de la historia reciente.'
+    ], 'Protagonismo de los sujetos históricos en el Chile reciente']
   ]],
   [3, 'Unidad 3: Problematizando los cambios y continuidades en la historia de la vida cotidiana', [
+    ['OA 02', [
+      'Comparan dos interpretaciones históricas sobre una transformación de la vida cotidiana, identificando los aspectos y actores que destaca cada una.',
+      'Explican, con apoyo de fuentes, cómo distintos grupos vivieron un mismo cambio en ámbitos como el trabajo, la familia, la educación o el uso del espacio público.'
+    ], 'Vida cotidiana, identidades, memoria y patrimonio'],
     ['OA 03', [
-      'Formulan preguntas históricas investigables a partir de problemáticas actuales de la vida cotidiana, el trabajo, la cultura urbana o la tecnología.',
-      'Aplican categorías temporales de corta, mediana y larga duración, multicausalidad y cambio/continuidad al explicar fenómenos del presente.',
-      'Construyen explicaciones históricas respaldadas en fuentes prensa, estadísticas, audiovisuales y documentales debidamente criticadas.'
-    ]]
+      'Formulan una pregunta histórica sobre una práctica o problema de la vida cotidiana actual y delimitan el período que investigarán.',
+      'Explican un cambio y una continuidad en la vida cotidiana de una comunidad mediante el contraste de fuentes de distintos momentos.'
+    ], 'Vida cotidiana, identidades, memoria y patrimonio'],
+    ['OA 04', [
+      'Proponen una acción que contribuya a preservar o difundir la memoria y el patrimonio de una comunidad, a partir de los antecedentes investigados.',
+      'Justifican cómo la iniciativa fortalece la pertenencia comunitaria e incorpora las experiencias de distintos grupos.'
+    ], 'Vida cotidiana, identidades, memoria y patrimonio']
   ]],
   [4, 'Unidad 4: Construyendo historia reciente para contribuir a nuestra comunidad', [
-    ['OA 05', [
-      'Levantan relatos de historia oral, archivos fotográficos y fuentes patrimoniales de su barrio o comuna aplicando protocolos éticos de entrevista.',
-      'Relevan y documentan espacios de memoria e identidad local visibilizando actores y experiencias comunitarias poco registradas.',
-      'Difunden investigaciones de historia local en muestras, archivos digitales o rutas patrimoniales abiertas a la comunidad escolar.'
-    ]],
+    ['OA 03', [
+      'Formulan una pregunta histórica sobre un lugar, práctica o problema del presente de la comunidad, delimitando el espacio y el período de estudio.',
+      'Elaboran una explicación sobre los cambios y continuidades del caso mediante el contraste de fotografías, testimonios u otras fuentes locales.'
+    ], 'Historia local y memoria comunitaria'],
     ['OA 04', [
-      'Fundamentan históricamente diagnósticos sobre desafíos democráticos, patrimoniales o socioambientales actuales de su entorno local.',
-      'Diseñan iniciativas ciudadanas e inclusivas orientadas al bien común sustentadas en aprendizajes de la experiencia histórica reciente.',
-      'Comunican públicamente propuestas de mejora comunitaria articulando evidencia histórica y compromiso democrático.'
-    ]]
+      'Diseñan una iniciativa viable para preservar, difundir o recuperar un espacio de memoria local, identificando las acciones y los actores que podrían participar.',
+      'Justifican la propuesta con antecedentes históricos y explican cómo incorpora las memorias de distintos grupos de la comunidad.'
+    ], 'Historia local y memoria comunitaria'],
+    ['OA 05', [
+      'Recogen relatos, testimonios y fuentes propias de la comunidad cercana para relevar espacios de memoria local, resguardando el uso ético de la información.',
+      'Presentan una muestra de historia local en la que explican, con las fuentes recopiladas, por qué el lugar investigado es significativo para la memoria de la comunidad.'
+    ], 'Historia local y memoria comunitaria']
   ]]
-]);
+], { mantenerIndicadoresExactos: true });
 
 // =========================================================================
 // 11. ECONOMÍA Y SOCIEDAD (8 OAs oficiales — HI-ECSO-3y4)

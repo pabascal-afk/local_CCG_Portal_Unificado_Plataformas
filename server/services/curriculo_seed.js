@@ -8,7 +8,7 @@
 const path = require('path');
 const xlsx = require('xlsx');
 
-const CURRICULO_SEED_VERSION = '2026.17-MINEDUC-EDFIS-1Y2M';
+const CURRICULO_SEED_VERSION = '2026.18-MINEDUC-CHPR-3Y4M';
 
 const {
   obtenerHabilidadesOficiales: obtenerHabilidadesMapper,
@@ -621,7 +621,7 @@ function obtenerValorColumnaExcel(row, ...candidatos) {
 }
 
 function expandirCodigosOAImportacion(codigoRaw) {
-  const txt = String(codigoRaw || '').trim();
+  const txt = String(codigoRaw || '').replace(/\b0A\b/gi, 'OA').trim();
   if (!txt) return [];
   // Caso estándar numérico o combinado (incluye "O1", "OA1", "OA 6", "OA3,4", "OA 1, 5", "1")
   if (/^(?:OA?\s*)?\d+(?:\s*(?:,|;|\/|y|e|-)\s*(?:OA?\s*)?\d+)*$/i.test(txt)) {
