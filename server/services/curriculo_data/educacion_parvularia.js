@@ -200,29 +200,29 @@ const NUCLEO_CONVIVENCIA_CIUDADANIA = [
   },
   {
     num: 8, unidad: 1, eje: 'Convivencia y Ciudadanía',
-    descripcion: 'Reconocer acciones correctas e incorrectas para la convivencia armónica del grupo, que se presentan en diferentes situaciones cotidianas y juegos.',
+    descripcion: 'Comprender que algunas de sus acciones y decisiones respecto al desarrollo de juegos y proyectos colectivos, influyen en las de sus pares.',
     indicadores: [
-      'Distingue en relatos, dramatizaciones o situaciones reales qué conductas favorecen o dañan el buen trato grupal.',
-      'Fundamenta con criterios de respeto y cuidado mutuo por qué una acción es justa o inadecuada en el juego.',
-      'Repara con gestos o palabras sinceras cuando una acción propia ha incomodado involuntariamente a un compañero.'
+      'Anticipa y conversa con su grupo cómo sus decisiones individuales (compartir materiales, cambiar una regla, incluir a otros) impactan en el juego colectivo.',
+      'Asume corresponsabilidad en el desarrollo de proyectos grupales escuchando cómo sus acciones afectan el bienestar y participación de sus pares.',
+      'Repara o ajusta acuerdos con sus compañeros cuando reconoce que una decisión propia dificultó el trabajo o juego común.'
     ]
   },
   {
     num: 9, unidad: 4, eje: 'Convivencia y Ciudadanía',
-    descripcion: 'Manifestar interés por algunos de sus derechos, tales como: ser escuchados, tener un nombre, jugar, entre otros.',
+    descripcion: 'Reconocer, y progresivamente hacer respetar el derecho a expresarse libremente, a ser escuchado y a que su opinión sea tomada en cuenta.',
     indicadores: [
-      'Nombra y representa gráficamente derechos fundamentales de la niñez como jugar, recibir buen trato, educarse y ser escuchado.',
-      'Ejerce su derecho a opinar y participar en votaciones o decisiones cotidianas del curso respetando la voz de los demás.',
-      'Relaciona sus derechos con el respeto recíproco hacia los derechos de todos sus compañeros.'
+      'Expresa libremente sus opiniones, ideas y sentires en asambleas y proyectos esperando ser escuchado con atención por pares y adultos.',
+      'Escucha activamente las intervenciones de sus compañeros validando que todas las voces del grupo merecen ser consideradas.',
+      'Participa en decisiones colectivas del aula reconociendo su derecho y el de los demás a opinar y ser tomados en cuenta.'
     ]
   },
   {
     num: 10, unidad: 4, eje: 'Convivencia y Ciudadanía',
-    descripcion: 'Manifestar interés para interactuar con niños y niñas, reconociendo la diversidad de sus características y formas de vida (costumbres, fisonomía, lingüística, entre otras).',
+    descripcion: 'Reconocer progresivamente requerimientos esenciales de las prácticas de convivencia democrática, tales como: la escucha de opiniones divergentes, el respeto por los demás, de los turnos, de los acuerdos de las mayorías.',
     indicadores: [
-      'Integra sin exclusiones a todos sus compañeros en juegos de patio y rincones valorando sus distintas características.',
-      'Muestra curiosidad positiva por conocer palabras, comidas o costumbres familiares de pares de diversos orígenes.',
-      'Rechaza estereotipos en la elección de juegos, juguetes o roles sociodramáticos promoviendo la inclusión.'
+      'Escucha con respeto opiniones distintas a la propia durante diálogos, asambleas y planificación de juegos grupales.',
+      'Respeta turnos de participación y acepta constructivamente los acuerdos adoptados por mayoría en votaciones cotidianas del curso.',
+      'Practica el buen trato y el cumplimiento de acuerdos colectivos promoviendo una convivencia democrática e inclusiva.'
     ]
   },
   {
@@ -1014,8 +1014,20 @@ const OATS_TRANSVERSALES_BCEP_KINDER = ITEMS_KDPYS.map(it => ({
   indicadores: it.indicadores.slice()
 }));
 
+const NUCLEOS_BCEP_KINDER = {
+  IDENTIDAD_AUTONOMIA: NUCLEO_IDENTIDAD_AUTONOMIA,
+  CONVIVENCIA_CIUDADANIA: NUCLEO_CONVIVENCIA_CIUDADANIA,
+  CORPORALIDAD_MOVIMIENTO: NUCLEO_CORPORALIDAD_MOVIMIENTO,
+  LENGUAJE_VERBAL: NUCLEO_LENGUAJE_VERBAL,
+  LENGUAJES_ARTISTICOS: NUCLEO_LENGUAJES_ARTISTICOS,
+  ENTORNO_NATURAL: NUCLEO_ENTORNO_NATURAL,
+  ENTORNO_SOCIOCULTURAL: NUCLEO_ENTORNO_SOCIOCULTURAL,
+  PENSAMIENTO_MATEMATICO: NUCLEO_PENSAMIENTO_MATEMATICO
+};
+
 module.exports = {
   EDUCACION_PARVULARIA_CURRICULO,
   OATS_TRANSVERSALES_BCEP_KINDER,
-  NOMBRES_UNIDADES_KINDER
+  NOMBRES_UNIDADES_KINDER,
+  NUCLEOS_BCEP_KINDER
 };

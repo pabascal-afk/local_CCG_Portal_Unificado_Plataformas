@@ -8,7 +8,7 @@
 const path = require('path');
 const xlsx = require('xlsx');
 
-const CURRICULO_SEED_VERSION = '2026.19-PLAN-PROPIO-ED-FISICA-3Y4M';
+const CURRICULO_SEED_VERSION = '2026.20-PLAN-PROPIO-KINDER-SEMESTRAL';
 
 const {
   obtenerHabilidadesOficiales: obtenerHabilidadesMapper,
@@ -373,12 +373,15 @@ function construirUnidadesOficialesPlan(objetivos) {
       ? nombreOficial
       : `${uKey}: ${nombreOficial}`;
     if (!mapUnidades.has(num)) {
+      const semExplicito = (obj.semestre === 1 || obj.semestre === 2)
+        ? obj.semestre
+        : (/segundo\s+semestre/i.test(nombreFinal) ? 2 : (num <= 2 ? 1 : 2));
       mapUnidades.set(num, {
         numero: num,
         unidad: uKey,
         nombre: nombreFinal,
         nombre_unidad: nombreFinal,
-        semestre: num <= 2 ? 1 : 2,
+        semestre: semExplicito,
         horas_sugeridas: 38
       });
     } else if (nombreOficial && nombreOficial !== uKey && mapUnidades.get(num).nombre === uKey) {
@@ -386,7 +389,14 @@ function construirUnidadesOficialesPlan(objetivos) {
       mapUnidades.get(num).nombre_unidad = nombreFinal;
     }
   }
-  return Array.from(mapUnidades.values()).sort((a, b) => a.numero - b.numero);
+  const lista = Array.from(mapUnidades.values()).sort((a, b) => a.numero - b.numero);
+  if (lista.length === 2 && lista[0].numero === 1 && lista[1].numero === 2) {
+    lista[0].semestre = 1;
+    lista[0].horas_sugeridas = 76;
+    lista[1].semestre = 2;
+    lista[1].horas_sugeridas = 76;
+  }
+  return lista;
 }
 
 /**

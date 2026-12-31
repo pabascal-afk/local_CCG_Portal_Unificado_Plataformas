@@ -2045,7 +2045,7 @@
           <div class="form-check p-3 rounded border bg-primary-subtle border-primary-subtle">
             <input class="form-check-input ms-0 me-2" type="checkbox" id="chkRecargarUnidadesAlVincular">
             <label class="form-check-label small fw-semibold text-dark" for="chkRecargarUnidadesAlVincular">
-              Actualizar ahora los títulos de las 4 Unidades, OAs, Habilidades e Indicadores con este programa
+              Actualizar ahora los títulos de las Unidades, OAs, Habilidades e Indicadores con este programa
             </label>
             <div class="text-secondary small mt-1" style="font-size: 0.76rem;">
               Conserva intactas todas las semanas, sesiones de clases y adecuaciones DUA que ya hayas redactado.
@@ -2227,11 +2227,16 @@
             </div>
           </div>
 
-          <!-- Input para agregar etiqueta personalizada -->
-          <div class="input-group input-group-sm mb-3">
-            <span class="input-group-text bg-white"><i class="bi bi-plus-circle"></i></span>
-            <input type="text" id="inputCustomTag" class="form-control" placeholder="Escribir etiqueta personalizada y presionar Enter..." onkeydown="if(event.key==='Enter')agregarCustomTag()">
-            <button class="btn btn-outline-primary" type="button" onclick="agregarCustomTag()">Agregar</button>
+          <!-- Input para agregar una o múltiples etiquetas personalizadas separadas por "/" -->
+          <div class="mb-3">
+            <div class="input-group input-group-sm">
+              <span class="input-group-text bg-white"><i class="bi bi-plus-circle"></i></span>
+              <input type="text" id="inputCustomTag" class="form-control" placeholder="Escribir o pegar etiquetas personalizadas (separa con &quot;/&quot; para agregar varias a la vez)..." oninput="actualizarHintCustomTag()" onkeydown="if(event.key==='Enter'){event.preventDefault();agregarCustomTag();}">
+              <button class="btn btn-outline-primary" type="button" onclick="agregarCustomTag()">Agregar</button>
+            </div>
+            <div id="hintCustomTagMulti" class="form-text small text-muted mt-1" style="font-size: 0.74rem;">
+              Tip: Puedes pegar varias etiquetas separadas por <strong>/</strong> (ej. <em>Trabajo colaborativo / Guía práctica / Rúbrica</em>).
+            </div>
           </div>
 
           <!-- Catálogo de categorías preconfiguradas -->
@@ -6495,8 +6500,8 @@
                                     <div class="d-flex flex-wrap gap-1 mb-1">
                                       ${semTags.map(st => `
                                         <span class="tag-chip ${obtenerClaseTag(st)} py-0 px-1" style="font-size: 0.7rem;">
-                                          <span>${st}</span>
-                                          <i class="bi bi-x tag-remove" onclick="quitarTagSemana(${idx}, ${sIdx}, '${st}')"></i>
+                                          <span>${escapeHtml(st)}</span>
+                                          <i class="bi bi-x tag-remove" onclick="quitarTagSemana(${idx}, ${sIdx}, decodeURIComponent('${encodeURIComponent(st)}'))"></i>
                                         </span>
                                       `).join('')}
                                       <button class="tag-picker-btn" onclick="abrirModalTags('semana', ${idx}, ${sIdx})">
@@ -7150,8 +7155,8 @@
                         <div class="d-flex flex-wrap gap-2 align-items-center mt-2" id="tagsUnidad_${idx}">
                           ${uTags.length > 0 ? uTags.map(t => `
                             <span class="tag-chip ${obtenerClaseTag(t)}">
-                              <span>${t}</span>
-                              <i class="bi bi-x tag-remove" onclick="quitarTagUnidad(${idx}, '${t}')"></i>
+                              <span>${escapeHtml(t)}</span>
+                              <i class="bi bi-x tag-remove" onclick="quitarTagUnidad(${idx}, decodeURIComponent('${encodeURIComponent(t)}'))"></i>
                             </span>
                           `).join('') : '<span class="text-muted small">Sin etiquetas asignadas. Haz clic en "Gestionar Etiquetas" para agregar DUA o Metodologías.</span>'}
                         </div>
@@ -7341,6 +7346,9 @@
         tagsSeleccionadosTemp = new Set(s.tags || []);
       }
 
+      const inpCustom = document.getElementById('inputCustomTag');
+      if (inpCustom) inpCustom.value = '';
+      actualizarHintCustomTag();
       renderizarModalTags();
       modalSelectorTagsObj.show();
     }
@@ -7353,8 +7361,8 @@
       } else {
         contSel.innerHTML = Array.from(tagsSeleccionadosTemp).map(t => `
           <span class="tag-chip ${obtenerClaseTag(t)}">
-            <span>${t}</span>
-            <i class="bi bi-x tag-remove" onclick="toggleTagTemp('${t}')"></i>
+            <span>${escapeHtml(t)}</span>
+            <i class="bi bi-x tag-remove" onclick="toggleTagTemp(decodeURIComponent('${encodeURIComponent(t)}'))"></i>
           </span>
         `).join('');
       }
@@ -7395,8 +7403,8 @@
                 ${tagList.map(t => {
                   const isChecked = tagsSeleccionadosTemp.has(t);
                   return `
-                    <button type="button" class="btn btn-xs py-1 px-2 text-start rounded-pill border ${isChecked ? 'btn-primary text-white' : 'btn-light'}" style="font-size: 0.75rem;" onclick="toggleTagTemp('${t}')">
-                      <i class="bi ${isChecked ? 'bi-check2' : 'bi-plus'} me-1"></i>${t}
+                    <button type="button" class="btn btn-xs py-1 px-2 text-start rounded-pill border ${isChecked ? 'btn-primary text-white' : 'btn-light'}" style="font-size: 0.75rem;" onclick="toggleTagTemp(decodeURIComponent('${encodeURIComponent(t)}'))">
+                      <i class="bi ${isChecked ? 'bi-check2' : 'bi-plus'} me-1"></i>${escapeHtml(t)}
                     </button>
                   `;
                 }).join('')}
@@ -7413,24 +7421,88 @@
       } else {
         tagsSeleccionadosTemp.add(tag);
       }
+      actualizarHintCustomTag();
       renderizarModalTags();
     }
 
-    function agregarCustomTag() {
+    function parsearInputCustomTags(raw) {
+      if (!raw || typeof raw !== 'string') return [];
+      const partes = raw
+        .split('/')
+        .map(s => s.replace(/\s+/g, ' ').trim())
+        .filter(Boolean);
+      const unicos = [];
+      const clavesVistas = new Set();
+      for (const p of partes) {
+        const k = normalizarClaveTagClase(p);
+        if (k && !clavesVistas.has(k)) {
+          clavesVistas.add(k);
+          unicos.push(p);
+        }
+      }
+      return unicos;
+    }
+
+    function actualizarHintCustomTag() {
+      const hint = document.getElementById('hintCustomTagMulti');
       const inp = document.getElementById('inputCustomTag');
-      const val = (inp.value || '').trim();
-      if (!val) return;
-      tagsSeleccionadosTemp.add(val);
+      if (!hint) return;
+      const lista = parsearInputCustomTags(inp ? inp.value : '');
+      if (lista.length >= 2) {
+        const clavesActuales = new Set(Array.from(tagsSeleccionadosTemp || []).map(t => normalizarClaveTagClase(t)));
+        const nuevas = lista.filter(t => !clavesActuales.has(normalizarClaveTagClase(t))).length;
+        hint.innerHTML = `<span class="text-primary fw-semibold"><i class="bi bi-tags-fill me-1"></i>Se detectaron ${lista.length} etiquetas separadas por "/" (${nuevas} nueva${nuevas === 1 ? '' : 's'}) — presiona Enter o Agregar.</span>`;
+      } else {
+        hint.innerHTML = 'Tip: Puedes pegar varias etiquetas separadas por <strong>/</strong> (ej. <em>Trabajo colaborativo / Guía práctica / Rúbrica</em>).';
+      }
+    }
+
+    function agregarCustomTag(opciones = {}) {
+      const inp = document.getElementById('inputCustomTag');
+      if (!inp) return 0;
+      const candidatos = parsearInputCustomTags(inp.value || '');
+      if (candidatos.length === 0) {
+        inp.value = '';
+        actualizarHintCustomTag();
+        return 0;
+      }
+      const clavesActuales = new Set(Array.from(tagsSeleccionadosTemp).map(t => normalizarClaveTagClase(t)));
+      let agregadas = 0;
+      candidatos.forEach(tag => {
+        const k = normalizarClaveTagClase(tag);
+        if (k && !clavesActuales.has(k)) {
+          clavesActuales.add(k);
+          tagsSeleccionadosTemp.add(tag);
+          agregadas++;
+        }
+      });
       inp.value = '';
+      actualizarHintCustomTag();
       renderizarModalTags();
+      if (!opciones.silencioso && candidatos.length >= 2) {
+        Swal.fire({
+          toast: true,
+          position: 'top-end',
+          icon: agregadas > 0 ? 'success' : 'info',
+          title: agregadas > 0
+            ? `${agregadas} etiqueta${agregadas === 1 ? '' : 's'} agregada${agregadas === 1 ? '' : 's'}`
+            : 'Las etiquetas pegadas ya estaban seleccionadas',
+          showConfirmButton: false,
+          timer: 1600
+        });
+      }
+      return agregadas;
     }
 
     function limpiarTodosLosTags() {
       tagsSeleccionadosTemp.clear();
+      actualizarHintCustomTag();
       renderizarModalTags();
     }
 
     function confirmarSeleccionTags() {
+      // Si el usuario pegó etiquetas en el cuadro de texto y pulsó directamente "Aplicar Etiquetas", procesarlas antes de guardar
+      agregarCustomTag({ silencioso: true });
       const tagsArr = Array.from(tagsSeleccionadosTemp);
       let agregadosInst = 0;
       if (tagTarget.tipo === 'unidad') {
@@ -7592,18 +7664,28 @@
       if (!Array.isArray(planActivo.unidades)) planActivo.unidades = [];
       const unidades = planActivo.unidades;
 
-      // Solo cuando ya existen 4 o más unidades se abre el modal de unidades extra/especiales
-      if (unidades.length >= 4) {
+      const unidadesPrograma = Array.isArray(planActivo.unidades_oficiales) && planActivo.unidades_oficiales.length > 0
+        ? planActivo.unidades_oficiales
+        : null;
+      const totalEstandarPrograma = unidadesPrograma ? unidadesPrograma.length : 4;
+      const listaNumerosBase = unidadesPrograma
+        ? unidadesPrograma.map(u => Number(u.numero)).filter(n => Number.isFinite(n) && n > 0)
+        : [1, 2, 3, 4];
+
+      const cantEstandarActual = unidades.filter(u => obtenerNumeroUnidadSeguro(u, 0) > 0).length;
+      if (cantEstandarActual >= totalEstandarPrograma) {
         abrirModalAgregarUnidadExtra();
         return;
       }
 
-      // Con < 4 unidades: agregar directamente la siguiente unidad estándar faltante (1..4)
       const usados = new Set(unidades.map(u => obtenerNumeroUnidadSeguro(u, 0)));
-      let num = [1, 2, 3, 4].find(n => !usados.has(n));
+      let num = listaNumerosBase.find(n => !usados.has(n));
       if (num === undefined) num = unidades.length + 1;
 
       const uOficial = (planActivo.unidades_oficiales || []).find(u => Number(u.numero) === num);
+      const semUnidad = (uOficial && (uOficial.semestre === 1 || uOficial.semestre === 2))
+        ? uOficial.semestre
+        : (totalEstandarPrograma === 2 ? (num === 1 ? 1 : 2) : (num <= 2 ? 1 : 2));
       const oasUnidadOficial = (planActivo.oas_disponibles || [])
         .filter(o => o.unidad_sugerida === `Unidad ${num}`)
         .map(o => ({
@@ -7618,8 +7700,8 @@
         tipo_unidad: 'estandar',
         orden: unidades.length + 1,
         nombre_unidad: uOficial ? uOficial.nombre : `Unidad ${num}`,
-        semestre: num <= 2 ? 1 : 2,
-        horas_estimadas: 38,
+        semestre: semUnidad,
+        horas_estimadas: totalEstandarPrograma === 2 ? 76 : 38,
         oas_seleccionados: oasUnidadOficial,
         oats_seleccionados: [],
         tags: [],
@@ -7905,7 +7987,7 @@
                 <i class="bi bi-sliders me-1"></i>Cambiar Programa
               </button>
               <button type="button" class="btn btn-sm btn-outline-dark" onclick="cargarUnidadesOficialesPlanActual()">
-                <i class="bi bi-magic text-primary me-1"></i>Precargar 4 Unidades y OAs
+                <i class="bi bi-magic text-primary me-1"></i>Precargar ${unidadesOf.length || 4} Unidades y OAs
               </button>
             </div>
           `;
@@ -11905,7 +11987,14 @@
         if (badge) { badge.className = 'badge bg-primary-subtle text-primary border'; badge.innerText = 'Auto-detectado'; }
         const prog = progSugeridoParam !== undefined ? progSugeridoParam : sugerenciaAutoProgramaActual;
         if (prog) {
-          ayuda.innerHTML = `<span class="text-success"><i class="bi bi-check-circle-fill me-1"></i>Se precargarán las 4 unidades y OAs oficiales de <strong>${escapeHtml(prog.asignatura)} • ${escapeHtml(prog.nivel)}</strong>.</span>`;
+          let nUniProg = 4;
+          try {
+            const arrU = typeof prog.unidades_oficiales === 'string'
+              ? JSON.parse(prog.unidades_oficiales || '[]')
+              : (prog.unidades_oficiales || []);
+            if (Array.isArray(arrU) && arrU.length > 0) nUniProg = arrU.length;
+          } catch (e) {}
+          ayuda.innerHTML = `<span class="text-success"><i class="bi bi-check-circle-fill me-1"></i>Se precargarán las ${nUniProg} unidades y OAs oficiales de <strong>${escapeHtml(prog.asignatura)} • ${escapeHtml(prog.nivel)}</strong>.</span>`;
         } else {
           ayuda.innerHTML = `<span class="text-warning-emphasis"><i class="bi bi-info-circle me-1"></i>No se encontró programa oficial automático para esta combinación; puedes elegir uno manualmente en la lista.</span>`;
         }

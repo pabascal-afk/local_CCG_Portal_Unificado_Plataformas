@@ -1748,9 +1748,15 @@ async function obtenerPlanificacionDetalle(id) {
 
     // Parsear indicadores_sugeridos y habilidades_sugeridas para cada OA y armar catálogo de unidades oficiales
     const mapaUnidadesOficiales = new Map();
+    const mapaSemestresOficiales = new Map();
     if (planCurr && Array.isArray(planCurr.unidades_oficiales)) {
         planCurr.unidades_oficiales.forEach(u => {
-            if (u && u.numero) mapaUnidadesOficiales.set(Number(u.numero), u.nombre || `Unidad ${u.numero}`);
+            if (u && u.numero) {
+                mapaUnidadesOficiales.set(Number(u.numero), u.nombre || `Unidad ${u.numero}`);
+                if (u.semestre === 1 || u.semestre === 2) {
+                    mapaSemestresOficiales.set(Number(u.numero), u.semestre);
+                }
+            }
         });
     }
     oasDisponibles.forEach(o => {
@@ -1775,9 +1781,13 @@ async function obtenerPlanificacionDetalle(id) {
         }
     });
 
-    plan.unidades_oficiales = Array.from(mapaUnidadesOficiales.entries())
-        .sort((a, b) => a[0] - b[0])
-        .map(([numero, nombre]) => ({ numero, nombre }));
+    const entradasUnidadesOf = Array.from(mapaUnidadesOficiales.entries()).sort((a, b) => a[0] - b[0]);
+    const esProgramaDosSemestres = entradasUnidadesOf.length === 2 && entradasUnidadesOf[0][0] === 1 && entradasUnidadesOf[1][0] === 2;
+    plan.unidades_oficiales = entradasUnidadesOf.map(([numero, nombre]) => ({
+        numero,
+        nombre,
+        semestre: mapaSemestresOficiales.get(numero) || (esProgramaDosSemestres ? (numero === 1 ? 1 : 2) : (numero <= 2 ? 1 : 2))
+    }));
     plan.oas_disponibles = oasDisponibles;
 
     const esParvulariaPlan = Boolean(
@@ -2077,13 +2087,18 @@ function construirUnidadesInicialesDesdeCurriculo(planCurrRow, oasPlanCurr = [],
     }
 
     const mapaNombres = new Map();
+    const mapaSemestres = new Map();
+    const gruposPorUnidad = new Map();
     unidadesOficialesCat.forEach(u => {
-        if (u && u.numero) mapaNombres.set(Number(u.numero), u.nombre);
+        if (u && u.numero) {
+            const n = Number(u.numero);
+            mapaNombres.set(n, u.nombre);
+            if (u.semestre === 1 || u.semestre === 2) mapaSemestres.set(n, u.semestre);
+            if (!gruposPorUnidad.has(n)) gruposPorUnidad.set(n, []);
+        }
     });
 
     const oas = Array.isArray(oasPlanCurr) ? oasPlanCurr : [];
-    // Asegurar siempre las 4 unidades estándar del año escolar
-    const gruposPorUnidad = new Map([[1, []], [2, []], [3, []], [4, []]]);
 
     // Si hay OAs disponibles, distribuirlos en sus unidades sugeridas o equitativamente
     if (oas.length > 0) {
@@ -2102,34 +2117,56 @@ function construirUnidadesInicialesDesdeCurriculo(planCurrRow, oasPlanCurr = [],
             }
         }
 
-        // Si ningún OA tenía unidad explícita asignada, distribuirlos equitativamente entre las 4 unidades
+        if (gruposPorUnidad.size === 0) {
+            [1, 2, 3, 4].forEach(n => gruposPorUnidad.set(n, []));
+        }
+
+        // Si ningún OA tenía unidad explícita asignada, distribuirlos equitativamente entre las unidades del programa
         const hayUnidadesExplicitas = Array.from(gruposPorUnidad.values()).some(arr => arr.length > 0);
         if (oasSinUnidad.length > 0 && !hayUnidadesExplicitas) {
+            const clavesBase = Array.from(gruposPorUnidad.keys()).sort((a, b) => a - b);
             oasSinUnidad.forEach((oa, idx) => {
-                const targetUnidad = (idx % 4) + 1;
+                const targetUnidad = clavesBase[idx % clavesBase.length];
                 gruposPorUnidad.get(targetUnidad).push(oa);
             });
         }
+    } else if (gruposPorUnidad.size === 0) {
+        [1, 2, 3, 4].forEach(n => gruposPorUnidad.set(n, []));
     }
 
     const numeros = Array.from(gruposPorUnidad.keys()).sort((a, b) => a - b);
-    const rangosFechas = {
-        1: { semestre: 1, inicio: `${anio}-03-02`, fin: `${anio}-05-08`, defNombre: 'Unidad 1: Nivelación y Fundamentos' },
-        2: { semestre: 1, inicio: `${anio}-05-11`, fin: `${anio}-07-03`, defNombre: 'Unidad 2: Desarrollo Curricular Integrado' },
-        3: { semestre: 2, inicio: `${anio}-07-20`, fin: `${anio}-09-25`, defNombre: 'Unidad 3: Profundización y Aplicación' },
-        4: { semestre: 2, inicio: `${anio}-09-28`, fin: `${anio}-12-04`, defNombre: 'Unidad 4: Consolidación y Síntesis Final' }
-    };
+    const esSemestralDosUnidades = numeros.length === 2 && numeros[0] === 1 && numeros[1] === 2;
+    const rangosFechas = esSemestralDosUnidades
+        ? {
+            1: { semestre: 1, inicio: `${anio}-03-02`, fin: `${anio}-07-03`, defNombre: 'Unidad 1: Primer semestre' },
+            2: { semestre: 2, inicio: `${anio}-07-20`, fin: `${anio}-12-04`, defNombre: 'Unidad 2: Segundo semestre' }
+        }
+        : {
+            1: { semestre: 1, inicio: `${anio}-03-02`, fin: `${anio}-05-08`, defNombre: 'Unidad 1: Nivelación y Fundamentos' },
+            2: { semestre: 1, inicio: `${anio}-05-11`, fin: `${anio}-07-03`, defNombre: 'Unidad 2: Desarrollo Curricular Integrado' },
+            3: { semestre: 2, inicio: `${anio}-07-20`, fin: `${anio}-09-25`, defNombre: 'Unidad 3: Profundización y Aplicación' },
+            4: { semestre: 2, inicio: `${anio}-09-28`, fin: `${anio}-12-04`, defNombre: 'Unidad 4: Consolidación y Síntesis Final' }
+        };
 
     const horasPorUnidad = Math.max(10, Math.round((parseInt(horasAnuales, 10) || 152) / Math.max(1, numeros.length)));
 
     return numeros.map((num, idx) => {
         const oasUnidad = gruposPorUnidad.get(num) || [];
-        const rango = rangosFechas[num] || {
-            semestre: num <= 2 ? 1 : 2,
-            inicio: num <= 2 ? `${anio}-03-02` : `${anio}-07-20`,
-            fin: num <= 2 ? `${anio}-07-03` : `${anio}-12-04`,
+        const semCatalogo = mapaSemestres.get(num);
+        const rangoBase = rangosFechas[num] || {
+            semestre: semCatalogo || (num <= 2 ? 1 : 2),
+            inicio: (semCatalogo || (num <= 2 ? 1 : 2)) === 1 ? `${anio}-03-02` : `${anio}-07-20`,
+            fin: (semCatalogo || (num <= 2 ? 1 : 2)) === 1 ? `${anio}-07-03` : `${anio}-12-04`,
             defNombre: `Unidad ${num}`
         };
+        const rango = semCatalogo && semCatalogo !== rangoBase.semestre
+            ? {
+                ...rangoBase,
+                semestre: semCatalogo,
+                inicio: semCatalogo === 1 ? `${anio}-03-02` : `${anio}-07-20`,
+                fin: semCatalogo === 1 ? `${anio}-07-03` : `${anio}-12-04`
+            }
+            : rangoBase;
         const nombreOficial = mapaNombres.get(num) || rango.defNombre || `Unidad ${num}`;
 
         const oasSeleccionados = oasUnidad.map(o => ({
@@ -2287,11 +2324,13 @@ async function cargarUnidadesOficialesEnPlan(planId, opciones = {}, usuario) {
                 if (actualizarHabsInds) {
                     await queryRun(`
                         UPDATE planificaciones_unidades
-                        SET nombre_unidad = ?, semestre = ?, oas_seleccionados = ?, habilidades = ?, indicadores_evaluacion = ?
+                        SET nombre_unidad = ?, semestre = ?, fecha_inicio = COALESCE(NULLIF(fecha_inicio, ''), ?), fecha_fin = COALESCE(NULLIF(fecha_fin, ''), ?), oas_seleccionados = ?, habilidades = ?, indicadores_evaluacion = ?
                         WHERE id = ?
                     `, [
                         uOficial.nombre_unidad,
                         uOficial.semestre,
+                        uOficial.fecha_inicio,
+                        uOficial.fecha_fin,
                         JSON.stringify(uOficial.oas_seleccionados),
                         uOficial.habilidades || '',
                         uOficial.indicadores_evaluacion || '',
@@ -2327,6 +2366,31 @@ async function cargarUnidadesOficialesEnPlan(planId, opciones = {}, usuario) {
                     uOficial.indicadores_evaluacion || '',
                     uOficial.orden
                 ]);
+            }
+        }
+
+        // Si el nuevo programa tiene menos de 4 unidades (ej. 2 unidades semestrales), limpiar unidades estándar sobrantes que no tengan semanas planificadas
+        if (unidadesPropuestas.length > 0 && unidadesPropuestas.length < 4) {
+            const numerosValidos = new Set(unidadesPropuestas.map(u => Number(u.numero_unidad)));
+            const todasActuales = await queryAll(
+                `SELECT id, numero_unidad, tipo_unidad, desglose_semanal FROM planificaciones_unidades WHERE planificacion_id = ?`,
+                [planId]
+            );
+            for (const uExist of todasActuales) {
+                const nU = Number(uExist.numero_unidad);
+                if (nU > 0 && (uExist.tipo_unidad || 'estandar') === 'estandar' && !numerosValidos.has(nU)) {
+                    let semanas = [];
+                    try { semanas = JSON.parse(uExist.desglose_semanal || '[]'); } catch (e) {}
+                    const tieneTrabajoSemanal = Array.isArray(semanas) && semanas.some(s =>
+                        s && ((s.tema && String(s.tema).trim()) ||
+                              (s.actividades_formativas && String(s.actividades_formativas).trim()) ||
+                              (Array.isArray(s.oas_semana) && s.oas_semana.length > 0) ||
+                              (Array.isArray(s.clases) && s.clases.length > 0))
+                    );
+                    if (!tieneTrabajoSemanal) {
+                        await queryRun(`DELETE FROM planificaciones_unidades WHERE id = ?`, [uExist.id]);
+                    }
+                }
             }
         }
     }

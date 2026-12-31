@@ -370,6 +370,317 @@ agregarOAPropio(
   'CEFD OA 4'
 );
 
+// =========================================================================
+// KINDER (EDUCACIÓN PARVULARIA) — PLANES PROPIOS SEMESTRALES (2 UNIDADES)
+// Reorganización institucional en 2 unidades (Primer semestre / Segundo semestre)
+// con selección priorizada de OAs/OATs BCEP 2018 y focos metodológicos propios.
+// =========================================================================
+
+const { NUCLEOS_BCEP_KINDER } = require('./educacion_parvularia');
+
+function pad2Kinder(n) {
+  return String(n).padStart(2, '0');
+}
+
+function obtenerBaseKinder(catalogoNucleo, num) {
+  const encontrado = (catalogoNucleo || []).find(item => Number(item.num) === Number(num));
+  if (!encontrado) {
+    throw new Error(`[PLAN PROPIO KINDER] No se encontró OA/OAT N° ${num} en el núcleo base.`);
+  }
+  return encontrado;
+}
+
+function registrarPlanPropioKinderSemestral({
+  asignatura,
+  descripcionPlan,
+  unidades
+}) {
+  for (const u of unidades) {
+    const nombreUnidadFinal = u.titulo.startsWith('Unidad')
+      ? u.titulo
+      : `Unidad ${u.numero}: ${u.titulo}`;
+    for (const sel of u.objetivos) {
+      const base = obtenerBaseKinder(sel.catalogo, sel.num);
+      const codigo = `${sel.prefijo} ${pad2Kinder(sel.num)}`;
+      const descripcionConFoco = sel.foco
+        ? `${base.descripcion} [Foco institucional: ${sel.foco}]`
+        : base.descripcion;
+      PLANES_PROPIOS_INSTITUCIONALES.push({
+        tipo_plan: 'PROPIO',
+        excluir_oas_mineduc: 1,
+        descripcion_plan: descripcionPlan,
+        nivel: 'Kinder',
+        asignatura,
+        unidad: u.numero,
+        semestre: u.numero === 1 ? 1 : 2,
+        nombre_unidad: nombreUnidadFinal,
+        eje: base.eje,
+        codigo,
+        categoria: 'Basal',
+        descripcion: descripcionConFoco,
+        origen_mineduc: `BCEP ${codigo}`,
+        indicadores: base.indicadores.slice()
+      });
+    }
+  }
+}
+
+// Selección institucional por núcleo y semestre (orden exacto del documento oficial del nivel)
+const SELECCION_IA_SEM1 = [
+  { num: 1, foco: 'Emociones y sentimientos — Asamblea' },
+  { num: 2, foco: 'Disposición y confianza con otros — Asamblea' },
+  { num: 3, foco: 'Reconocer emociones y sentimientos — Asamblea' },
+  { num: 4, foco: 'Expresar emociones y sentimientos — Asamblea' },
+  { num: 5, foco: 'Comunicar preferencias — Asamblea' },
+  { num: 6, foco: 'Proyectos y juegos — Asamblea' }
+];
+const SELECCION_IA_SEM2 = [
+  { num: 7, foco: 'Rasgos de su identidad — Asamblea' },
+  { num: 8, foco: 'Comunicar características identitarias — Asamblea' },
+  { num: 9, foco: 'Bienestar personal — Asamblea' },
+  { num: 10, foco: 'Comunicar desafíos alcanzados — Asamblea' },
+  { num: 12, foco: 'Anticipar acciones — Asamblea' },
+  { num: 13, foco: 'Juegos sociodramáticos — Asamblea' }
+];
+
+const SELECCION_CC_SEM1 = [
+  { num: 6, foco: 'Normas y acuerdos — Bienvenida cordial' },
+  { num: 7, foco: 'Objetos, comportamientos y situaciones de riesgo — Bienvenida cordial' },
+  { num: 1, foco: 'Juegos colaborativos — Bienvenida cordial' },
+  { num: 3, foco: 'Empatía y solidaridad — Bienvenida cordial' },
+  { num: 5, foco: 'Resolución de conflictos — Bienvenida cordial' }
+];
+const SELECCION_CC_SEM2 = [
+  { num: 8, foco: 'Acciones y decisiones — Bienvenida cordial' },
+  { num: 9, foco: 'Derecho a expresarse libremente — Bienvenida cordial' },
+  { num: 2, foco: 'Actividades solidarias — Bienvenida cordial' },
+  { num: 4, foco: 'Personas significativas de la comunidad — Bienvenida cordial' },
+  { num: 10, foco: 'Prácticas de convivencia democráticas — Bienvenida cordial' },
+  { num: 11, foco: 'Diversidad de las personas — Bienvenida cordial' }
+];
+
+const SELECCION_CM_SEM1 = [
+  { num: 6, foco: 'Habilidades motrices finas' },
+  { num: 2, foco: 'Dibujarse a sí mismo' },
+  { num: 3, foco: 'Tomar conciencia de su cuerpo, ritmo cardíaco, respiración, inflar globos, lateralidad' },
+  { num: 1, foco: 'Autocuidado' },
+  { num: 9, foco: 'Ubicación espacial y temporal' }
+];
+const SELECCION_CM_SEM2 = [
+  { num: 7, foco: 'Circuitos creados por ellos' },
+  { num: 8, foco: 'Fuerza, resistencia y tracción' },
+  { num: 4, foco: 'Posibilidades de acción, comunicarlas' },
+  { num: 5, foco: 'Cómo se siente tu cuerpo' }
+];
+
+const SELECCION_LV_SEM1 = [
+  { num: 4, foco: 'Transversal, de la mano con la asamblea diaria' },
+  { num: 1, foco: 'Transversal, se desarrolla conversando' },
+  { num: 2, foco: 'Comprensión lectora y oral' },
+  { num: 5, foco: 'Mensajería, exploración de textos, lectura diaria de cuentos elegidos por ellos' },
+  { num: 3, foco: 'Fonológico, juegos de palmas, rimas, trabalenguas, sonido inicial' }
+];
+const SELECCION_LV_SEM2 = [
+  { num: 6, foco: 'Preguntas de inferencia' },
+  { num: 7, foco: 'Palabras asociadas a fonemas y grafemas con palabras significativas de los niños' },
+  { num: 8, foco: 'Escribir para comunicar algo, no para practicar la letra' },
+  { num: 10, foco: 'Mini libro de palabras' }
+];
+
+const SELECCION_LA_SEM1 = [
+  { num: 5, foco: 'Ofrecer materiales no estructurados' },
+  { num: 7, foco: 'Evolución del dibujo, documentación' },
+  { num: 3, foco: 'Ellos crean la música' },
+  { num: 4, foco: 'Danzando con música' }
+];
+const SELECCION_LA_SEM2 = [
+  { num: 1, foco: 'Apreciar obras de otros para dialogar, no para copiar' },
+  { num: 2, foco: 'Mini galería y preguntar' },
+  { num: 6, foco: 'Expresión artística integrada (incluye todo)' }
+];
+
+const SELECCION_EN_SEM1 = [
+  { num: 1, foco: 'Asombro' },
+  { num: 6, foco: 'Observar, clasificar, describir, plantar' },
+  { num: 4, foco: 'Propiedades básicas de los objetos' },
+  { num: 5, foco: 'Cambios y efectos' },
+  { num: 7, foco: 'Conexión con el OA 6: documentar crecimiento, comparación de fotos de crecimiento' },
+  { num: 9, foco: 'Bitácora del explorador' }
+];
+const SELECCION_EN_SEM2 = [
+  { num: 2, foco: 'Conjeturas y predicciones (junto con el OA 10, primero hablan y después lo hacen)' },
+  { num: 10, foco: 'Conjeturas en mezclas y disoluciones' },
+  { num: 3, foco: 'Proyecto huerta' },
+  { num: 8, foco: 'Acciones de cuidado y de ambiente sostenible' },
+  { num: 11, foco: 'Ambientes saludables (nace de la reflexión del tema anterior)' },
+  { num: 12, foco: 'Cierre de proyecto con documentación fotográfica' }
+];
+
+const SELECCION_ES_SEM1 = [
+  { num: 1, foco: 'Vínculo, panel con fotos de la familia, qué hacen, juegos de roles' },
+  { num: 7, foco: 'Importancia de las instituciones, conocer' },
+  { num: 10, foco: 'Normas de protección y seguridad' },
+  { num: 11, foco: 'Maquetas, recorridos, mapa' },
+  { num: 9, foco: 'Transversal, estrategias de indagación' }
+];
+const SELECCION_ES_SEM2 = [
+  { num: 2, foco: 'Diversas formas de vida, cómo viven otros niños' },
+  { num: 5, foco: 'Museo en la sala, abuelos cuentan cómo era su infancia' },
+  { num: 8, foco: 'Se conecta con el OA 5: elegir 3 personas y qué quisieron resolver' },
+  { num: 3, foco: 'Objetos tecnológicos' },
+  { num: 4, foco: 'Formular interpretaciones sobre los inventos (se conecta con el OA 3)' }
+];
+
+const SELECCION_PM_SEM1 = [
+  { num: 3, foco: 'Posición de objetos respecto a un punto de referencia' },
+  { num: 2, foco: 'Clasificar y seriar' },
+  { num: 1, foco: 'Patrones' },
+  { num: 4, foco: 'Cuantificadores, no numérico' },
+  { num: 5, foco: 'Orientación temporal' },
+  { num: 6, foco: 'Números hasta el 20, contar con sentido en juegos' }
+];
+const SELECCION_PM_SEM2 = [
+  { num: 7, foco: 'Representar números' },
+  { num: 8, foco: 'Resolver problemas agregando o quitando' },
+  { num: 10, foco: 'Atributos de figuras 2D y 3D (va de la mano con la construcción)' },
+  { num: 9, foco: 'Registrar perspectivas de lo construido (va de la mano con el OA 10)' },
+  { num: 11, foco: 'Medidas no estandarizadas' }
+];
+
+function mapearSeleccionNucleo(seleccion, catalogo, prefijo) {
+  return seleccion.map(s => ({ ...s, catalogo, prefijo }));
+}
+
+// 1. Identidad y Autonomía (Kinder — 2 unidades semestrales)
+registrarPlanPropioKinderSemestral({
+  asignatura: 'IDENTIDAD Y AUTONOMIA',
+  descripcionPlan: 'Plan Propio Semestral Identidad y Autonomía (Kinder — Asamblea) — Colegio Cerro Grande',
+  unidades: [
+    { numero: 1, titulo: 'Primer semestre (Asamblea)', objetivos: mapearSeleccionNucleo(SELECCION_IA_SEM1, NUCLEOS_BCEP_KINDER.IDENTIDAD_AUTONOMIA, 'OAT') },
+    { numero: 2, titulo: 'Segundo semestre (Asamblea)', objetivos: mapearSeleccionNucleo(SELECCION_IA_SEM2, NUCLEOS_BCEP_KINDER.IDENTIDAD_AUTONOMIA, 'OAT') }
+  ]
+});
+
+// 2. Convivencia y Ciudadanía (Kinder — 2 unidades semestrales)
+registrarPlanPropioKinderSemestral({
+  asignatura: 'CONVIVENCIA Y CIUDADANIA',
+  descripcionPlan: 'Plan Propio Semestral Convivencia y Ciudadanía (Kinder — Bienvenida cordial) — Colegio Cerro Grande',
+  unidades: [
+    { numero: 1, titulo: 'Primer semestre (Bienvenida cordial)', objetivos: mapearSeleccionNucleo(SELECCION_CC_SEM1, NUCLEOS_BCEP_KINDER.CONVIVENCIA_CIUDADANIA, 'OAT') },
+    { numero: 2, titulo: 'Segundo semestre (Bienvenida cordial)', objetivos: mapearSeleccionNucleo(SELECCION_CC_SEM2, NUCLEOS_BCEP_KINDER.CONVIVENCIA_CIUDADANIA, 'OAT') }
+  ]
+});
+
+// 3. Corporalidad y Movimiento (Kinder — 2 unidades semestrales)
+registrarPlanPropioKinderSemestral({
+  asignatura: 'CORPORALIDAD Y MOVIMIENTO',
+  descripcionPlan: 'Plan Propio Semestral Corporalidad y Movimiento (Kinder) — Colegio Cerro Grande',
+  unidades: [
+    { numero: 1, titulo: 'Primer semestre', objetivos: mapearSeleccionNucleo(SELECCION_CM_SEM1, NUCLEOS_BCEP_KINDER.CORPORALIDAD_MOVIMIENTO, 'OAT') },
+    { numero: 2, titulo: 'Segundo semestre', objetivos: mapearSeleccionNucleo(SELECCION_CM_SEM2, NUCLEOS_BCEP_KINDER.CORPORALIDAD_MOVIMIENTO, 'OAT') }
+  ]
+});
+
+// 4. Desarrollo Personal y Social agrupado (KDPYS — 2 unidades semestrales filtrables por núcleo)
+registrarPlanPropioKinderSemestral({
+  asignatura: 'DESARROLLO PERSONAL Y SOCIAL',
+  descripcionPlan: 'Plan Propio Semestral Ámbito Desarrollo Personal y Social / KDPYS (Kinder) — Colegio Cerro Grande',
+  unidades: [
+    {
+      numero: 1,
+      titulo: 'Primer semestre (Asamblea, bienvenida cordial y conciencia corporal)',
+      objetivos: [
+        ...mapearSeleccionNucleo(SELECCION_IA_SEM1, NUCLEOS_BCEP_KINDER.IDENTIDAD_AUTONOMIA, 'OAT-IA'),
+        ...mapearSeleccionNucleo(SELECCION_CC_SEM1, NUCLEOS_BCEP_KINDER.CONVIVENCIA_CIUDADANIA, 'OAT-CC'),
+        ...mapearSeleccionNucleo(SELECCION_CM_SEM1, NUCLEOS_BCEP_KINDER.CORPORALIDAD_MOVIMIENTO, 'OAT-CM')
+      ]
+    },
+    {
+      numero: 2,
+      titulo: 'Segundo semestre (Identidad, convivencia democrática y desafíos motores)',
+      objetivos: [
+        ...mapearSeleccionNucleo(SELECCION_IA_SEM2, NUCLEOS_BCEP_KINDER.IDENTIDAD_AUTONOMIA, 'OAT-IA'),
+        ...mapearSeleccionNucleo(SELECCION_CC_SEM2, NUCLEOS_BCEP_KINDER.CONVIVENCIA_CIUDADANIA, 'OAT-CC'),
+        ...mapearSeleccionNucleo(SELECCION_CM_SEM2, NUCLEOS_BCEP_KINDER.CORPORALIDAD_MOVIMIENTO, 'OAT-CM')
+      ]
+    }
+  ]
+});
+
+// 5. Lenguaje Verbal (LV — 2 unidades semestrales)
+registrarPlanPropioKinderSemestral({
+  asignatura: 'LENGUAJE VERBAL',
+  descripcionPlan: 'Plan Propio Semestral Lenguaje Verbal / LV (Kinder) — Colegio Cerro Grande',
+  unidades: [
+    { numero: 1, titulo: 'Primer semestre', objetivos: mapearSeleccionNucleo(SELECCION_LV_SEM1, NUCLEOS_BCEP_KINDER.LENGUAJE_VERBAL, 'OA') },
+    { numero: 2, titulo: 'Segundo semestre', objetivos: mapearSeleccionNucleo(SELECCION_LV_SEM2, NUCLEOS_BCEP_KINDER.LENGUAJE_VERBAL, 'OA') }
+  ]
+});
+
+// 6. Lenguajes Artísticos (KLA — 2 unidades semestrales)
+registrarPlanPropioKinderSemestral({
+  asignatura: 'LENGUAJES ARTISTICOS',
+  descripcionPlan: 'Plan Propio Semestral Lenguajes Artísticos / KLA (Kinder) — Colegio Cerro Grande',
+  unidades: [
+    { numero: 1, titulo: 'Primer semestre', objetivos: mapearSeleccionNucleo(SELECCION_LA_SEM1, NUCLEOS_BCEP_KINDER.LENGUAJES_ARTISTICOS, 'OA') },
+    { numero: 2, titulo: 'Segundo semestre', objetivos: mapearSeleccionNucleo(SELECCION_LA_SEM2, NUCLEOS_BCEP_KINDER.LENGUAJES_ARTISTICOS, 'OA') }
+  ]
+});
+
+// 7. Exploración del Entorno Natural (Kinder — 2 unidades semestrales)
+registrarPlanPropioKinderSemestral({
+  asignatura: 'EXPLORACION DEL ENTORNO NATURAL',
+  descripcionPlan: 'Plan Propio Semestral Exploración del Entorno Natural (Kinder) — Colegio Cerro Grande',
+  unidades: [
+    { numero: 1, titulo: 'Primer semestre (Asombro y exploración sensorial)', objetivos: mapearSeleccionNucleo(SELECCION_EN_SEM1, NUCLEOS_BCEP_KINDER.ENTORNO_NATURAL, 'OA') },
+    { numero: 2, titulo: 'Segundo semestre (Indagación profunda y acción)', objetivos: mapearSeleccionNucleo(SELECCION_EN_SEM2, NUCLEOS_BCEP_KINDER.ENTORNO_NATURAL, 'OA') }
+  ]
+});
+
+// 8. Comprensión del Entorno Sociocultural (Kinder — 2 unidades semestrales)
+registrarPlanPropioKinderSemestral({
+  asignatura: 'COMPRENSION DEL ENTORNO SOCIOCULTURAL',
+  descripcionPlan: 'Plan Propio Semestral Comprensión del Entorno Sociocultural (Kinder) — Colegio Cerro Grande',
+  unidades: [
+    { numero: 1, titulo: 'Primer semestre', objetivos: mapearSeleccionNucleo(SELECCION_ES_SEM1, NUCLEOS_BCEP_KINDER.ENTORNO_SOCIOCULTURAL, 'OA') },
+    { numero: 2, titulo: 'Segundo semestre', objetivos: mapearSeleccionNucleo(SELECCION_ES_SEM2, NUCLEOS_BCEP_KINDER.ENTORNO_SOCIOCULTURAL, 'OA') }
+  ]
+});
+
+// 9. Exploración del Entorno Natural y Sociocultural agrupado (KEDEN — 2 unidades semestrales filtrables por núcleo)
+registrarPlanPropioKinderSemestral({
+  asignatura: 'EXPLORACION DEL ENTORNO NATURAL Y SOCIOCULTURAL',
+  descripcionPlan: 'Plan Propio Semestral Exploración del Entorno Natural y Sociocultural / KEDEN (Kinder) — Colegio Cerro Grande',
+  unidades: [
+    {
+      numero: 1,
+      titulo: 'Primer semestre (Asombro, exploración sensorial y entorno cercano)',
+      objetivos: [
+        ...mapearSeleccionNucleo(SELECCION_EN_SEM1, NUCLEOS_BCEP_KINDER.ENTORNO_NATURAL, 'OA-EN'),
+        ...mapearSeleccionNucleo(SELECCION_ES_SEM1, NUCLEOS_BCEP_KINDER.ENTORNO_SOCIOCULTURAL, 'OA-ES')
+      ]
+    },
+    {
+      numero: 2,
+      titulo: 'Segundo semestre (Indagación profunda, acción, memoria e inventos)',
+      objetivos: [
+        ...mapearSeleccionNucleo(SELECCION_EN_SEM2, NUCLEOS_BCEP_KINDER.ENTORNO_NATURAL, 'OA-EN'),
+        ...mapearSeleccionNucleo(SELECCION_ES_SEM2, NUCLEOS_BCEP_KINDER.ENTORNO_SOCIOCULTURAL, 'OA-ES')
+      ]
+    }
+  ]
+});
+
+// 10. Pensamiento Matemático (KPM — 2 unidades semestrales)
+registrarPlanPropioKinderSemestral({
+  asignatura: 'PENSAMIENTO MATEMATICO',
+  descripcionPlan: 'Plan Propio Semestral Pensamiento Matemático / KPM (Kinder) — Colegio Cerro Grande',
+  unidades: [
+    { numero: 1, titulo: 'Primer semestre (Explorar, clasificar y ubícate)', objetivos: mapearSeleccionNucleo(SELECCION_PM_SEM1, NUCLEOS_BCEP_KINDER.PENSAMIENTO_MATEMATICO, 'OA') },
+    { numero: 2, titulo: 'Segundo semestre (Representar, medir, resolver, comunicar)', objetivos: mapearSeleccionNucleo(SELECCION_PM_SEM2, NUCLEOS_BCEP_KINDER.PENSAMIENTO_MATEMATICO, 'OA') }
+  ]
+});
+
 module.exports = {
   PLANES_PROPIOS_INSTITUCIONALES
 };
